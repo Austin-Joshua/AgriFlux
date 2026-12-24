@@ -16,7 +16,18 @@ if str(ML_ROOT) not in sys.path:
 from disease.prepare_dataset import prepare_dataset  # noqa: E402
 from service import app as app_mod  # noqa: E402
 
-client = TestClient(app_mod.app)
+client = TestClient(app_mod.app, client=("127.0.0.1", 50000))
+
+
+@pytest.fixture(autouse=True)
+def _allow_dev_unauth(monkeypatch):
+    """Enable explicit loopback-only dev opt-in for pipeline tests (auth tested separately)."""
+    monkeypatch.delenv("ML_ENV", raising=False)
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("NODE_ENV", raising=False)
+    monkeypatch.setenv("ML_ALLOW_UNAUTHENTICATED_LOCAL", "true")
+    monkeypatch.setenv("ML_BIND_HOST", "127.0.0.1")
+    monkeypatch.setattr(app_mod, "_VERIFIED_LOOPBACK_BIND", True)
 
 
 def _make_jpeg_bytes(w: int = 128, h: int = 128, color=(50, 160, 50)) -> bytes:
@@ -36,7 +47,7 @@ def _make_textured_jpeg_bytes(w: int = 128, h: int = 128) -> bytes:
 
 
 def _isolate_missing_model(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(app_mod, "CHECKPOINT_PATH", tmp_path / "does_not_exist.pt")
+    monkeypatch.setattr(app_mod, "CHECKPOINT_PATH", tmp_path / "does_not_exist.safetensors")
     monkeypatch.setitem(app_mod._MODEL_STATE, "loaded", False)
     monkeypatch.setitem(app_mod._MODEL_STATE, "model", None)
     monkeypatch.setitem(app_mod._MODEL_STATE, "classes", [])

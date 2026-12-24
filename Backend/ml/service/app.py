@@ -9,12 +9,13 @@ from __future__ import annotations
 import hmac
 import io
 import os
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
 import numpy as np
-from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from PIL import Image, UnidentifiedImageError
 
 MAX_UPLOAD_BYTES = int(os.getenv("DISEASE_MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
@@ -35,13 +36,85 @@ DISEASE_TEMPERATURE = float(os.getenv("DISEASE_TEMPERATURE", "1.1625"))
 INCONCLUSIVE_THRESHOLD = float(os.getenv("DISEASE_INCONCLUSIVE_THRESHOLD", "0.70"))
 
 CHECKPOINT_PATH = Path(
-    os.getenv("DISEASE_MODEL_PATH", str(Path(__file__).resolve().parent.parent / "artifacts" / "disease_model.pt"))
+    os.getenv(
+        "DISEASE_MODEL_PATH",
+        str(Path(__file__).resolve().parent.parent / "artifacts" / "disease_model.safetensors"),
+    )
 )
 ML_INTERNAL_API_KEY = os.getenv("ML_INTERNAL_API_KEY", "")
 
 Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
 
-app = FastAPI(title="AgriFlux Disease Inference Service", version="1.1.0")
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1"})
+# Set ONLY inside the validated __main__ launcher right before uvicorn.run(app, host=loopback).
+# Never derived from env vars or ASGI scope["server"] (which reports accepted socket IP, not wildcard bind).
+_VERIFIED_LOOPBACK_BIND: bool = False
+
+
+def _is_production_env() -> bool:
+    env_name = (
+        os.getenv("ML_ENV") or os.getenv("ENV") or os.getenv("NODE_ENV") or ""
+    ).strip().lower()
+    return env_name == "production"
+
+
+def _is_loopback_bind_configured() -> bool:
+    bind_host = os.getenv("ML_BIND_HOST", "").strip()
+    return bind_host in LOOPBACK_HOSTS
+
+
+def _is_loopback_client(request: Optional[Request]) -> bool:
+    if request is None or request.client is None or not request.client.host:
+        return False
+    # Never trust X-Forwarded-For / Forwarded / X-Real-IP headers for local bypass authorization.
+    return request.client.host.strip() in LOOPBACK_HOSTS
+
+
+def _is_unauthenticated_local_allowed(request: Optional[Request] = None) -> bool:
+    if _is_production_env():
+        return False
+    if os.getenv("ML_ALLOW_UNAUTHENTICATED_LOCAL", "").strip().lower() != "true":
+        return False
+    if not _is_loopback_bind_configured():
+        return False
+    if not _VERIFIED_LOOPBACK_BIND:
+        return False
+    return _is_loopback_client(request)
+
+
+def validate_startup_auth() -> None:
+    """Fail fast when ML_INTERNAL_API_KEY or production model digests are missing."""
+    configured_key = os.getenv("ML_INTERNAL_API_KEY", ML_INTERNAL_API_KEY).strip()
+    if _is_production_env():
+        if not configured_key:
+            raise RuntimeError(
+                "ML_INTERNAL_API_KEY must be configured in production. Refusing to start unauthenticated."
+            )
+        if not os.getenv("EXPECTED_MODEL_SHA256", "").strip():
+            raise RuntimeError(
+                "EXPECTED_MODEL_SHA256 must be configured in production."
+            )
+        if not os.getenv("EXPECTED_MODEL_METADATA_SHA256", "").strip():
+            raise RuntimeError(
+                "EXPECTED_MODEL_METADATA_SHA256 must be configured in production."
+            )
+        return
+    if configured_key:
+        return
+    bypass = os.getenv("ML_ALLOW_UNAUTHENTICATED_LOCAL", "").strip().lower() == "true"
+    if bypass and not _is_loopback_bind_configured():
+        raise RuntimeError(
+            "ML_ALLOW_UNAUTHENTICATED_LOCAL=true requires ML_BIND_HOST to be explicitly set to 127.0.0.1 or ::1."
+        )
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    validate_startup_auth()
+    yield
+
+
+app = FastAPI(title="AgriFlux Disease Inference Service", version="1.1.0", lifespan=_lifespan)
 
 _MODEL_STATE: dict = {"loaded": False, "model": None, "classes": [], "meta": {}, "device": "cpu"}
 
@@ -50,39 +123,47 @@ def _try_load_model() -> None:
     if _MODEL_STATE["loaded"] or not CHECKPOINT_PATH.exists():
         return
     try:
-        import torch
-        from disease.train import build_model
+        from service.model_loader import load_safetensors_checkpoint
 
-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        ckpt = torch.load(CHECKPOINT_PATH, map_location=device, weights_only=False)
-        classes: list[str] = ckpt["classes"]
-        model = build_model(ckpt["arch"], num_classes=len(classes), pretrained=False).to(device)
-        model.load_state_dict(ckpt["state_dict"])
-        model.eval()
+        require_digests = _is_production_env()
+        model, classes, meta, device = load_safetensors_checkpoint(
+            CHECKPOINT_PATH,
+            require_digests=require_digests,
+        )
         _MODEL_STATE.update(
             {
                 "loaded": True,
+                "integrityVerified": bool(
+                    os.getenv("EXPECTED_MODEL_SHA256", "").strip()
+                    and os.getenv("EXPECTED_MODEL_METADATA_SHA256", "").strip()
+                ),
                 "model": model,
                 "classes": classes,
                 "device": str(device),
+                "load_error": None,
                 "meta": {
-                    "arch": ckpt.get("arch"),
-                    "modelVersion": ckpt.get("model_version", "unknown"),
-                    "trainedAt": ckpt.get("trained_at"),
-                    "bestValAcc": ckpt.get("best_val_acc"),
+                    "arch": meta.get("arch"),
+                    "modelVersion": meta.get("model_version", "unknown"),
+                    "trainedAt": meta.get("trained_at"),
+                    "bestValAcc": meta.get("best_val_acc"),
                 },
             }
         )
     except Exception as exc:
+        _MODEL_STATE["loaded"] = False
+        _MODEL_STATE["integrityVerified"] = False
         _MODEL_STATE["load_error"] = str(exc)
 
 
-def _check_internal_auth(x_ml_api_key: Optional[str]) -> None:
-    expected = os.getenv("ML_INTERNAL_API_KEY", ML_INTERNAL_API_KEY)
-    if expected:
-        provided = x_ml_api_key or ""
-        if not hmac.compare_digest(provided, expected):
-            raise HTTPException(status_code=401, detail="Unauthorized ML service request.")
+def _check_internal_auth(x_ml_api_key: Optional[str], request: Optional[Request] = None) -> None:
+    expected = os.getenv("ML_INTERNAL_API_KEY", ML_INTERNAL_API_KEY).strip()
+    if not expected:
+        if _is_unauthenticated_local_allowed(request):
+            return
+        raise HTTPException(status_code=401, detail="Unauthorized ML service request.")
+    provided = x_ml_api_key or ""
+    if not hmac.compare_digest(provided, expected):
+        raise HTTPException(status_code=401, detail="Unauthorized ML service request.")
 
 
 async def _read_bounded(file: UploadFile, max_bytes: int) -> bytes:
@@ -143,8 +224,36 @@ def health() -> dict:
     }
 
 
+@app.get("/ready")
+def ready() -> dict:
+    _try_load_model()
+    if not _MODEL_STATE["loaded"]:
+        raise HTTPException(
+            status_code=503,
+            detail="Service is not ready for inference.",
+        )
+    if _is_production_env() and not _MODEL_STATE.get("integrityVerified", False):
+        raise HTTPException(
+            status_code=503,
+            detail="Service is not ready for inference.",
+        )
+    return {
+        "ready": True,
+        "status": "ready",
+        "modelLoaded": True,
+        "integrityVerified": bool(_MODEL_STATE.get("integrityVerified", False)),
+        "modelVersion": _MODEL_STATE["meta"].get("modelVersion", "unknown"),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
 @app.get("/model/info")
-def model_info() -> dict:
+def model_info(
+    request: Request,
+    x_ml_api_key: Optional[str] = Header(default=None),
+) -> dict:
+    if _is_production_env():
+        _check_internal_auth(x_ml_api_key, request)
     _try_load_model()
     if not _MODEL_STATE["loaded"]:
         raise HTTPException(
@@ -163,10 +272,11 @@ def model_info() -> dict:
 
 @app.post("/predict/disease")
 async def predict_disease(
+    request: Request,
     file: UploadFile = File(...),
     x_ml_api_key: Optional[str] = Header(default=None),
 ) -> dict:
-    _check_internal_auth(x_ml_api_key)
+    _check_internal_auth(x_ml_api_key, request)
 
     # 1. Validate declared MIME type
     content_type = (file.content_type or "").lower()
@@ -287,3 +397,14 @@ async def predict_disease(
             "Trained for supported paddy/rice leaf classes only; verify symptoms with a qualified agronomist before applying pesticides.",
         ],
     }
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    bind_host = os.getenv("ML_BIND_HOST", "127.0.0.1").strip()
+    os.environ["ML_BIND_HOST"] = bind_host
+    port = int(os.getenv("ML_PORT", "8001"))
+    validate_startup_auth()
+    _VERIFIED_LOOPBACK_BIND = bind_host in LOOPBACK_HOSTS
+    uvicorn.run(app, host=bind_host, port=port)

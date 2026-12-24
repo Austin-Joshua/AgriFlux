@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 import torch
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -16,7 +17,18 @@ if str(ML_ROOT) not in sys.path:
 
 from service import app as app_mod  # noqa: E402
 
-client = TestClient(app_mod.app)
+client = TestClient(app_mod.app, client=("127.0.0.1", 50000))
+
+
+@pytest.fixture(autouse=True)
+def _allow_dev_unauth(monkeypatch):
+    """Enable explicit loopback-only dev opt-in for image-validation tests (auth tested separately)."""
+    monkeypatch.delenv("ML_ENV", raising=False)
+    monkeypatch.delenv("ENV", raising=False)
+    monkeypatch.delenv("NODE_ENV", raising=False)
+    monkeypatch.setenv("ML_ALLOW_UNAUTHENTICATED_LOCAL", "true")
+    monkeypatch.setenv("ML_BIND_HOST", "127.0.0.1")
+    monkeypatch.setattr(app_mod, "_VERIFIED_LOOPBACK_BIND", True)
 
 
 def _textured_image_bytes(fmt: str = "JPEG", w: int = 128, h: int = 128) -> bytes:

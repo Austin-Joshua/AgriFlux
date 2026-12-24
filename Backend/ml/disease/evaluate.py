@@ -15,7 +15,8 @@ import torch
 from sklearn.metrics import classification_report, confusion_matrix
 from torch.utils.data import DataLoader
 
-from .train import SplitDataset, build_model, build_transforms
+from .train import SplitDataset, build_transforms
+from service.model_loader import load_safetensors_checkpoint
 
 
 def evaluate(checkpoint_path: Path, splits_dir: Path, output_path: Path) -> dict:
@@ -25,14 +26,8 @@ def evaluate(checkpoint_path: Path, splits_dir: Path, output_path: Path) -> dict
     if not test_path.exists():
         raise FileNotFoundError(f"Test split not found: {test_path}")
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    ckpt = torch.load(checkpoint_path, map_location=device, weights_only=False)
-    classes: list[str] = ckpt["classes"]
+    model, classes, ckpt, device = load_safetensors_checkpoint(checkpoint_path)
     class_to_idx = {c: i for i, c in enumerate(classes)}
-
-    model = build_model(ckpt["arch"], num_classes=len(classes), pretrained=False).to(device)
-    model.load_state_dict(ckpt["state_dict"])
-    model.eval()
 
     test_rows = json.loads(test_path.read_text(encoding="utf-8"))
     loader = DataLoader(
@@ -86,7 +81,7 @@ def evaluate(checkpoint_path: Path, splits_dir: Path, output_path: Path) -> dict
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate trained disease model.")
-    parser.add_argument("--checkpoint", type=Path, default=Path("Backend/ml/artifacts/disease_model.pt"))
+    parser.add_argument("--checkpoint", type=Path, default=Path("Backend/ml/artifacts/disease_model.safetensors"))
     parser.add_argument("--splits-dir", type=Path, default=Path("Backend/ml/artifacts/splits"))
     parser.add_argument("--output", type=Path, default=Path("Backend/ml/artifacts/eval_report.json"))
     args = parser.parse_args()

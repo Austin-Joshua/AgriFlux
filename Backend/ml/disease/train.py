@@ -19,7 +19,6 @@ import numpy as np
 import torch
 import torch.nn as nn
 from PIL import Image
-from sklearn.metrics import classification_report, f1_score
 from torch.utils.data import DataLoader, Dataset
 from torchvision import models, transforms
 
@@ -124,6 +123,8 @@ def train(
             f"Prepared dataset splits missing in {splits_dir}. Run prepare_dataset.py first."
         )
 
+    from sklearn.metrics import classification_report, f1_score
+
     set_seed(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if device.type == "cuda":
@@ -157,7 +158,7 @@ def train(
     best_val_recall_per_class: dict[str, float] = {}
     history: list[dict] = []
     artifacts_dir.mkdir(parents=True, exist_ok=True)
-    ckpt_path = artifacts_dir / "disease_model.pt"
+    ckpt_path = artifacts_dir / "disease_model.safetensors"
 
     t_start = time.perf_counter()
 
@@ -217,13 +218,16 @@ def train(
             best_val_recall_per_class = {
                 c: round(float(cls_rep[c]["recall"]), 4) for c in classes
             }
-            torch.save(
+            from service.model_loader import save_safetensors_checkpoint
+
+            save_safetensors_checkpoint(
+                ckpt_path,
+                model.state_dict(),
                 {
                     "arch": arch,
                     "classes": classes,
                     "class_to_idx": class_to_idx,
                     "image_size": IMAGE_SIZE,
-                    "state_dict": model.state_dict(),
                     "model_version": f"{arch}-paddy-v1",
                     "trained_at": datetime.now(timezone.utc).isoformat(),
                     "best_val_acc": round(best_val_acc, 4),
@@ -237,7 +241,6 @@ def train(
                     "train_samples": len(train_rows),
                     "val_samples": len(val_rows),
                 },
-                ckpt_path,
             )
 
     training_duration_sec = round(time.perf_counter() - t_start, 2)
@@ -248,9 +251,10 @@ def train(
     )
     model_size_mb = round(ckpt_path.stat().st_size / (1024**2), 2) if ckpt_path.exists() else 0.0
 
-    # Reload best checkpoint to measure single-image inference latency accurately
-    best_ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
-    model.load_state_dict(best_ckpt["state_dict"])
+    # Reload best checkpoint via Safetensors loader to measure single-image inference latency
+    from service.model_loader import load_safetensors_checkpoint
+
+    model, _, _, device = load_safetensors_checkpoint(ckpt_path, device=device)
     latency_ms = measure_inference_latency_ms(model, device)
 
     summary = {
