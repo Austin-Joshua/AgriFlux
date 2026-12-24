@@ -16,7 +16,6 @@ import {
   Zap,
   CheckCircle2,
 } from 'lucide-react';
-import { useRealisticData } from '../hooks/useRealisticData';
 
 interface SmartFarmReportProps {
   isOpen: boolean;
@@ -62,7 +61,6 @@ const SmartFarmReport: React.FC<SmartFarmReportProps> = ({ isOpen, onClose, repo
   const [phase, setPhase] = useState<'loading' | 'done'>('loading');
   const [stepIdx, setStepIdx] = useState(0);
   const [report, setReport] = useState<ReportData | null>(null);
-  const data = useRealisticData();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -80,24 +78,7 @@ const SmartFarmReport: React.FC<SmartFarmReportProps> = ({ isOpen, onClose, repo
           if (reportData) {
             setReport(reportData);
           } else {
-            // Sync with hook data as fallback
-            setReport({
-              crop: data.crop,
-              variety: data.variety,
-              yieldEstimate: `${data.yieldKgHa.toLocaleString()} kg/ha`,
-              priceMin: data.priceMin,
-              priceMax: data.priceMax,
-              bestRegion: data.bestMarket,
-              confidence: data.confidenceScore,
-              soilPh: data.soilPh,
-              humidity: data.humidity,
-              rainfall: data.rainfall,
-              demandScore: data.demandScore,
-              profitEstimate: `₹${data.profitMin.toLocaleString()} – ₹${data.profitMax.toLocaleString()}`,
-              riskLevel:
-                data.confidenceScore >= 93 ? 'Low' : data.confidenceScore >= 88 ? 'Medium' : 'High',
-              factors: data.factors,
-            });
+            setReport(null);
           }
           setPhase('done');
         }, 600);
@@ -105,7 +86,7 @@ const SmartFarmReport: React.FC<SmartFarmReportProps> = ({ isOpen, onClose, repo
     }, 480); // Slightly faster for snappier feel
 
     return () => clearInterval(iv);
-  }, [isOpen, reportData, data]);
+  }, [isOpen, reportData]);
 
   useEffect(() => {
     if (isOpen) {

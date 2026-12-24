@@ -11,7 +11,12 @@ const router = Router();
  */
 router.get('/registry', environmentalController.getEnvironmentalRegistry);
 router.get('/weather', environmentalController.getHistoricalWeather);
+router.get('/weather/live', environmentalController.getLiveWeatherForecast);
+router.get('/market/prices', environmentalController.getMarketPrices);
 router.get('/satellite/ndvi', environmentalController.getSatelliteNDVI);
+router.get('/satellite/stac/status', auth, environmentalController.getCopernicusStacStatus);
+router.post('/satellite/stac/search', auth, environmentalController.searchCopernicusScenes);
+router.post('/satellite/ndvi/process', auth, environmentalController.processFieldSatelliteNdvi);
 router.get('/soil', environmentalController.getSoilProfile);
 router.get('/crop-statistics', environmentalController.getCropStatistics);
 

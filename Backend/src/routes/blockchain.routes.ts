@@ -8,28 +8,33 @@ const router = Router();
  * GET /api/blockchain/chain
  * Returns full cryptographic chain and audit summary
  */
-router.get('/chain', async (_req: Request, res: Response) => {
-  try {
-    await blockchain.initialize();
-    const summary = blockchain.getChainSummary();
-    const health = blockchain.getHealthStatus();
-    const chain = blockchain.getChain();
-    res.json({
-      success: true,
-      summary,
-      health,
-      chain,
-    });
-  } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Error fetching chain' });
+router.get(
+  '/chain',
+  auth,
+  requireRole('admin', 'agronomist'),
+  async (_req: Request, res: Response) => {
+    try {
+      await blockchain.initialize();
+      const summary = blockchain.getChainSummary();
+      const health = blockchain.getHealthStatus();
+      const chain = blockchain.getChain();
+      res.json({
+        success: true,
+        summary,
+        health,
+        chain,
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Error fetching chain' });
+    }
   }
-});
+);
 
 /**
  * GET /api/blockchain/verify
  * Validates the cryptographic integrity of every block across the ledger
  */
-router.get('/verify', async (_req: Request, res: Response) => {
+router.get('/verify', auth, async (_req: Request, res: Response) => {
   try {
     await blockchain.initialize();
     const validation = blockchain.isChainValid();
@@ -96,7 +101,7 @@ router.post(
  * GET /api/blockchain/certificate/:index
  * Issues a cryptographic compliance certificate for bank loans, insurance claims, or organic verification.
  */
-router.get('/certificate/:index', async (req: Request, res: Response) => {
+router.get('/certificate/:index', auth, async (req: Request, res: Response) => {
   try {
     await blockchain.initialize();
     const rawIndex = Array.isArray(req.params.index)

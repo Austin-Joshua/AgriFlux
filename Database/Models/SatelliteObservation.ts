@@ -7,11 +7,19 @@ export interface ISatelliteObservation extends Document {
     longitude: number;
   };
   spatialResolutionMeters: number;
-  tileId?: string; // e.g., 'T44NPM' (Thanjavur Sentinel-2 tile)
+  tileId?: string | null; // MGRS tile identifier from source scene metadata (e.g., 'T44PLV')
+
+  // Optional farm field scoping for owner-isolated satellite monitoring
+  fieldId?: mongoose.Types.ObjectId;
+  ownerId?: mongoose.Types.ObjectId;
+  fieldBoundaryHash?: string;
+  stacItemId?: string;
+  sourceProvider?: string;
+  processingVersion?: string;
 
   // Satellite and sensor provenance
   constellation: string; // 'Copernicus'
-  satellite: 'Sentinel-2A' | 'Sentinel-2B' | 'Copernicus Sentinel-2';
+  satellite: 'Sentinel-2A' | 'Sentinel-2B' | 'Sentinel-2C' | 'Copernicus Sentinel-2';
   instrument: string; // 'MSI'
   processingLevel: 'Level-2A' | 'Level-1C';
   productIdentifier: string;
@@ -24,10 +32,15 @@ export interface ISatelliteObservation extends Document {
     min: number;
     max: number;
     stdDev: number;
+    p10?: number;
+    p90?: number;
   };
 
-  cloudCoveragePercentage: number;
+  cloudCoveragePercentage: number | null;
+  cloudMaskedPercentage?: number;
   validPixelPercentage: number;
+  sampleCount?: number;
+  noDataCount?: number;
   processingMethod: string; // '(B08 - B04) / (B08 + B04)'
   bandSources: {
     redBand: string; // 'B04'
@@ -49,18 +62,25 @@ export interface ISatelliteObservation extends Document {
 
 const SatelliteObservationSchema: Schema = new Schema(
   {
-    regionName: { type: String, required: true, default: 'Thanjavur, Tamil Nadu' },
+    regionName: { type: String, required: true, trim: true },
     coordinates: {
       latitude: { type: Number, required: true },
       longitude: { type: Number, required: true },
     },
     spatialResolutionMeters: { type: Number, default: 10 },
-    tileId: { type: String, default: 'T44NPM' },
+    tileId: { type: String, default: null, trim: true },
+
+    fieldId: { type: Schema.Types.ObjectId, ref: 'Field', index: true },
+    ownerId: { type: Schema.Types.ObjectId, ref: 'User', index: true },
+    fieldBoundaryHash: { type: String, trim: true },
+    stacItemId: { type: String, trim: true },
+    sourceProvider: { type: String, default: 'copernicus_stac' },
+    processingVersion: { type: String, default: 's2-l2a-ndvi-v1' },
 
     constellation: { type: String, default: 'Copernicus' },
     satellite: {
       type: String,
-      enum: ['Sentinel-2A', 'Sentinel-2B', 'Copernicus Sentinel-2'],
+      enum: ['Sentinel-2A', 'Sentinel-2B', 'Sentinel-2C', 'Copernicus Sentinel-2'],
       default: 'Copernicus Sentinel-2',
     },
     instrument: { type: String, default: 'MSI' },
@@ -78,10 +98,15 @@ const SatelliteObservationSchema: Schema = new Schema(
       min: { type: Number, required: true, min: -1.0, max: 1.0 },
       max: { type: Number, required: true, min: -1.0, max: 1.0 },
       stdDev: { type: Number, required: true, min: 0 },
+      p10: { type: Number, min: -1.0, max: 1.0 },
+      p90: { type: Number, min: -1.0, max: 1.0 },
     },
 
-    cloudCoveragePercentage: { type: Number, default: 0, min: 0, max: 100 },
+    cloudCoveragePercentage: { type: Number, default: null, min: 0, max: 100 },
+    cloudMaskedPercentage: { type: Number, min: 0, max: 100 },
     validPixelPercentage: { type: Number, default: 100, min: 0, max: 100 },
+    sampleCount: { type: Number, min: 0 },
+    noDataCount: { type: Number, min: 0 },
     processingMethod: {
       type: String,
       default: 'Normalized Difference: (B08 - B04) / (B08 + B04)',
@@ -125,6 +150,10 @@ SatelliteObservationSchema.index(
 );
 
 SatelliteObservationSchema.index({ acquisitionDate: -1 });
+SatelliteObservationSchema.index(
+  { fieldId: 1, productIdentifier: 1 },
+  { unique: true, sparse: true }
+);
 
 export default mongoose.model<ISatelliteObservation>(
   'SatelliteObservation',

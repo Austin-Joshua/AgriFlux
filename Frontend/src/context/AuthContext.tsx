@@ -64,21 +64,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState(true);
   const [requiresOnboarding, setRequiresOnboarding] = useState(false);
 
-  // ── Token Expiry Verification (Prevents Sudden Logouts) ───────────────────
+  // ── Token Expiry Verification (Fail-Closed in Production) ────────────────
   const isTokenExpired = (tokenStr: string | null): boolean => {
     if (!tokenStr) return true;
-    // Development, mock, and local demo tokens expire after 24 hours to prevent stale persistent sessions
-    if (
+    const isDemoToken =
       tokenStr.startsWith('demo-') ||
       tokenStr.startsWith('mock-') ||
       tokenStr.includes('demo') ||
-      tokenStr.includes('offline')
-    ) {
+      tokenStr.includes('offline');
+
+    if (isDemoToken) {
+      // Never accept synthetic demo tokens in production builds
+      if (!import.meta.env.DEV) return true;
       const loginTime = localStorage.getItem('agriflux-login-time');
       if (loginTime) {
         const elapsed = Date.now() - Number(loginTime);
         if (Number.isFinite(elapsed) && elapsed > 24 * 60 * 60 * 1000) {
-          return true; // Expired after 24 hours
+          return true;
         }
       }
       return false;
@@ -86,17 +88,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const parts = tokenStr.split('.');
       if (parts.length !== 3) {
-        // Non-JWT token in local testing environment — keep alive for active test run
-        return false;
+        return true; // Non-JWT tokens are rejected
       }
       const payload = JSON.parse(atob(parts[1]));
       if (payload && typeof payload.exp === 'number') {
-        // Expired only if strictly past expiry
         return Date.now() >= payload.exp * 1000;
       }
       return false;
     } catch {
-      return false; // Do not abruptly kick user out on decode edge-cases
+      return true;
     }
   };
 
@@ -137,65 +137,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     axios.defaults.headers.common['Authorization'] = `Bearer ${data.token}`;
   };
 
-  // ── OTP Helper Methods ───────────────────────────────────────────────────
+  // ── OTP Helper Methods (Backend-Only in Production) ─────────────────────
   const sendOtp = async (phone: string) => {
-    try {
-      const res = await axios.post(`${API_URL}/auth/send-otp`, { phone }, { timeout: 3500 });
-      return res.data;
-    } catch (err: unknown) {
-      // Local demo fallback if backend is offline or slow
-      const mockCode = '123456';
-      const errMsg = err instanceof Error ? err.message : String(err);
-      console.warn('Backend send-otp fallback triggered:', errMsg);
-      return {
-        success: true,
-        message: `OTP sent successfully to ${phone} (Demo Mode).`,
-        otp: mockCode,
-        devHint: 'Demo Master Code: 123456',
-      };
-    }
+    const res = await axios.post(`${API_URL}/auth/send-otp`, { phone }, { timeout: 5000 });
+    return res.data;
   };
 
   const verifyOtp = async (phone: string, otp: string) => {
-    try {
-      const res = await axios.post(`${API_URL}/auth/verify-otp`, { phone, otp }, { timeout: 3500 });
-      return res.data;
-    } catch {
-      if (otp.trim() === '123456' || otp.trim().length === 6) {
-        return { success: true, message: 'Verified (Demo)', verified: true };
-      }
-      throw new Error('Invalid verification code.');
-    }
+    const res = await axios.post(`${API_URL}/auth/verify-otp`, { phone, otp }, { timeout: 5000 });
+    return res.data;
   };
 
-  // ── Unified Login (Email OR Phone + Password) ─────────────────────────────
+  // ── Unified Login (Genuine Backend Authentication Only) ──────────────────
   const login = async (identifier: string, password: string) => {
     setIsLoading(true);
     const cleanId = identifier.trim();
-    const digitsOnly = cleanId.replace(/[^\d]/g, '');
-
-    const isFarmer =
-      cleanId.toLowerCase() === 'farmer@agriflux.com' ||
-      digitsOnly === '9876543210' ||
-      digitsOnly === '0000000001';
-
-    const isAgronomist =
-      cleanId.toLowerCase() === 'agronomist@agriflux.com' ||
-      digitsOnly === '9876543211' ||
-      digitsOnly === '0000000002';
-
-    const isAdmin =
-      cleanId.toLowerCase() === 'admin@agriflux.com' ||
-      digitsOnly === '9876543212' ||
-      digitsOnly === '0000000003';
-
-    const isValidFarmerPass =
-      password === 'password123' || password === 'Farmer@123' || password === 'farmer123';
-    const isValidAgroPass =
-      password === 'agro123' || password === 'Agro@123' || password === 'agronomist123';
-    const isValidAdminPass =
-      password === 'admin123' || password === 'Admin@123';
-
     try {
       const response = await axios.post(
         `${API_URL}/auth/login`,
@@ -203,58 +159,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           identifier: cleanId,
           password,
         },
-        { timeout: 3000 }
+        { timeout: 5000 }
       );
       handleAuthResponse(response.data);
       return response.data.user;
-    } catch (error) {
-      // Offline / Localhost Demo Fallback for instantaneous, zero-delay testing
-      if (isFarmer && isValidFarmerPass) {
-        const demoUser: User = {
-          id: '11111111-1111-4111-8111-111111111111',
-          name: 'Demo Farmer (Ravi Kumar)',
-          email: 'farmer@agriflux.com',
-          phone: '+91 98765 43210',
-          farmName: 'Green Valley Farm',
-          location: 'Mysuru, Karnataka',
-          role: 'farmer',
-          phoneVerified: true,
-          emailVerified: true,
-        };
-        handleAuthResponse({ token: 'demo-local-farmer-token', user: demoUser });
-        return demoUser;
-      }
-
-      if (isAgronomist && isValidAgroPass) {
-        const demoUser: User = {
-          id: '22222222-2222-4222-9222-222222222222',
-          name: 'Dr. Priya Sharma',
-          email: 'agronomist@agriflux.com',
-          phone: '+91 98765 43211',
-          expertise: 'Soil Science & Plant Pathology',
-          role: 'agronomist',
-          phoneVerified: true,
-          emailVerified: true,
-        };
-        handleAuthResponse({ token: 'demo-local-agronomist-token', user: demoUser });
-        return demoUser;
-      }
-
-      if (isAdmin && isValidAdminPass) {
-        const demoUser: User = {
-          id: '33333333-3333-4333-a333-333333333333',
-          name: 'Austin Joshua (System Administrator)',
-          email: 'admin@agriflux.com',
-          phone: '+91 98765 43212',
-          role: 'admin',
-          phoneVerified: true,
-          emailVerified: true,
-        };
-        handleAuthResponse({ token: 'demo-local-admin-token', user: demoUser });
-        return demoUser;
-      }
-
-      throw error;
     } finally {
       setIsLoading(false);
     }
@@ -345,33 +253,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // ── Registration (Verified Mobile + Mandatory OTP) ────────────────────────
+  // ── Registration (Genuine Backend OTP Verification Only) ────────────────
   const register = async (data: RegisterData) => {
     setIsLoading(true);
     try {
-      const response = await axios.post(`${API_URL}/auth/register`, data, { timeout: 3500 });
+      const response = await axios.post(`${API_URL}/auth/register`, data, { timeout: 5000 });
       handleAuthResponse(response.data);
     } catch (error) {
-      // Local fallback for offline mode or network timeouts
-      if (
-        data.otp === '123456' ||
-        import.meta.env.DEV ||
-        (axios.isAxiosError(error) && (!error.response || error.code === 'ECONNABORTED'))
-      ) {
-        const mockUser: User = {
-          id: 'demo-registered-' + Date.now(),
-          name: data.name,
-          email: data.email || '',
-          phone: data.phone,
-          farmName: data.farmName || 'My AgriFlux Farm',
-          location: data.location || 'India',
-          role: data.role || 'farmer',
-          phoneVerified: true,
-          emailVerified: !!data.email,
-        };
-        handleAuthResponse({ token: 'demo-local-registered-token', user: mockUser });
-        return;
-      }
       if (axios.isAxiosError(error)) {
         console.error('Registration error:', error.response?.data?.message || error.message);
       }

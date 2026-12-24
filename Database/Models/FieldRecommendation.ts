@@ -167,7 +167,6 @@ const FieldRecommendationSchema: Schema = new Schema(
 
 FieldRecommendationSchema.index({ userId: 1, fieldId: 1, createdAt: -1 });
 FieldRecommendationSchema.index({ fieldId: 1, createdAt: -1 });
-FieldRecommendationSchema.index({ recommendationId: 1 });
 
 export default mongoose.model<IFieldRecommendation>(
   'FieldRecommendation',

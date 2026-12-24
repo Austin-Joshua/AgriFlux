@@ -149,10 +149,15 @@ export const sendOtp = async (req: Request, res: Response) => {
       verified: false,
     });
 
-    console.log(`📱 [AGRIFLUX SECURE OTP] Generated OTP: ${otp} for phone: +91 ${cleanPhone}`);
-    const smsDelivered = await dispatchSmsGateway(cleanPhone, otp);
-
     const isDev = env.NODE_ENV !== 'production';
+    if (isDev) {
+      console.log(
+        `📱 [AGRIFLUX DEV OTP] Generated OTP for phone: +91 ${cleanPhone} (code: ${otp})`
+      );
+    } else {
+      console.log(`📱 [AGRIFLUX SECURE OTP] OTP generated for phone: +91 ${cleanPhone}`);
+    }
+    const smsDelivered = await dispatchSmsGateway(cleanPhone, otp);
     const message = smsDelivered
       ? `OTP sent successfully via carrier SMS to +91 ${cleanPhone}. Valid for 5 minutes.`
       : isDev
@@ -398,9 +403,11 @@ export const register = async (req: Request, res: Response) => {
       await blockchain.addBlock('USER_CREDIBILITY', {
         event: 'USER_REGISTRATION_VERIFIED',
         userId: newUser.id,
-        phoneHash: crypto.createHash('sha256').update(cleanPhone).digest('hex'),
+        phoneHash: cleanPhone
+          ? crypto.createHash('sha256').update(cleanPhone).digest('hex')
+          : 'EMAIL_ANCHORED',
         role: newUser.role,
-        securityLevel: 'OTP_VERIFIED_CREDIBLE',
+        securityLevel: cleanPhone ? 'OTP_VERIFIED_CREDIBLE' : 'EMAIL_REGISTERED',
       });
     } catch (auditErr: any) {
       console.warn('⚠️ [AUTH AUDIT] Block append notice:', auditErr.message);
@@ -804,33 +811,21 @@ export const socialLogin = async (req: Request, res: Response) => {
 
 export const forgotPassword = async (req: Request, res: Response) => {
   try {
-    const { email } = req.body;
-    if (!email) {
-      return res.status(400).json({ message: 'Please provide an email address.' });
+    const { email } = req.body || {};
+    if (!email || typeof email !== 'string') {
+      return res.status(400).json({ success: false, message: 'Please provide an email address.' });
     }
 
-    if (!isDBConnected) {
-      return res.json({
-        success: true,
-        message: 'Password reset link sent successfully (simulated).',
-      });
-    }
-
-    const user = await User.findOne({ email });
-    if (!user) {
-      return res.json({
-        success: true,
-        message: 'If an account exists with that email, a password reset link has been sent.',
-      });
-    }
-
-    console.log(`[PASSWORD RESET] Password reset requested for: ${email}`);
-    return res.json({
-      success: true,
-      message: 'If an account exists with that email, a password reset link has been sent.',
+    // No transactional email provider is configured in this deployment.
+    // Return an honest 501 response without revealing whether the account exists.
+    return res.status(501).json({
+      success: false,
+      code: 'EMAIL_PROVIDER_NOT_CONFIGURED',
+      message:
+        'Password reset email delivery is not configured on this server. Please contact an administrator for assistance.',
     });
   } catch (error: any) {
-    res.status(500).json({ message: error.message });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
 

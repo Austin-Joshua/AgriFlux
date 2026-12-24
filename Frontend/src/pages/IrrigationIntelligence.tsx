@@ -28,6 +28,7 @@ import {
 import { motion } from 'framer-motion';
 import ReportModal from '../components/ReportModal';
 import { useIoT } from '../hooks/useIoT';
+import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
 import { toast } from 'react-toastify';
 
 const scheduleData = [
@@ -62,11 +63,18 @@ const IrrigationIntelligence: React.FC = () => {
     isLiveMode,
     isOnline,
     isStale,
+    pendingAck,
+    controlError,
     isLoading,
     socketConnected,
   } = useIoT();
 
   const [isToggling, setIsToggling] = useState(false);
+  const [selectedFieldCtx, setSelectedFieldCtx] = useState<SelectedFieldContext>({
+    farm: null,
+    field: null,
+    coordinates: null,
+  });
 
   const [reportModal, setReportModal] = useState<{
     isOpen: boolean;
@@ -185,6 +193,23 @@ const IrrigationIntelligence: React.FC = () => {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Field Context Selector (display-only; never triggers pump actuation) */}
+      <div className="card py-3">
+        <FieldSelector
+          value={selectedFieldCtx.field?._id || ''}
+          onChange={setSelectedFieldCtx}
+          label="Monitoring Field"
+        />
+        {selectedFieldCtx.field && (
+          <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">
+            Selected: <strong>{selectedFieldCtx.farm?.name}</strong> —{' '}
+            <strong>{selectedFieldCtx.field.name}</strong> ({selectedFieldCtx.field.areaHectares} ha
+            {selectedFieldCtx.field.cropType ? `, ${selectedFieldCtx.field.cropType}` : ''}). Selecting
+            a field never executes irrigation commands automatically.
+          </p>
+        )}
       </div>
 
       {/* Performance Banner for Offline state */}
@@ -362,7 +387,12 @@ const IrrigationIntelligence: React.FC = () => {
             <div className="space-y-4">
               <div className="p-4 bg-white/40 dark:bg-black/20 rounded-2xl border border-gold-200/50">
                 <p className="text-[10px] font-bold uppercase tracking-widest text-gold-700/60 dark:text-gold-400/60 flex items-center gap-1.5">
-                  <Zap size={10} /> {pumpActive ? t('irrigation.pumpActive', 'Pump Active') : t('irrigation.pumpInactive', 'Pump Standby')}
+                  <Zap size={10} />{' '}
+                  {pendingAck
+                    ? t('irrigation.pendingAck', 'Pending Hardware ACK')
+                    : pumpActive
+                      ? t('irrigation.pumpActive', 'Pump Active')
+                      : t('irrigation.pumpInactive', 'Pump Standby')}
                 </p>
                 <p
                   className={`text-4xl font-black font-display tracking-tight mt-1 ${pumpActive ? 'text-green-600' : 'text-red-500'}`}
@@ -372,6 +402,11 @@ const IrrigationIntelligence: React.FC = () => {
                 <p className="text-[9px] text-gold-600/60 mt-1 font-medium">
                   Last sync: {lastSync.toLocaleTimeString()}
                 </p>
+                {controlError && (
+                  <p className="text-[10px] text-rose-600 dark:text-rose-400 mt-1.5 font-semibold">
+                    {controlError}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -380,13 +415,19 @@ const IrrigationIntelligence: React.FC = () => {
             onClick={async () => {
               setIsToggling(true);
               try {
-                const newState = await togglePump();
-                toast.success(`Irrigation Pump turned ${newState ? 'ON' : 'OFF'}`);
+                const target = await togglePump();
+                toast.info(
+                  `Command transmitted to turn pump ${target ? 'ON' : 'OFF'}. Awaiting hardware acknowledgement.`
+                );
+              } catch (err) {
+                toast.error(
+                  err instanceof Error ? err.message : 'Pump command rejected by safety interlock.'
+                );
               } finally {
                 setIsToggling(false);
               }
             }}
-            disabled={isToggling || (isLiveMode && !isOnline)}
+            disabled={isToggling || pendingAck || (isLiveMode && !isOnline)}
             className={`w-full py-4 rounded-xl font-black uppercase tracking-widest text-xs transition-all duration-300 shadow-lg relative z-10 ${
               isLiveMode && !isOnline
                 ? 'bg-gray-400 cursor-not-allowed'

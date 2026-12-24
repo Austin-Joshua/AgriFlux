@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import axios from 'axios';
 import { useTranslation } from 'react-i18next';
+import { API_URL } from '../config';
 import {
   BarChart,
   Bar,
@@ -50,6 +52,8 @@ const ClimateSimulator: React.FC = () => {
   const [tempChange, setTempChange] = useState(0);
   const [drought, setDrought] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [backendImpact, setBackendImpact] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const result = simulateScenario(crop, rainfallChange, tempChange, drought);
 
@@ -68,8 +72,24 @@ const ClimateSimulator: React.FC = () => {
 
   const handleSimulate = async () => {
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 800));
-    setLoading(false);
+    setApiError(null);
+    try {
+      const token = localStorage.getItem('agriflux-token');
+      const res = await axios.post(
+        `${API_URL}/ai/simulate-climate`,
+        { rainfallChange, tempChange },
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          timeout: 8000,
+        }
+      );
+      setBackendImpact(res.data?.impact || null);
+    } catch {
+      setApiError('Unable to reach backend simulation endpoint (sign in required).');
+      setBackendImpact(null);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -241,10 +261,16 @@ const ClimateSimulator: React.FC = () => {
                   <span
                     className={`badge ${Number(result.change) >= 0 ? 'badge-green' : 'badge-red'}`}
                   >
-                    {Number(result.change) >= 0 ? '+' : ''}
-                    {result.change}% {t('simulator.vsBaseline', 'vs baseline')}
+                    {backendImpact ?? `${Number(result.change) >= 0 ? '+' : ''}${result.change}%`}{' '}
+                    {t('simulator.vsBaseline', 'vs baseline')}
+                  </span>
+                  <span className="text-[10px] text-gray-400">
+                    Methodology: Deterministic sensitivity formula (not a trained ML model)
                   </span>
                 </div>
+                {apiError && (
+                  <p className="text-xs text-rose-600 mt-1">{apiError}</p>
+                )}
               </div>
 
               {Number(result.change) < -20 && (

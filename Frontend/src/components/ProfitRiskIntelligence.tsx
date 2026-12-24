@@ -1,125 +1,131 @@
-import React from 'react';
-import { useTranslation } from 'react-i18next';
-import { AlertCircle, Calculator, PieChart, Activity } from 'lucide-react';
-import { useRealisticData } from '../hooks/useRealisticData';
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import { Link } from 'react-router-dom';
+import { AlertCircle, Calculator, Wallet } from 'lucide-react';
+import { API_URL } from '../config';
+
+interface FinanceSummary {
+  totalExpenses: number;
+  actualRevenue: number;
+  estimatedRevenue: number;
+  netRecordedMargin: number;
+  lowStockCount: number;
+  currency: string;
+}
 
 const ProfitRiskIntelligence: React.FC = () => {
-  const { t } = useTranslation();
-  const data = useRealisticData();
+  const [summary, setSummary] = useState<FinanceSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Derived values
-  const margin = ((data.profitMax / (data.yieldKgHa * data.priceMax)) * 100).toFixed(1);
-  const rainRiskRaw = data.rainfall > 600 ? 'High' : data.rainfall < 400 ? 'Medium' : 'Low';
-  const marketRiskRaw = data.demandScore < 80 ? 'Medium' : 'Low';
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        const token = localStorage.getItem('agriflux-token');
+        if (!token) {
+          if (active) setLoading(false);
+          return;
+        }
+        const res = await axios.get(`${API_URL}/finance/summary`, {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 8000,
+        });
+        if (active && res.data?.data?.summary) {
+          setSummary(res.data.data.summary);
+        }
+      } catch {
+        if (active) setError('Could not load persisted financial records.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void load();
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  const rainRisk = rainRiskRaw === 'Low' ? t('common.riskLow', 'Low') : rainRiskRaw === 'Medium' ? t('common.riskMedium', 'Medium') : t('common.riskHigh', 'High');
-  const marketRisk = marketRiskRaw === 'Low' ? t('common.riskLow', 'Low') : t('common.riskMedium', 'Medium');
+  const hasData =
+    summary !== null &&
+    (summary.totalExpenses > 0 || summary.actualRevenue > 0 || summary.estimatedRevenue > 0);
 
   return (
     <div className="card h-full flex flex-col">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h3 className="section-header">{t('dashboard.profitRiskTitle', 'Profit & Risk Intelligence')}</h3>
+          <h3 className="section-header">Profit & Risk Intelligence</h3>
           <p className="text-gray-400 dark:text-gray-500 text-xs mt-0.5">
-            {t('dashboard.profitRiskSubtitle', 'Financial forecasting & risk assessment')}
+            Grounded strictly in persisted farm finance records
           </p>
         </div>
         <Calculator size={20} className="text-primary-500" />
       </div>
 
-      <div className="space-y-6 flex-1">
-        {/* Profit Calculator View */}
-        <div className="bg-gray-50 dark:bg-gray-900/40 rounded-2xl p-5 border border-gray-100 dark:border-gray-800">
-          <div className="flex justify-between items-end mb-4">
-            <span className="text-sm font-bold text-gray-700 dark:text-gray-300">
-              {t('dashboard.revenueAnalysis', 'Revenue Analysis')}
-            </span>
-            <span className="text-[10px] text-gray-400">
-              {t('dashboard.basedOnCropPrice', 'Based on {{crop}} Price', { crop: data.crop })}
-            </span>
-          </div>
-
-          <div className="space-y-3">
+      {loading ? (
+        <div className="flex-1 flex items-center justify-center text-xs text-gray-400 py-8">
+          Loading financial summary…
+        </div>
+      ) : error ? (
+        <div className="flex-1 flex items-center justify-center text-xs text-red-600 py-8 gap-2">
+          <AlertCircle size={14} /> {error}
+        </div>
+      ) : !hasData || !summary ? (
+        <div className="flex-1 flex flex-col items-center justify-center text-center py-8 space-y-2">
+          <Wallet size={28} className="text-gray-300" />
+          <p className="text-sm font-bold text-gray-700 dark:text-gray-200">
+            No financial records yet
+          </p>
+          <p className="text-xs text-gray-500 max-w-xs">
+            We do not show simulated profit margins or random risk scores. Record expenses or
+            harvest revenue in Finance to see real figures.
+          </p>
+          <Link
+            to="/finance"
+            className="text-xs font-bold text-primary-600 hover:underline pt-1"
+          >
+            Open Finance →
+          </Link>
+        </div>
+      ) : (
+        <div className="space-y-4 flex-1 text-xs">
+          <div className="bg-gray-50 dark:bg-gray-900/40 rounded-2xl p-5 border border-gray-100 dark:border-gray-800 space-y-3">
             <div className="flex justify-between text-sm">
-              <span className="text-gray-500">{t('dashboard.estRevenue', 'Est. Revenue')}</span>
+              <span className="text-gray-500">Actual Revenue</span>
               <span className="font-bold text-gray-800 dark:text-gray-100">
-                ₹{(data.profitMax + data.estimatedCost).toLocaleString()}
+                ₹{summary.actualRevenue.toLocaleString('en-IN')}
               </span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-gray-500">{t('dashboard.productionCost', 'Production Cost')}</span>
+              <span className="text-gray-500">Recorded Expenses</span>
               <span className="font-bold text-red-500">
-                - ₹{data.estimatedCost.toLocaleString()}
+                - ₹{summary.totalExpenses.toLocaleString('en-IN')}
               </span>
             </div>
-            <div className="h-px bg-gray-200 dark:bg-gray-700 my-2" />
+            <div className="h-px bg-gray-200 dark:bg-gray-700" />
             <div className="flex justify-between items-center">
-              <span className="text-sm font-black text-gray-800 dark:text-gray-100 uppercase tracking-tight">
-                {t('dashboard.netProfit', 'Net Profit')}
+              <span className="text-sm font-black uppercase tracking-tight">
+                Net Recorded Margin
               </span>
-              <div className="text-right">
-                <p className="text-xl font-black text-primary-600">
-                  ₹{data.profitMax.toLocaleString()}
-                </p>
-                <p className="text-[10px] font-bold text-primary-500/70">{margin}% {t('dashboard.margin', 'Margin')}</p>
+              <span className="text-xl font-black text-primary-600">
+                ₹{summary.netRecordedMargin.toLocaleString('en-IN')}
+              </span>
+            </div>
+            {summary.estimatedRevenue > 0 && (
+              <div className="flex justify-between text-[11px] text-amber-700 bg-amber-50 dark:bg-amber-900/20 px-3 py-1.5 rounded-lg">
+                <span>Estimated Revenue (excluded from net margin)</span>
+                <span className="font-bold">
+                  ₹{summary.estimatedRevenue.toLocaleString('en-IN')}
+                </span>
               </div>
-            </div>
+            )}
           </div>
+          <p className="text-[11px] text-gray-500">
+            Weather/market risk scores are omitted until sufficient verified weather &amp; market
+            observations exist for your farm.
+          </p>
         </div>
-
-        {/* Risk Indicators */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="p-4 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800/20">
-            <div className="flex items-center gap-2 mb-2">
-              <Activity size={14} className="text-blue-500" />
-              <span className="text-[10px] font-bold text-gray-500 uppercase">{t('dashboard.weatherRisk', 'Weather Risk')}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div
-                className={`w-2 h-2 rounded-full ${rainRiskRaw === 'Low' ? 'bg-green-500' : 'bg-yellow-500'}`}
-              />
-              <span className="text-sm font-bold text-gray-700 dark:text-gray-200">{rainRisk}</span>
-            </div>
-            <p className="text-[10px] text-gray-400 mt-1">{data.rainfall}mm {t('dashboard.forecast', 'Forecast')}</p>
-          </div>
-
-          <div className="p-4 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800/20">
-            <div className="flex items-center gap-2 mb-2">
-              <PieChart size={14} className="text-teal-500" />
-              <span className="text-[10px] font-bold text-gray-500 uppercase">{t('dashboard.marketRisk', 'Market Risk')}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div
-                className={`w-2 h-2 rounded-full ${marketRiskRaw === 'Low' ? 'bg-green-500' : 'bg-yellow-500'}`}
-              />
-              <span className="text-sm font-bold text-gray-700 dark:text-gray-200">
-                {marketRisk}
-              </span>
-            </div>
-            <p className="text-[10px] text-gray-400 mt-1">{data.demandScore}% {t('dashboard.demand', 'Demand')}</p>
-          </div>
-        </div>
-
-        {/* Dynamic Advisory */}
-        <div className="p-4 rounded-2xl bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-900/30">
-          <div className="flex gap-3">
-            <AlertCircle size={18} className="text-primary-600 flex-shrink-0" />
-            <div>
-              <p className="text-xs font-bold text-primary-800 dark:text-primary-300">
-                {t('dashboard.financialAdvisory', 'Financial Advisory')}
-              </p>
-              <p className="text-[11px] text-primary-700 dark:text-primary-400/80 mt-1 leading-relaxed">
-                {data.profitMax > 50000
-                  ? t('dashboard.highProfitAdvice', 'High profitability detected for {{crop}}. Consider forward contracting to lock in prices above ₹{{price}}/kg.', {
-                      crop: data.crop,
-                      price: data.priceMin,
-                    })
-                  : t('dashboard.tightMarginAdvice', 'Margins are tight. Focus on reducing urea input by 15% and utilizing government KCC loans for operational liquidity.')}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 };

@@ -1,9 +1,16 @@
 import { Request, Response } from 'express';
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 import { getIO } from '../socket';
 import IoTReading from '../../../Database/Models/IoTReading';
+import ActuatorCommandModel from '../../../Database/Models/ActuatorCommand';
 import { isDBConnected } from '../config/db';
 import { evaluateTelemetryQuality } from '../types/telemetry';
+
+const COMMAND_EXPIRY_MS = Math.max(
+  5000,
+  parseInt(process.env.ACTUATOR_COMMAND_EXPIRY_MS || '15000', 10) || 15000
+);
 
 /**
  * AgriFlux IoT Intelligence Controller
@@ -81,10 +88,216 @@ export interface ActuatorCommand {
 let activeActuatorCommand: ActuatorCommand | null = null;
 const commandHistory: ActuatorCommand[] = [];
 
+export interface IssueActuatorCommandInput {
+  pumpStatus: boolean;
+  deviceId?: string;
+  fieldId?: string;
+  user?: { id?: string; email?: string; role?: string };
+  forceOverride?: boolean;
+  bypassSafetyInterlock?: boolean;
+  channel?: 'rest' | 'websocket';
+}
+
+export interface IssueActuatorCommandResult {
+  statusCode: number;
+  body: Record<string, any>;
+  command?: ActuatorCommand;
+}
+
 /**
- * POST /api/iot-data
- * Ingests validated sensor data from ESP32 or simulator
+ * Shared safety-interlock actuator command service used by BOTH REST and WebSocket endpoints.
+ * Enforces:
+ * - Authorized operator role (farmer/admin)
+ * - Fresh root-zone telemetry (<15m) required for pump activation (deactivation always allowed)
+ * - forceOverride / bypassSafetyInterlock NEVER permitted for farmer accounts (admin-only with audit log)
+ * - Scoped Socket.IO room broadcasts (never global)
  */
+export const issueActuatorCommand = async (
+  input: IssueActuatorCommandInput
+): Promise<IssueActuatorCommandResult> => {
+  const actorRole = input.user?.role || '';
+  if (input.user && actorRole && !['farmer', 'admin'].includes(actorRole)) {
+    return {
+      statusCode: 403,
+      body: {
+        success: false,
+        message: 'Forbidden: actuator control requires farmer or admin role.',
+      },
+    };
+  }
+
+  const targetPumpStatus = Boolean(input.pumpStatus);
+  const targetDeviceId = input.deviceId ? String(input.deviceId) : 'esp32-node-01';
+  const targetFieldId = input.fieldId
+    ? String(input.fieldId)
+    : targetDeviceId === 'esp32-node-01'
+      ? 'field-01'
+      : undefined;
+
+  if (targetPumpStatus === true) {
+    let relevantReading: any = null;
+    if (isDBConnected && (targetFieldId || targetDeviceId)) {
+      try {
+        const filter: any = {};
+        if (targetFieldId) filter.$or = [{ fieldId: targetFieldId }, { deviceId: targetFieldId }];
+        else filter.deviceId = targetDeviceId;
+        relevantReading = await IoTReading.findOne(filter).sort({ createdAt: -1 });
+      } catch {
+        relevantReading = null;
+      }
+    }
+    if (!relevantReading) {
+      relevantReading = inMemoryHistory.find(
+        (r: any) =>
+          (targetFieldId && (r.fieldId === targetFieldId || r.deviceId === targetFieldId)) ||
+          (targetDeviceId && r.deviceId === targetDeviceId)
+      );
+      if (!relevantReading && (!targetFieldId || targetFieldId === 'field-01')) {
+        relevantReading = latestIoTData;
+      }
+    }
+
+    const quality = evaluateTelemetryQuality(relevantReading);
+    const requestedOverride = input.forceOverride === true || input.bypassSafetyInterlock === true;
+
+    // Security rule: farmers are NEVER allowed to bypass the irrigation safety interlock
+    if (requestedOverride && actorRole !== 'admin') {
+      return {
+        statusCode: 403,
+        body: {
+          success: false,
+          safetyInterlock: 'OVERRIDE_FORBIDDEN_FOR_ROLE',
+          message:
+            'Forbidden: safety interlock overrides cannot be executed by farmer accounts. Verify fresh sensor telemetry (<15m) or request administrator review.',
+        },
+      };
+    }
+
+    const allowOverride = requestedOverride && actorRole === 'admin';
+
+    if (
+      !allowOverride &&
+      (quality.isStale ||
+        quality.quality === 'stale' ||
+        quality.quality === 'missing' ||
+        quality.quality === 'invalid')
+    ) {
+      return {
+        statusCode: 422,
+        body: {
+          success: false,
+          safetyInterlock: 'TRIPPED_STALE_TELEMETRY',
+          message: `Actuator Safety Interlock: Pump activation refused. Root-zone telemetry for field "${targetFieldId || targetDeviceId}" is ${quality.quality} (${quality.freshnessMinutes >= 0 ? quality.freshnessMinutes + 'm old' : 'no reading'}). Fresh measurement (<15m) required before initiating irrigation.`,
+          telemetryQuality: quality.quality,
+          freshnessMinutes: quality.freshnessMinutes,
+          requiredAction:
+            'Verify field sensors and wait for a fresh reading (<15m). Only administrators may issue audited emergency overrides.',
+        },
+      };
+    }
+  }
+
+  const commandId = 'cmd_' + crypto.randomUUID().substring(0, 10);
+  const issuedBy = input.user?.email || input.user?.id || 'authenticated_operator';
+  const issuedAt = new Date().toISOString();
+
+  const command: ActuatorCommand = {
+    commandId,
+    deviceId: targetDeviceId,
+    action: targetPumpStatus ? 'ACTIVATE_PUMP' : 'DEACTIVATE_PUMP',
+    targetPumpStatus,
+    issuedAt,
+    issuedBy,
+    status: 'accepted',
+  };
+
+  activeActuatorCommand = command;
+  commandHistory.unshift(command);
+  if (commandHistory.length > 50) commandHistory.pop();
+
+  // Persist command lifecycle to MongoDB when connected (REQUESTED -> VALIDATED -> SENT)
+  const expiresAt = new Date(Date.now() + COMMAND_EXPIRY_MS);
+  if (isDBConnected || mongoose.connection.readyState === 1) {
+    try {
+      await ActuatorCommandModel.create({
+        commandId,
+        deviceId: targetDeviceId,
+        fieldId: targetFieldId,
+        requestedBy: issuedBy,
+        action: command.action,
+        targetPumpStatus,
+        validationStatus: 'PASSED',
+        status: 'SENT',
+        channel: input.channel || 'rest',
+        issuedAt: new Date(issuedAt),
+        expiresAt,
+        auditTrail: [
+          {
+            status: 'REQUESTED',
+            at: new Date(issuedAt),
+            note: `Issued via ${input.channel || 'rest'}`,
+          },
+          { status: 'VALIDATED', at: new Date(issuedAt), note: 'Safety interlock passed' },
+          { status: 'SENT', at: new Date(issuedAt), note: 'Dispatched to device room' },
+        ],
+      });
+    } catch (persistErr: any) {
+      console.warn(
+        `⚠️ [IoT ACTUATOR] Could not persist command ${commandId}: ${persistErr.message}`
+      );
+    }
+  }
+
+  console.log(
+    `📡 [IoT ACTUATOR] Command issued (${input.channel || 'rest'}): ${command.action} (${commandId}) by ${issuedBy}. Pending hardware ACK.`
+  );
+
+  // Scoped room broadcast: NEVER broadcast actuator commands globally
+  const io = getIO();
+  if (io) {
+    const payload = {
+      commandId,
+      deviceId: targetDeviceId,
+      fieldId: targetFieldId,
+      action: command.action,
+      targetPumpStatus,
+      issuedAt,
+      issuedBy: input.user?.id,
+    };
+    const targets = io.to(`device:${targetDeviceId}`).to('role:admin');
+    if (targetFieldId) targets.to(`field:${targetFieldId}`);
+    if (input.user?.id) targets.to(`user:${input.user.id}`);
+    targets.emit('iot-control', payload);
+  }
+
+  return {
+    statusCode: 202,
+    command,
+    body: {
+      success: true,
+      message: `Actuator command transmitted to field gateway (${command.action}). Physical state pending hardware acknowledgement.`,
+      commandId,
+      commandState: 'accepted',
+      actuatorState: 'pending_acknowledgement',
+      targetPumpStatus,
+      disclaimer:
+        'Safety Protocol: Actuator command has been queued. AgriFlux does NOT assume physical water flow until the ESP32 node confirms switch contact.',
+    },
+  };
+};
+
+/**
+ * Broadcast real-time update to scoped Socket.IO rooms only (never globally).
+ */
+const emitScopedTelemetry = (event: string, payload: Record<string, any>) => {
+  const io = getIO();
+  if (!io) return;
+  let emitter = io.to('role:admin').to('role:agronomist');
+  if (payload.deviceId) emitter = emitter.to(`device:${payload.deviceId}`);
+  if (payload.fieldId) emitter = emitter.to(`field:${payload.fieldId}`);
+  if (payload.userId) emitter = emitter.to(`user:${payload.userId}`);
+  emitter.emit(event, payload);
+};
 export const postIoTData = async (req: Request, res: Response) => {
   try {
     const {
@@ -243,11 +456,8 @@ export const postIoTData = async (req: Request, res: Response) => {
       `📡 [IoT SYNC] Synced: M:${latestIoTData.moisture}% T:${latestIoTData.temperature}°C H:${latestIoTData.humidity}% P:${latestIoTData.pumpStatus} [${targetSimulated ? 'SIMULATOR' : 'HARDWARE'}] [Field: ${targetFieldId || 'unscoped'}] [Durable: ${storageDurable}]`
     );
 
-    // Broadcast real-time update to all connected Socket.IO clients
-    const io = getIO();
-    if (io) {
-      io.emit('iot-update', { ...latestIoTData, storageDurable });
-    }
+    // Broadcast real-time update to authorized scoped Socket.IO rooms only
+    emitScopedTelemetry('iot-update', { ...latestIoTData, storageDurable });
 
     return res.status(200).json({
       success: true,
@@ -409,7 +619,7 @@ export const getIoTHistory = async (req: Request, res: Response) => {
  */
 export const controlPump = async (req: Request, res: Response) => {
   try {
-    const { pumpStatus } = req.body;
+    const { pumpStatus, deviceId, fieldId, forceOverride, bypassSafetyInterlock } = req.body;
     if (pumpStatus === undefined || pumpStatus === null) {
       return res.status(400).json({
         success: false,
@@ -417,107 +627,17 @@ export const controlPump = async (req: Request, res: Response) => {
       });
     }
 
-    const targetPumpStatus = Boolean(pumpStatus);
-    const targetDeviceId = req.body.deviceId ? String(req.body.deviceId) : 'esp32-node-01';
-    const targetFieldId = req.body.fieldId
-      ? String(req.body.fieldId)
-      : targetDeviceId === 'esp32-node-01'
-        ? 'field-01'
-        : undefined;
-
-    // Actuator Safety Interlock:
-    // If activating pump (targetPumpStatus === true), root-zone telemetry must be fresh (<15m).
-    // Stale or missing telemetry trips the interlock to prevent accidental over-irrigation.
-    // Deactivation (targetPumpStatus === false) is ALWAYS permitted immediately as a fail-safe shutdown.
-    if (targetPumpStatus === true) {
-      let relevantReading: any = null;
-      if (isDBConnected && (targetFieldId || targetDeviceId)) {
-        try {
-          const filter: any = {};
-          if (targetFieldId) filter.$or = [{ fieldId: targetFieldId }, { deviceId: targetFieldId }];
-          else filter.deviceId = targetDeviceId;
-          relevantReading = await IoTReading.findOne(filter).sort({ createdAt: -1 });
-        } catch {
-          relevantReading = null;
-        }
-      }
-      if (!relevantReading) {
-        relevantReading = inMemoryHistory.find(
-          (r: any) =>
-            (targetFieldId && (r.fieldId === targetFieldId || r.deviceId === targetFieldId)) ||
-            (targetDeviceId && r.deviceId === targetDeviceId)
-        );
-        if (!relevantReading && (!targetFieldId || targetFieldId === 'field-01')) {
-          relevantReading = latestIoTData;
-        }
-      }
-
-      const quality = evaluateTelemetryQuality(relevantReading);
-      const allowOverride =
-        req.body.forceOverride === true || req.body.bypassSafetyInterlock === true;
-
-      if (
-        !allowOverride &&
-        (quality.isStale ||
-          quality.quality === 'stale' ||
-          quality.quality === 'missing' ||
-          quality.quality === 'invalid')
-      ) {
-        return res.status(422).json({
-          success: false,
-          safetyInterlock: 'TRIPPED_STALE_TELEMETRY',
-          message: `Actuator Safety Interlock: Pump activation refused. Root-zone telemetry for field "${targetFieldId || targetDeviceId}" is ${quality.quality} (${quality.freshnessMinutes >= 0 ? quality.freshnessMinutes + 'm old' : 'no reading'}). Fresh measurement (<15m) required before initiating irrigation.`,
-          telemetryQuality: quality.quality,
-          freshnessMinutes: quality.freshnessMinutes,
-          requiredAction:
-            'Verify field sensors, allow reading sync, or supply explicit operator emergency override (forceOverride: true).',
-        });
-      }
-    }
-
-    const commandId = 'cmd_' + crypto.randomUUID().substring(0, 10);
-    const issuedBy = (req as any).user?.email || (req as any).user?.id || 'authenticated_operator';
-    const issuedAt = new Date().toISOString();
-
-    const command: ActuatorCommand = {
-      commandId,
-      deviceId: targetDeviceId,
-      action: targetPumpStatus ? 'ACTIVATE_PUMP' : 'DEACTIVATE_PUMP',
-      targetPumpStatus,
-      issuedAt,
-      issuedBy,
-      status: 'accepted',
-    };
-
-    activeActuatorCommand = command;
-    commandHistory.unshift(command);
-    if (commandHistory.length > 50) commandHistory.pop();
-
-    console.log(
-      `📡 [IoT ACTUATOR] Command issued: ${command.action} (${commandId}) by ${issuedBy}. Pending hardware ACK.`
-    );
-
-    // Broadcast actuator command to ESP32 hardware and listening dashboard clients
-    const io = getIO();
-    if (io) {
-      io.emit('iot-control', {
-        commandId,
-        action: command.action,
-        targetPumpStatus,
-        issuedAt,
-      });
-    }
-
-    return res.status(202).json({
-      success: true,
-      message: `Actuator command transmitted to field gateway (${command.action}). Physical state pending hardware acknowledgement.`,
-      commandId,
-      commandState: 'accepted',
-      actuatorState: 'pending_acknowledgement',
-      targetPumpStatus,
-      disclaimer:
-        'Safety Protocol: Actuator command has been queued. AgriFlux does NOT assume physical water flow until the ESP32 node confirms switch contact.',
+    const result = await issueActuatorCommand({
+      pumpStatus: Boolean(pumpStatus),
+      deviceId: deviceId ? String(deviceId) : undefined,
+      fieldId: fieldId ? String(fieldId) : undefined,
+      user: (req as any).user,
+      forceOverride: forceOverride === true,
+      bypassSafetyInterlock: bypassSafetyInterlock === true,
+      channel: 'rest',
     });
+
+    return res.status(result.statusCode).json(result.body);
   } catch (error: any) {
     console.error('❌ [IoT CONTROL ERROR]', error.message);
     return res.status(500).json({
@@ -542,15 +662,69 @@ export const acknowledgeActuator = async (req: Request, res: Response) => {
       });
     }
 
-    const targetCommand =
+    let targetCommand =
       activeActuatorCommand && activeActuatorCommand.commandId === commandId
         ? activeActuatorCommand
         : commandHistory.find((c) => c.commandId === commandId);
+
+    // Restart recovery: look up persistent command record in MongoDB if not in memory
+    let persistedDoc: any = null;
+    if (isDBConnected || mongoose.connection.readyState === 1) {
+      try {
+        persistedDoc = await ActuatorCommandModel.findOne({ commandId });
+      } catch {
+        persistedDoc = null;
+      }
+    }
+
+    if (!targetCommand && persistedDoc) {
+      targetCommand = {
+        commandId: persistedDoc.commandId,
+        deviceId: persistedDoc.deviceId,
+        action: persistedDoc.action,
+        targetPumpStatus: persistedDoc.targetPumpStatus,
+        issuedAt: new Date(persistedDoc.issuedAt).toISOString(),
+        issuedBy: persistedDoc.requestedBy,
+        status:
+          persistedDoc.status === 'ACKNOWLEDGED'
+            ? 'acknowledged'
+            : persistedDoc.status === 'FAILED'
+              ? 'failed'
+              : persistedDoc.status === 'EXPIRED'
+                ? 'timed_out'
+                : 'accepted',
+      };
+    }
 
     if (!targetCommand) {
       return res.status(404).json({
         success: false,
         message: `Command ID ${commandId} not found or expired.`,
+      });
+    }
+
+    // Reject acknowledgements for expired commands
+    const issuedMs = new Date(targetCommand.issuedAt).getTime();
+    const expiresMs = persistedDoc?.expiresAt
+      ? new Date(persistedDoc.expiresAt).getTime()
+      : issuedMs + COMMAND_EXPIRY_MS;
+    if (targetCommand.status === 'accepted' && Date.now() > expiresMs) {
+      targetCommand.status = 'timed_out';
+      targetCommand.failureReason = 'Command expired before hardware acknowledgement arrived.';
+      if (persistedDoc) {
+        persistedDoc.status = 'EXPIRED';
+        persistedDoc.failureReason = targetCommand.failureReason;
+        persistedDoc.auditTrail.push({
+          status: 'EXPIRED',
+          at: new Date(),
+          note: targetCommand.failureReason,
+        });
+        await persistedDoc.save().catch(() => {});
+      }
+      return res.status(410).json({
+        success: false,
+        message: `Command ${commandId} has expired and can no longer be acknowledged.`,
+        command: targetCommand,
       });
     }
 
@@ -566,6 +740,19 @@ export const acknowledgeActuator = async (req: Request, res: Response) => {
       });
     }
 
+    const ackDeviceId = req.body.deviceId
+      ? String(req.body.deviceId)
+      : typeof req.headers?.['x-device-id'] === 'string'
+        ? req.headers['x-device-id']
+        : undefined;
+
+    if (ackDeviceId && ackDeviceId !== targetCommand.deviceId) {
+      return res.status(403).json({
+        success: false,
+        message: `Forbidden: Device "${ackDeviceId}" is not authorized to acknowledge command targeted to "${targetCommand.deviceId}".`,
+      });
+    }
+
     const ackTime = new Date().toISOString();
     const finalStatus: ActuatorCommand['status'] = status === 'failed' ? 'failed' : 'acknowledged';
 
@@ -578,6 +765,21 @@ export const acknowledgeActuator = async (req: Request, res: Response) => {
         flowRateLpm: Math.max(0, Math.min(1000, Number(flowRateLpm) || 0)),
         durationSeconds: Math.max(0, Math.min(86400, Number(durationSeconds) || 0)),
       };
+    }
+
+    if (persistedDoc) {
+      persistedDoc.status = finalStatus === 'failed' ? 'FAILED' : 'ACKNOWLEDGED';
+      persistedDoc.acknowledgedAt = new Date(ackTime);
+      if (failureReason) persistedDoc.failureReason = failureReason;
+      if (targetCommand.executionMetrics) {
+        persistedDoc.executionMetrics = targetCommand.executionMetrics;
+      }
+      persistedDoc.auditTrail.push({
+        status: persistedDoc.status,
+        at: new Date(ackTime),
+        note: failureReason || `Confirmed by device ${ackDeviceId || targetCommand.deviceId}`,
+      });
+      await persistedDoc.save().catch(() => {});
     }
 
     // Also sync activeActuatorCommand if it matches the acknowledged command
@@ -603,16 +805,16 @@ export const acknowledgeActuator = async (req: Request, res: Response) => {
       `🔌 [IoT ACTUATOR ACK] Command ${commandId} transitioned to ${finalStatus.toUpperCase()} at ${ackTime}`
     );
 
-    // Broadcast confirmation to dashboard clients
-    const io = getIO();
-    if (io) {
-      io.emit('iot-actuator-ack', {
-        commandId,
-        status: finalStatus,
-        pumpStatus: latestIoTData.pumpStatus,
-        acknowledgedAt: ackTime,
-      });
-    }
+    // Broadcast confirmation to authorized scoped rooms only
+    emitScopedTelemetry('iot-actuator-ack', {
+      commandId,
+      deviceId: targetCommand.deviceId,
+      fieldId: latestIoTData.fieldId,
+      userId: latestIoTData.userId,
+      status: finalStatus,
+      pumpStatus: latestIoTData.pumpStatus,
+      acknowledgedAt: ackTime,
+    });
 
     return res.status(200).json({
       success: true,
@@ -660,6 +862,61 @@ export const getActuatorState = async (_req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: 'Error fetching actuator state',
+    });
+  }
+};
+
+/**
+ * GET /api/iot-data/commands
+ * Returns persistent actuator command history scoped to the authenticated user (or all for admin).
+ */
+export const getCommandHistory = async (req: Request, res: Response) => {
+  try {
+    const user = (req as any).user;
+    const limit = Math.min(100, Math.max(1, Number(req.query?.limit) || 25));
+    const fieldId = req.query?.fieldId ? String(req.query.fieldId) : undefined;
+    const deviceId = req.query?.deviceId ? String(req.query.deviceId) : undefined;
+
+    if (isDBConnected || mongoose.connection.readyState === 1) {
+      const filter: Record<string, any> = {};
+      if (user?.role !== 'admin' && user?.role !== 'agronomist') {
+        filter.requestedBy = { $in: [user?.email, user?.id].filter(Boolean) };
+      }
+      if (fieldId) filter.fieldId = fieldId;
+      if (deviceId) filter.deviceId = deviceId;
+
+      const records = await ActuatorCommandModel.find(filter)
+        .sort({ issuedAt: -1 })
+        .limit(limit)
+        .lean();
+
+      return res.status(200).json({
+        success: true,
+        source: 'database',
+        count: records.length,
+        data: records,
+      });
+    }
+
+    const filtered = commandHistory.filter((c) => {
+      if (user?.role !== 'admin' && user?.role !== 'agronomist') {
+        if (c.issuedBy !== user?.email && c.issuedBy !== user?.id) return false;
+      }
+      if (deviceId && c.deviceId !== deviceId) return false;
+      return true;
+    });
+
+    return res.status(200).json({
+      success: true,
+      source: 'memory_buffer',
+      count: Math.min(filtered.length, limit),
+      data: filtered.slice(0, limit),
+    });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: 'Error fetching actuator command history',
+      error: error.message,
     });
   }
 };

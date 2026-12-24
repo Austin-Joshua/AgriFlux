@@ -203,10 +203,10 @@ export class SatelliteProcessingService {
     const longitude = payload.longitude || 79.098145;
 
     const record = {
-      regionName: payload.regionName || 'Thanjavur, Tamil Nadu',
+      regionName: payload.regionName?.trim() || 'Unknown Location',
       coordinates: { latitude, longitude },
       spatialResolutionMeters: payload.spatialResolutionMeters || 10,
-      tileId: payload.tileId || 'T44NPM',
+      tileId: payload.tileId?.trim() || null,
       constellation: 'Copernicus',
       satellite: payload.satellite || 'Copernicus Sentinel-2',
       instrument: 'MSI',
@@ -312,8 +312,8 @@ export class SatelliteProcessingService {
       source: 'copernicus_sentinel2_l2a',
       isDataAvailable: false,
       message:
-        'No Copernicus Sentinel-2 Level-2A raster product has been ingested for the Thanjavur pilot area yet. Import a Sentinel-2 L2A B04/B08 raster product using the satellite ingestion pipeline to calculate real-world NDVI observations.',
-      targetRegion: 'Thanjavur, Tamil Nadu (Tile T44NPM)',
+        'No Copernicus Sentinel-2 Level-2A raster product has been ingested for this query yet. Process a field boundary using the Sentinel Hub Statistical API or satellite ingestion pipeline to calculate real-world NDVI observations.',
+      targetRegion: null,
       requiredBands: ['B04 (Red, 665nm)', 'B08 (NIR, 842nm)', 'SCL (Scene Classification)'],
       count: 0,
       data: [],

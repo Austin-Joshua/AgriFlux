@@ -20,16 +20,19 @@ export const useIoT = () => {
   const [pumpActive, setPumpActive] = useState(false);
   const [lastSync, setLastSync] = useState(new Date());
   const [isStale, setIsStale] = useState(false);
+  const [pendingAck, setPendingAck] = useState(false);
+  const [controlError, setControlError] = useState<string | null>(null);
 
   // Refs for socket and polling
   const socketRef = useRef<Socket | null>(null);
   const pollingInterval = useRef<NodeJS.Timeout | null>(null);
 
   /**
-   * Simulation Logic (Demo Mode)
+   * Simulation Logic (Strictly Development-Only Preview Mode)
+   * Never generates random sensor values in production builds.
    */
   useEffect(() => {
-    if (isLiveMode) return;
+    if (isLiveMode || !import.meta.env.DEV) return;
 
     const interval = setInterval(() => {
       setMoisture((prev) => {
@@ -93,6 +96,27 @@ export const useIoT = () => {
       setIsStale(Boolean(data.isStale));
     });
 
+    socket.on('iot-actuator-ack', (ack) => {
+      setPendingAck(false);
+      if (ack.status === 'acknowledged' && typeof ack.pumpStatus === 'boolean') {
+        setPumpActive(ack.pumpStatus);
+        setControlError(null);
+      } else if (ack.status === 'failed') {
+        setControlError('Hardware reported actuator failure.');
+      }
+      setLastSync(new Date(ack.acknowledgedAt || Date.now()));
+    });
+
+    socket.on('iot-control-accepted', () => {
+      setPendingAck(true);
+      setControlError(null);
+    });
+
+    socket.on('iot-control-error', (err) => {
+      setPendingAck(false);
+      setControlError(err?.message || 'Actuator command rejected by safety interlock.');
+    });
+
     socket.on('disconnect', () => {
       console.warn('📡 [SOCKET] Disconnected');
       setSocketConnected(false);
@@ -149,36 +173,41 @@ export const useIoT = () => {
 
   const togglePump = useCallback(async () => {
     const targetState = !pumpActive;
-    // Optimistic local state update
-    setPumpActive(targetState);
-    setLastSync(new Date());
+    setControlError(null);
 
     if (socketConnected && socketRef.current) {
-      console.log('📡 [IoT] Emitting pump status to Socket:', targetState);
+      // Do NOT optimistically toggle pump state; await hardware ACK or rejection
+      setPendingAck(true);
       socketRef.current.emit('iot-control', { pumpStatus: targetState });
-    } else {
-      console.log('📡 [IoT] Fallback to POST control endpoint:', targetState);
-      try {
-        const token = localStorage.getItem('agriflux-token');
-        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-        if (token) headers['Authorization'] = `Bearer ${token}`;
-
-        const response = await fetch(`${API_URL}/iot-data/control`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ pumpStatus: targetState }),
-        });
-        const result = await response.json();
-        if (!result.success) {
-          // Revert on failure
-          setPumpActive(!targetState);
-        }
-      } catch (error) {
-        console.error('❌ Failed to toggle pump remotely:', error);
-        setPumpActive(!targetState);
-      }
+      return targetState;
     }
-    return targetState;
+
+    try {
+      const token = localStorage.getItem('agriflux-token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const response = await fetch(`${API_URL}/iot-data/control`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ pumpStatus: targetState }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        const msg = result?.message || 'Pump command rejected by safety interlock.';
+        setControlError(msg);
+        setPendingAck(false);
+        throw new Error(msg);
+      }
+      setPendingAck(true);
+      setLastSync(new Date());
+      return targetState;
+    } catch (error) {
+      setPendingAck(false);
+      const msg = error instanceof Error ? error.message : 'Failed to transmit pump command.';
+      setControlError(msg);
+      throw error;
+    }
   }, [pumpActive, socketConnected]);
 
   const toggleMode = () => setIsLiveMode((prev) => !prev);
@@ -195,6 +224,8 @@ export const useIoT = () => {
     isLoading,
     isOnline,
     isStale,
+    pendingAck,
+    controlError,
     socketConnected,
     isSimulated: !isLiveMode,
 

@@ -1,257 +1,761 @@
-import React, { useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Tractor, Calendar, Search, MapPin, Fuel, Info, CheckCircle2 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import React, { useCallback, useEffect, useState } from 'react';
+import axios from 'axios';
+import {
+  Ban,
+  Calendar,
+  CheckCircle2,
+  MapPin,
+  Plus,
+  Search,
+  Tractor,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { toast } from 'react-toastify';
+import { API_URL } from '../config';
+import { useAuth } from '../context/AuthContext';
+import SEO from '../components/SEO';
+
+type Tab = 'browse' | 'my-equipment' | 'requests';
 
 interface Equipment {
-  id: string;
+  _id: string;
+  ownerId: string;
+  ownerDisplayName: string;
   name: string;
-  type: string;
-  owner: string;
-  pricePerDay: number;
+  description: string;
+  category: string;
+  make?: string | null;
+  modelName?: string | null;
+  specifications?: string | null;
+  rentalRateInr: number;
+  pricingUnit: 'hour' | 'day' | 'week';
   location: string;
-  image: string;
-  distance: number;
-  availability: boolean;
-  features: string[];
+  availabilityStatus: 'available' | 'unavailable';
+  unavailableReason?: string | null;
+  status: 'active' | 'paused' | 'archived';
+  verificationStatus: 'unverified' | 'verified' | 'rejected';
 }
 
-const mockEquipment: Equipment[] = [
-  {
-    id: '1',
-    name: 'Mahindra 575 DI XP Plus',
-    type: 'Tractor',
-    owner: 'Singh Agri Equipments',
-    pricePerDay: 1500,
-    location: 'Ludhiana, Punjab',
-    image: '/equipments/mahindra-tractor.png',
-    distance: 4.2,
-    availability: true,
-    features: ['47 HP', 'Power Steering', 'Oil Immersed Brakes'],
-  },
-  {
-    id: '2',
-    name: 'John Deere 5050 D',
-    type: 'Tractor',
-    owner: 'Kisan Rentals',
-    pricePerDay: 1800,
-    location: 'Amritsar, Punjab',
-    image: '/equipments/johndeere-tractor.png',
-    distance: 8.5,
-    availability: true,
-    features: ['50 HP', '4WD Options', 'High Backup Torque'],
-  },
-  {
-    id: '3',
-    name: 'Automatic Seed Drill',
-    type: 'Implement',
-    owner: 'Green Farms Coop',
-    pricePerDay: 600,
-    location: 'Jalandhar, Punjab',
-    image: '/equipments/seed-drill.png',
-    distance: 12.1,
-    availability: false,
-    features: ['11 Tynes', 'Fertilizer Box', 'Adjustable Depth'],
-  },
-  {
-    id: '4',
-    name: 'Combine Harvester',
-    type: 'Harvester',
-    owner: 'Punjab Agro Services',
-    pricePerDay: 4500,
-    location: 'Patiala, Punjab',
-    image: '/equipments/harvester.png',
-    distance: 18.4,
-    availability: true,
-    features: ['A/C Cabin', '14Ft Cutter Bar', 'Grain Tank'],
-  },
-  {
-    id: '5',
-    name: 'Heavy Duty Rotavator',
-    type: 'Implement',
-    owner: 'Dhillon Machinery',
-    pricePerDay: 800,
-    location: 'Moga, Punjab',
-    image: '/equipments/rotavator.png',
-    distance: 15.2,
-    availability: true,
-    features: ['42 Blades', 'Gear Drive', 'High Trailing Board'],
-  },
-  {
-    id: '6',
-    name: 'Agri Spraying Drone',
-    type: 'Drone',
-    owner: 'SkyFarms Tech',
-    pricePerDay: 2500,
-    location: 'Chandigarh',
-    image: '/equipments/drone.png',
-    distance: 22.0,
-    availability: true,
-    features: ['16L Tank', 'Auto Route', 'Obstacle Avoidance'],
-  },
+interface RentalRequest {
+  _id: string;
+  equipmentId: string;
+  ownerId: string;
+  renterId: string;
+  renterDisplayName: string;
+  equipmentNameSnapshot: string;
+  rentalRateInrSnapshot: number;
+  pricingUnitSnapshot: string;
+  startDate: string;
+  endDate: string;
+  durationDays: number;
+  estimatedTotalInr: number;
+  purpose?: string;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled' | 'completed';
+  paymentStatus: 'unpaid' | 'recorded_in_finance';
+  createdAt: string;
+}
+
+interface FarmItem {
+  _id: string;
+  name: string;
+}
+
+const CATEGORIES = [
+  { value: 'all', label: 'All Categories' },
+  { value: 'tractor', label: 'Tractor' },
+  { value: 'rotavator', label: 'Rotavator' },
+  { value: 'harvester', label: 'Harvester' },
+  { value: 'seed_drill', label: 'Seed Drill' },
+  { value: 'sprayer', label: 'Sprayer' },
+  { value: 'water_pump', label: 'Water Pump' },
+  { value: 'tillage_equipment', label: 'Tillage Equipment' },
+  { value: 'irrigation_equipment', label: 'Irrigation Equipment' },
+  { value: 'other', label: 'Other Machinery' },
 ];
 
-const EquipmentRental: React.FC = () => {
-  const { t } = useTranslation();
-  const [searchTerm, setSearchTerm] = useState('');
-  const [category, setCategory] = useState('All');
+const authHeaders = () => {
+  const token = localStorage.getItem('agriflux-token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
 
-  const filteredEquipment = mockEquipment.filter(
-    (eq) =>
-      (category === 'All' || eq.type === category) &&
-      (eq.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        eq.location.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+const statusBadge = (s: string) => {
+  const map: Record<string, string> = {
+    available: 'bg-green-100 text-green-700',
+    unavailable: 'bg-red-100 text-red-700',
+    pending: 'bg-amber-100 text-amber-700',
+    approved: 'bg-green-100 text-green-700',
+    completed: 'bg-emerald-100 text-emerald-700',
+    rejected: 'bg-red-100 text-red-700',
+    cancelled: 'bg-gray-100 text-gray-600',
+  };
+  return map[s] || 'bg-gray-100 text-gray-600';
+};
+
+const EquipmentRental: React.FC = () => {
+  const { user } = useAuth();
+  const [tab, setTab] = useState<Tab>('browse');
+
+  const [equipment, setEquipment] = useState<Equipment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('all');
+  const [locationFilter, setLocationFilter] = useState('');
+  const [availableOnly, setAvailableOnly] = useState(false);
+
+  const [myEquipment, setMyEquipment] = useState<Equipment[]>([]);
+  const [requests, setRequests] = useState<RentalRequest[]>([]);
+  const [farms, setFarms] = useState<FarmItem[]>([]);
+
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [bookingTarget, setBookingTarget] = useState<Equipment | null>(null);
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [purpose, setPurpose] = useState('');
+  const [expenseTarget, setExpenseTarget] = useState<RentalRequest | null>(null);
+  const [expenseFarmId, setExpenseFarmId] = useState('');
+  const [expenseAmount, setExpenseAmount] = useState('');
+
+  const [form, setForm] = useState({
+    name: '',
+    description: '',
+    category: 'tractor',
+    make: '',
+    modelName: '',
+    specifications: '',
+    rentalRateInr: '',
+    pricingUnit: 'day',
+    location: '',
+  });
+
+  const loadEquipment = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params: Record<string, string | boolean> = { availableOnly };
+      if (search.trim()) params.q = search.trim();
+      if (category !== 'all') params.category = category;
+      if (locationFilter.trim()) params.location = locationFilter.trim();
+      const res = await axios.get(`${API_URL}/equipment/listings`, { params, timeout: 8000 });
+      setEquipment(Array.isArray(res.data?.data) ? res.data.data : []);
+    } catch (err: unknown) {
+      const msg = axios.isAxiosError(err) ? err.response?.data?.message : null;
+      setError(msg || 'Could not load equipment listings.');
+    } finally {
+      setLoading(false);
+    }
+  }, [search, category, locationFilter, availableOnly]);
+
+  const loadUserData = useCallback(async () => {
+    if (!user) return;
+    try {
+      const [mineRes, reqRes, farmsRes] = await Promise.all([
+        axios.get(`${API_URL}/equipment/my-listings`, { headers: authHeaders(), timeout: 8000 }),
+        axios.get(`${API_URL}/equipment/rental-requests`, { headers: authHeaders(), timeout: 8000 }),
+        axios.get(`${API_URL}/farms`, { headers: authHeaders(), timeout: 8000 }).catch(() => null),
+      ]);
+      setMyEquipment(Array.isArray(mineRes.data?.data) ? mineRes.data.data : []);
+      setRequests(Array.isArray(reqRes.data?.data) ? reqRes.data.data : []);
+      if (farmsRes?.data?.data) {
+        const list = Array.isArray(farmsRes.data.data) ? farmsRes.data.data : [];
+        setFarms(list);
+        if (list.length > 0 && !expenseFarmId) setExpenseFarmId(list[0]._id);
+      }
+    } catch {
+      // ignore per tab
+    }
+  }, [user, expenseFarmId]);
+
+  useEffect(() => {
+    void loadEquipment();
+  }, [loadEquipment]);
+
+  useEffect(() => {
+    if (user && (tab === 'my-equipment' || tab === 'requests')) {
+      void loadUserData();
+    }
+  }, [user, tab, loadUserData]);
+
+  const handleCreateEquipment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await axios.post(
+        `${API_URL}/equipment/listings`,
+        { ...form, rentalRateInr: Number(form.rentalRateInr) },
+        { headers: authHeaders() }
+      );
+      toast.success('Equipment listed (unverified until reviewed).');
+      setShowCreateModal(false);
+      setForm({
+        name: '',
+        description: '',
+        category: 'tractor',
+        make: '',
+        modelName: '',
+        specifications: '',
+        rentalRateInr: '',
+        pricingUnit: 'day',
+        location: '',
+      });
+      void loadEquipment();
+      void loadUserData();
+    } catch (err: unknown) {
+      const msg = axios.isAxiosError(err) ? err.response?.data?.message : null;
+      toast.error(msg || 'Failed to list equipment.');
+    }
+  };
+
+  const handleToggleAvailability = async (eq: Equipment) => {
+    try {
+      if (eq.availabilityStatus === 'available') {
+        await axios.post(
+          `${API_URL}/equipment/listings/${eq._id}/unavailable`,
+          { reason: 'Marked unavailable by owner' },
+          { headers: authHeaders() }
+        );
+      } else {
+        await axios.patch(
+          `${API_URL}/equipment/listings/${eq._id}`,
+          { availabilityStatus: 'available' },
+          { headers: authHeaders() }
+        );
+      }
+      toast.success('Availability updated.');
+      void loadEquipment();
+      void loadUserData();
+    } catch (err: unknown) {
+      const msg = axios.isAxiosError(err) ? err.response?.data?.message : null;
+      toast.error(msg || 'Could not update availability.');
+    }
+  };
+
+  const handleSubmitBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bookingTarget) return;
+    try {
+      await axios.post(
+        `${API_URL}/equipment/rental-requests`,
+        { equipmentId: bookingTarget._id, startDate, endDate, purpose },
+        { headers: authHeaders() }
+      );
+      toast.success('Rental request submitted (pending owner approval).');
+      setBookingTarget(null);
+      setStartDate('');
+      setEndDate('');
+      setPurpose('');
+      setTab('requests');
+      void loadUserData();
+    } catch (err: unknown) {
+      const msg = axios.isAxiosError(err) ? err.response?.data?.message : null;
+      toast.error(msg || 'Failed to submit booking request.');
+    }
+  };
+
+  const handleUpdateRequestStatus = async (id: string, status: string) => {
+    try {
+      await axios.patch(
+        `${API_URL}/equipment/rental-requests/${id}/status`,
+        { status },
+        { headers: authHeaders() }
+      );
+      toast.success(`Rental request marked ${status}.`);
+      void loadUserData();
+    } catch (err: unknown) {
+      const msg = axios.isAxiosError(err) ? err.response?.data?.message : null;
+      toast.error(msg || 'Could not update request.');
+    }
+  };
+
+  const handleRecordExpense = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!expenseTarget) return;
+    try {
+      await axios.post(
+        `${API_URL}/equipment/rental-requests/${expenseTarget._id}/record-expense`,
+        { farmId: expenseFarmId, actualAmount: Number(expenseAmount) },
+        { headers: authHeaders() }
+      );
+      toast.success('Actual rental expense recorded in Finance.');
+      setExpenseTarget(null);
+      void loadUserData();
+    } catch (err: unknown) {
+      const msg = axios.isAxiosError(err) ? err.response?.data?.message : null;
+      toast.error(msg || 'Could not record expense.');
+    }
+  };
 
   return (
-    <div className="space-y-6 animate-fade-in">
-      {/* Header — Standardized Glassmorph with subtle accents */}
-      <div className="relative overflow-hidden rounded-3xl p-8 shadow-xl bg-white/50 dark:bg-gray-800/50 border border-white/20 dark:border-gray-700/30 backdrop-blur-md">
-        <div className="absolute -right-20 -top-20 opacity-5 dark:opacity-10 pointer-events-none transition-transform duration-1000 group-hover:scale-110">
-          <Tractor size={300} className="text-primary-600" />
-        </div>
-        <div className="relative z-10 max-w-xl">
-          <h1 className="page-header flex items-center gap-3">
-            <Tractor className="text-primary-600 dark:text-primary-400" />
-            {t('nav.equipmentRental')}
+    <div className="space-y-6">
+      <SEO
+        title="Equipment Rental — AgriFlux"
+        description="Real database-backed farm equipment rental with overlap-protected booking workflows."
+      />
+
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
+            <Tractor className="text-primary-600" size={24} /> Equipment Rental
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-2 text-lg font-medium">
-            {t('nav.smartFarmingDesc')}
+          <p className="text-sm text-gray-500">
+            Real machinery listings and overlap-checked rental requests. Pending requests are not
+            confirmed bookings.
           </p>
         </div>
-        <div className="relative z-10 flex gap-3 mt-6 sm:mt-0">
-          <button className="btn-primary">{t('equipment.listEquipment', 'List Equipment')}</button>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-col md:flex-row gap-4 items-center">
-        <div className="relative flex-1 w-full relative z-20">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-          <input
-            type="text"
-            placeholder={t('equipment.searchPlaceholder', 'Search by name, brand, or location...')}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-12 pr-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm focus:ring-2 focus:ring-primary-500 outline-none transition-all dark:text-white text-lg"
-          />
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {['All', 'Tractor', 'Implement', 'Harvester', 'Drone'].map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setCategory(cat)}
-              className={`px-5 py-3 rounded-2xl font-medium transition-all shadow-sm border
-                  ${
-                    category === cat
-                      ? 'bg-primary-600 border-primary-600 text-white'
-                      : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-primary-500/50'
-                  }`}
-            >
-              {cat === 'All' ? t('common.all', 'All') : cat}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Results Grid — Standard 3-column on desktop */}
-      <div className="standard-grid mt-6">
-        {filteredEquipment.map((eq, i) => (
-          <motion.div
-            key={eq.id}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.1 }}
-            className="glass-card flex flex-col overflow-hidden rounded-3xl border border-gray-100 dark:border-gray-800 hover:shadow-2xl transition-all duration-300 group"
+        {user && (
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="btn-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black"
           >
-            {/* Image Box */}
-            <div className="w-full p-3">
-              <div className="relative w-full h-48 sm:h-56 rounded-2xl overflow-hidden bg-gray-100 dark:bg-gray-800">
-                <img
-                  src={eq.image}
-                  alt={eq.name}
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                />
-                <div className="absolute top-2 left-2 flex gap-2">
-                  <span
-                    className={`px-2.5 py-1 text-xs font-bold rounded-lg shadow-sm backdrop-blur-md ${eq.availability ? 'bg-green-500/90 text-white' : 'bg-red-500/90 text-white'}`}
-                  >
-                    {eq.availability ? t('equipment.availableNow', 'Available Now') : t('equipment.currentlyRented', 'Currently Rented')}
-                  </span>
-                </div>
-              </div>
-            </div>
+            <Plus size={15} /> List Equipment
+          </button>
+        )}
+      </div>
 
-            {/* Details Box */}
-            <div className="w-full px-5 pb-5 pt-2 flex flex-col justify-between flex-1">
-              <div>
-                <div className="flex justify-between items-start">
-                  <h3 className="text-xl font-bold text-gray-900 dark:text-white leading-tight">
-                    {eq.name}
-                  </h3>
-                  <div className="bg-primary-50 dark:bg-primary-900/30 px-3 py-1.5 rounded-xl border border-primary-100 dark:border-primary-800/50 text-right">
-                    <span className="block text-xs text-primary-600 dark:text-primary-400 font-medium">
-                      {t('equipment.rent', 'Rent')}
-                    </span>
-                    <span className="block text-lg font-black text-primary-700 dark:text-primary-300">
-                      ₹{eq.pricePerDay}
-                      <span className="text-xs font-normal">/{t('equipment.day', 'day')}</span>
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex gap-4 mt-3 text-sm text-gray-600 dark:text-gray-400 font-medium">
-                  <div className="flex items-center gap-1.5">
-                    <MapPin size={16} className="text-gray-400" /> {eq.distance} {t('equipment.kmAway', 'km away')}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <Fuel size={16} className="text-gray-400" /> {t('equipment.diesel', 'Diesel')}
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
-                  <p className="text-xs text-gray-500 dark:text-gray-400 mb-2 uppercase font-bold tracking-wider">
-                    {t('equipment.keyFeatures', 'Key Features')}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {eq.features.map((f) => (
-                      <span
-                        key={f}
-                        className="px-2.5 py-1 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-medium rounded-lg text-gray-700 dark:text-gray-300 flex items-center gap-1"
-                      >
-                        <CheckCircle2 size={12} className="text-green-500" /> {f}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-5 flex gap-3">
-                <button
-                  className={`flex-1 py-2.5 rounded-xl font-bold shadow-md transition-all flex items-center justify-center gap-2
-                     ${eq.availability ? 'bg-primary-600 hover:bg-primary-700 text-white hover:scale-[1.02]' : 'bg-gray-200 dark:bg-gray-800 text-gray-400 cursor-not-allowed'}`}
-                  disabled={!eq.availability}
-                >
-                  <Calendar size={18} />
-                  {eq.availability ? t('equipment.bookNow', 'Book Now') : t('equipment.notAvailable', 'Not Available')}
-                </button>
-                <button
-                  className="px-4 py-2.5 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-xl font-medium transition-all"
-                  title={t('equipment.ownerDetails', 'Owner Details')}
-                >
-                  <Info size={20} />
-                </button>
-              </div>
-            </div>
-          </motion.div>
+      {/* Tabs */}
+      <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700">
+        {(
+          [
+            { id: 'browse', label: 'Browse Equipment' },
+            { id: 'my-equipment', label: 'My Equipment' },
+            { id: 'requests', label: 'Booking Requests' },
+          ] as { id: Tab; label: string }[]
+        ).map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors ${
+              tab === t.id
+                ? 'border-primary-600 text-primary-600'
+                : 'border-transparent text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'
+            }`}
+          >
+            {t.label}
+          </button>
         ))}
       </div>
 
-      {filteredEquipment.length === 0 && (
-        <div className="text-center py-16">
-          <Tractor size={48} className="mx-auto text-gray-300 dark:text-gray-700 mb-4" />
-          <h3 className="text-xl font-bold text-gray-900 dark:text-white">{t('equipment.noEquipmentFound', 'No equipment found')}</h3>
-          <p className="text-gray-500 mt-2">{t('equipment.adjustFilters', 'Try adjusting your filters or search terms.')}</p>
+      {tab === 'browse' && (
+        <div className="space-y-4">
+          <div className="card grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+            <div className="flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
+              <Search size={14} className="text-gray-400" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search name, make, model..."
+                className="w-full bg-transparent outline-none"
+              />
+            </div>
+            <select
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+            >
+              {CATEGORIES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+            <input
+              value={locationFilter}
+              onChange={(e) => setLocationFilter(e.target.value)}
+              placeholder="Location / district"
+              className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+            />
+            <label className="inline-flex items-center gap-2 px-2">
+              <input
+                type="checkbox"
+                checked={availableOnly}
+                onChange={(e) => setAvailableOnly(e.target.checked)}
+              />
+              Available only
+            </label>
+          </div>
+
+          {error && <div className="p-3 rounded-xl bg-red-50 text-xs text-red-700">{error}</div>}
+
+          {loading ? (
+            <div className="card py-12 text-center text-xs text-gray-400">Loading equipment…</div>
+          ) : equipment.length === 0 ? (
+            <div className="card py-12 text-center space-y-2">
+              <Tractor className="mx-auto text-gray-300" size={32} />
+              <p className="text-sm font-bold text-gray-700 dark:text-gray-200">
+                No equipment listings available yet
+              </p>
+              <p className="text-xs text-gray-500">
+                We do not display fictional machinery. List your real equipment to begin receiving
+                rental requests.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {equipment.map((eq) => (
+                <div key={eq._id} className="card space-y-3 text-xs flex flex-col justify-between">
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-primary-600">
+                          {eq.category.replace(/_/g, ' ')}
+                        </span>
+                        <h3 className="text-sm font-black text-gray-900 dark:text-white">
+                          {eq.name}
+                        </h3>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadge(eq.availabilityStatus)}`}
+                      >
+                        {eq.availabilityStatus}
+                      </span>
+                    </div>
+                    <p className="text-gray-600 dark:text-gray-300">{eq.description}</p>
+                    {(eq.make || eq.modelName) && (
+                      <p className="text-[11px] text-gray-500">
+                        {[eq.make, eq.modelName].filter(Boolean).join(' · ')}
+                      </p>
+                    )}
+                    <div className="flex items-center gap-1 text-gray-500">
+                      <MapPin size={12} /> {eq.location}
+                    </div>
+                    <div className="text-[11px] text-gray-500">
+                      Owner: <span className="font-semibold">{eq.ownerDisplayName}</span>
+                    </div>
+                  </div>
+                  <div className="pt-2 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between">
+                    <div className="text-base font-black text-gray-900 dark:text-white">
+                      ₹{eq.rentalRateInr.toLocaleString('en-IN')}{' '}
+                      <span className="text-[10px] font-normal text-gray-500">
+                        / {eq.pricingUnit}
+                      </span>
+                    </div>
+                    {user &&
+                      String(user.id) !== String(eq.ownerId) &&
+                      eq.availabilityStatus === 'available' && (
+                        <button
+                          onClick={() => setBookingTarget(eq)}
+                          className="btn-primary px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1"
+                        >
+                          <Calendar size={12} /> Request Booking
+                        </button>
+                      )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'my-equipment' && (
+        <div className="space-y-3">
+          {!user ? (
+            <div className="card py-8 text-center text-xs text-gray-500">
+              Sign in to manage your listed equipment.
+            </div>
+          ) : myEquipment.length === 0 ? (
+            <div className="card py-8 text-center text-xs text-gray-500">
+              You have not listed any equipment yet.
+            </div>
+          ) : (
+            myEquipment.map((eq) => (
+              <div
+                key={eq._id}
+                className="card flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+              >
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-sm">{eq.name}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadge(eq.availabilityStatus)}`}>
+                      {eq.availabilityStatus}
+                    </span>
+                  </div>
+                  <p className="text-gray-500">
+                    ₹{eq.rentalRateInr}/{eq.pricingUnit} · {eq.location}
+                  </p>
+                </div>
+                <button
+                  onClick={() => void handleToggleAvailability(eq)}
+                  className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 inline-flex items-center gap-1 font-semibold"
+                >
+                  <Ban size={12} />
+                  {eq.availabilityStatus === 'available' ? 'Mark Unavailable' : 'Mark Available'}
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === 'requests' && (
+        <div className="space-y-3">
+          {!user ? (
+            <div className="card py-8 text-center text-xs text-gray-500">
+              Sign in to view rental booking requests.
+            </div>
+          ) : requests.length === 0 ? (
+            <div className="card py-8 text-center text-xs text-gray-500">
+              No rental booking requests yet.
+            </div>
+          ) : (
+            requests.map((r) => {
+              const isOwner = String(r.ownerId) === String(user.id);
+              const isRenter = String(r.renterId) === String(user.id);
+              return (
+                <div key={r._id} className="card space-y-2 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-sm">{r.equipmentNameSnapshot}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadge(r.status)}`}>
+                        {r.status}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700">
+                        {r.paymentStatus === 'recorded_in_finance'
+                          ? 'Recorded in Finance'
+                          : 'Unpaid / No gateway'}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-semibold text-gray-500">
+                      {isOwner ? `Incoming from ${r.renterDisplayName}` : 'My Rental Request'}
+                    </span>
+                  </div>
+                  <p className="text-gray-600 dark:text-gray-300">
+                    {new Date(r.startDate).toLocaleDateString()} →{' '}
+                    {new Date(r.endDate).toLocaleDateString()} ({r.durationDays} days) · Est. ₹
+                    {r.estimatedTotalInr.toLocaleString('en-IN')}
+                  </p>
+                  {r.purpose && <p className="text-gray-500 italic">“{r.purpose}”</p>}
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {isOwner && r.status === 'pending' && (
+                      <>
+                        <button
+                          onClick={() => void handleUpdateRequestStatus(r._id, 'approved')}
+                          className="px-3 py-1 rounded-lg bg-green-600 text-white font-bold inline-flex items-center gap-1"
+                        >
+                          <CheckCircle2 size={12} /> Approve
+                        </button>
+                        <button
+                          onClick={() => void handleUpdateRequestStatus(r._id, 'rejected')}
+                          className="px-3 py-1 rounded-lg bg-red-600 text-white font-bold"
+                        >
+                          Reject
+                        </button>
+                      </>
+                    )}
+                    {isOwner && r.status === 'approved' && (
+                      <button
+                        onClick={() => void handleUpdateRequestStatus(r._id, 'completed')}
+                        className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold"
+                      >
+                        Mark Completed
+                      </button>
+                    )}
+                    {isRenter && ['pending', 'approved'].includes(r.status) && (
+                      <button
+                        onClick={() => void handleUpdateRequestStatus(r._id, 'cancelled')}
+                        className="px-3 py-1 rounded-lg border border-gray-300 font-bold"
+                      >
+                        Cancel
+                      </button>
+                    )}
+                    {isRenter &&
+                      ['approved', 'completed'].includes(r.status) &&
+                      r.paymentStatus === 'unpaid' &&
+                      farms.length > 0 && (
+                        <button
+                          onClick={() => {
+                            setExpenseTarget(r);
+                            setExpenseAmount(String(r.estimatedTotalInr));
+                          }}
+                          className="px-3 py-1 rounded-lg bg-primary-600 text-white font-bold inline-flex items-center gap-1"
+                        >
+                          <Wallet size={12} /> Record Actual Expense in Finance
+                        </button>
+                      )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* List Equipment Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={handleCreateEquipment}
+            className="bg-white dark:bg-gray-900 rounded-2xl max-w-lg w-full p-5 space-y-3 text-xs max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-black">List Farm Equipment</h2>
+              <button type="button" onClick={() => setShowCreateModal(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <input
+              required
+              placeholder="Equipment name"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
+            />
+            <textarea
+              required
+              rows={3}
+              placeholder="Description"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={form.category}
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                className="px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
+              >
+                {CATEGORIES.filter((c) => c.value !== 'all').map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              <input
+                placeholder="Make (optional)"
+                value={form.make}
+                onChange={(e) => setForm({ ...form, make: e.target.value })}
+                className="px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                required
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Rental rate (INR)"
+                value={form.rentalRateInr}
+                onChange={(e) => setForm({ ...form, rentalRateInr: e.target.value })}
+                className="px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
+              />
+              <select
+                value={form.pricingUnit}
+                onChange={(e) => setForm({ ...form, pricingUnit: e.target.value })}
+                className="px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
+              >
+                <option value="hour">Per Hour</option>
+                <option value="day">Per Day</option>
+                <option value="week">Per Week</option>
+              </select>
+            </div>
+            <input
+              required
+              placeholder="Location (e.g. Thiruvallur, Tamil Nadu)"
+              value={form.location}
+              onChange={(e) => setForm({ ...form, location: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
+            />
+            <button type="submit" className="btn-primary w-full py-2.5 rounded-xl font-black">
+              Publish Equipment
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Booking Modal */}
+      {bookingTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={handleSubmitBooking}
+            className="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-5 space-y-3 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-black">Request Booking</h2>
+              <button type="button" onClick={() => setBookingTarget(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            <p className="text-gray-600 dark:text-gray-300">
+              {bookingTarget.name} — ₹{bookingTarget.rentalRateInr}/{bookingTarget.pricingUnit}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1">
+                <span className="font-semibold">Start Date</span>
+                <input
+                  required
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="font-semibold">End Date</span>
+                <input
+                  required
+                  type="date"
+                  value={endDate}
+                  min={startDate || undefined}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
+                />
+              </label>
+            </div>
+            <textarea
+              rows={2}
+              placeholder="Purpose / field details (optional)"
+              value={purpose}
+              onChange={(e) => setPurpose(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
+            />
+            <p className="text-[11px] text-amber-700 bg-amber-50 p-2 rounded-lg">
+              Pending requests are not confirmed bookings until approved by the owner.
+            </p>
+            <button type="submit" className="btn-primary w-full py-2.5 rounded-xl font-black">
+              Submit Request
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Confirm Actual Expense Modal */}
+      {expenseTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={handleRecordExpense}
+            className="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-5 space-y-3 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-black">Confirm Actual Rental Expense</h2>
+              <button type="button" onClick={() => setExpenseTarget(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            <select
+              value={expenseFarmId}
+              onChange={(e) => setExpenseFarmId(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
+            >
+              {farms.map((f) => (
+                <option key={f._id} value={f._id}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+            <input
+              required
+              type="number"
+              min="0"
+              step="0.01"
+              value={expenseAmount}
+              onChange={(e) => setExpenseAmount(e.target.value)}
+              placeholder="Actual amount paid (INR)"
+              className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
+            />
+            <button type="submit" className="btn-primary w-full py-2.5 rounded-xl font-black">
+              Save to Farm Finance
+            </button>
+          </form>
         </div>
       )}
     </div>

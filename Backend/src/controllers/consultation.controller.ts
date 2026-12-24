@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import crypto from 'crypto';
 import Consultation from '../../../Database/Models/Consultation';
 import { isDBConnected } from '../config/db';
 import { env } from '../config/env';
@@ -55,14 +56,28 @@ export const bookConsultation = async (req: Request, res: Response) => {
       });
     }
 
-    if (query.length < 10) {
+    if (typeof query !== 'string' || query.trim().length < 10) {
       return res
         .status(400)
         .json({ message: 'Query description must be at least 10 characters long.' });
     }
 
-    if (query.length > 500) {
+    if (query.trim().length > 500) {
       return res.status(400).json({ message: 'Query description cannot exceed 500 characters.' });
+    }
+
+    if (
+      !expertId ||
+      typeof expertId !== 'string' ||
+      !date ||
+      typeof date !== 'string' ||
+      !time ||
+      typeof time !== 'string'
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'expertId, date, and time are required fields.',
+      });
     }
 
     if (!isDBConnected) {
@@ -88,7 +103,7 @@ export const bookConsultation = async (req: Request, res: Response) => {
       }
 
       const newConsultation: MockConsultation = {
-        _id: 'mock-' + Math.random().toString(36).substring(2, 9),
+        _id: 'mock-' + crypto.randomUUID().slice(0, 8),
         userId: {
           id: userId || '11111111-1111-4111-8111-111111111111',
           name: 'Demo Farmer',

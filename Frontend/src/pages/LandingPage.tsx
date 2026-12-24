@@ -493,7 +493,10 @@ const LandingPage: React.FC = () => {
                 fetchPriority="high"
                 decoding="async"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent flex items-end p-2.5 sm:p-6 lg:p-8">
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent flex flex-col justify-end p-2.5 sm:p-6 lg:p-8 gap-2">
+                <span className="self-start px-2 py-0.5 rounded-md bg-slate-900/75 border border-white/15 text-[9px] sm:text-[10px] font-bold tracking-wider uppercase text-slate-200">
+                  Illustrative interface preview · ML accuracy from held-out Paddy Doctor test set
+                </span>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 w-full">
                   <div className="backdrop-blur-md bg-white/20 dark:bg-dark-900/70 border border-white/20 dark:border-white/10 rounded-xl p-2 sm:p-3 text-left text-white">
                     <div className="flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] font-bold text-emerald-300">
@@ -527,7 +530,7 @@ const LandingPage: React.FC = () => {
                       <span className="truncate">{t('landing.mockupDiagnostics', 'DIAGNOSTICS')}</span>
                     </div>
                     <span className="text-base sm:text-xl font-black mt-0.5 block leading-tight">
-                      99.4% {t('landing.mockupAcc', 'Acc.')}
+                      94.8% {t('landing.mockupAcc', 'Acc.')}
                     </span>
                     <span className="text-[9px] sm:text-[10px] text-slate-200 block truncate">
                       {t('landing.mockupPlantPathology', 'AI Plant Pathology')}

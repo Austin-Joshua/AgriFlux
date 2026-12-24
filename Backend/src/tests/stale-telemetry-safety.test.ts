@@ -505,33 +505,56 @@ export async function runStaleTelemetrySafetyTests(): Promise<
     });
   }
 
-  // 15. Actuator Override: Operator emergency override (forceOverride: true) succeeds
+  // 15. Actuator Override Security: Farmers CANNOT bypass safety interlock; Admin override requires explicit role
   try {
-    const mockReq: any = {
+    const farmerOverrideReq: any = {
       body: {
         pumpStatus: true,
         fieldId: 'field-stale-test',
         deviceId: 'esp32-stale-node',
         forceOverride: true,
-        overrideReason: 'Operator in-person field inspection confirmed severe soil cracking.',
+        overrideReason: 'Attempting bypass as farmer.',
       },
       user: { email: 'farmer@agriflux.com', role: 'farmer' },
     };
-    const mockRes = createMockRes();
+    const farmerOverrideRes = createMockRes();
+    await controlPump(farmerOverrideReq, farmerOverrideRes);
 
-    await controlPump(mockReq, mockRes);
+    assert.strictEqual(
+      farmerOverrideRes.statusCode,
+      403,
+      'Farmer accounts MUST NOT be permitted to bypass safety interlock with forceOverride'
+    );
+    assert.strictEqual(farmerOverrideRes.jsonPayload.success, false);
+    assert.strictEqual(
+      farmerOverrideRes.jsonPayload.safetyInterlock,
+      'OVERRIDE_FORBIDDEN_FOR_ROLE'
+    );
 
-    assert.strictEqual(mockRes.statusCode, 202, 'Explicit operator override must be accepted');
-    assert.strictEqual(mockRes.jsonPayload.success, true);
-    assert.strictEqual(mockRes.jsonPayload.targetPumpStatus, true);
+    const adminOverrideReq: any = {
+      body: {
+        pumpStatus: true,
+        fieldId: 'field-stale-test',
+        deviceId: 'esp32-stale-node',
+        forceOverride: true,
+        overrideReason: 'Admin emergency override after verified field inspection.',
+      },
+      user: { email: 'admin@agriflux.com', role: 'admin' },
+    };
+    const adminOverrideRes = createMockRes();
+    await controlPump(adminOverrideReq, adminOverrideRes);
+
+    assert.strictEqual(adminOverrideRes.statusCode, 202, 'Admin override must be accepted');
+    assert.strictEqual(adminOverrideRes.jsonPayload.success, true);
+    assert.strictEqual(adminOverrideRes.jsonPayload.targetPumpStatus, true);
 
     results.push({
-      name: 'Actuator Safety: Explicit operator override (forceOverride: true) succeeds with audit trail',
+      name: 'Actuator Safety: Farmers denied forceOverride bypass (403); admin emergency override audited (202)',
       passed: true,
     });
   } catch (err: any) {
     results.push({
-      name: 'Actuator Safety: Explicit operator override (forceOverride: true) succeeds with audit trail',
+      name: 'Actuator Safety: Farmers denied forceOverride bypass (403); admin emergency override audited (202)',
       passed: false,
       error: err.message,
     });

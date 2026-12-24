@@ -55,6 +55,48 @@ interface NavItemData {
 const farmerNavItems: NavItemData[] = [
   { to: '/dashboard', icon: LayoutDashboard, labelKey: 'nav.dashboard', fallback: 'Dashboard' },
   {
+    to: '/farms',
+    icon: Map,
+    labelKey: 'nav.farms',
+    fallback: 'My Farms & Devices',
+  },
+  {
+    to: '/operations',
+    icon: Calendar,
+    labelKey: 'nav.operations',
+    fallback: 'Farm Operations',
+  },
+  {
+    to: '/finance',
+    icon: TrendingUp,
+    labelKey: 'nav.finance',
+    fallback: 'Expenses & Inventory',
+  },
+  {
+    to: '/knowledge',
+    icon: Info,
+    labelKey: 'nav.knowledge',
+    fallback: 'Knowledge Centre',
+  },
+  {
+    to: '/intelligence',
+    icon: Target,
+    labelKey: 'nav.intelligence',
+    fallback: 'Predictive Intelligence',
+  },
+  {
+    to: '/disease-diagnosis',
+    icon: Microscope,
+    labelKey: 'nav.diseaseDiagnosis',
+    fallback: 'Disease Diagnosis',
+  },
+  {
+    to: '/reports',
+    icon: Award,
+    labelKey: 'nav.reports',
+    fallback: 'Advisory Reports',
+  },
+  {
     to: '/crop-health',
     icon: Satellite,
     labelKey: 'nav.cropHealth',
@@ -87,6 +129,12 @@ const farmerNavItems: NavItemData[] = [
     icon: Tractor,
     labelKey: 'nav.equipmentRental',
     fallback: 'Equipment Rental',
+  },
+  {
+    to: '/schedules',
+    icon: Calendar,
+    labelKey: 'nav.schedules',
+    fallback: 'Reminders & Schedules',
   },
   {
     to: '/book-consultation',

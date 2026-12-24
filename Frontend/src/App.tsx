@@ -24,6 +24,13 @@ import LandingPage from './pages/LandingPage';
 
 // Pages — lazy loaded (code-splitting for performance)
 const Dashboard = lazy(() => import('./pages/Dashboard'));
+const FarmManagement = lazy(() => import('./pages/FarmManagement'));
+const PredictiveIntelligence = lazy(() => import('./pages/PredictiveIntelligence'));
+const DiseaseDiagnosis = lazy(() => import('./pages/DiseaseDiagnosis'));
+const Reports = lazy(() => import('./pages/Reports'));
+const FarmOperations = lazy(() => import('./pages/FarmOperations'));
+const Finance = lazy(() => import('./pages/Finance'));
+const KnowledgeCentre = lazy(() => import('./pages/KnowledgeCentre'));
 const YieldPrediction = lazy(() => import('./pages/YieldPrediction'));
 const IrrigationIntelligence = lazy(() => import('./pages/IrrigationIntelligence'));
 const SoilAdvisor = lazy(() => import('./pages/SoilAdvisor'));
@@ -43,6 +50,7 @@ const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const BookConsultation = lazy(() => import('./pages/BookConsultation'));
 const Marketplace = lazy(() => import('./pages/Marketplace'));
 const EquipmentRental = lazy(() => import('./pages/EquipmentRental'));
+const Schedules = lazy(() => import('./pages/Schedules'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 // Helper: Wrap protected lazy routes
@@ -117,6 +125,62 @@ const App: React.FC = () => {
                     }
                   />
                   <Route
+                    path="/farms"
+                    element={
+                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
+                        <FarmManagement />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/intelligence"
+                    element={
+                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
+                        <PredictiveIntelligence />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/disease-diagnosis"
+                    element={
+                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
+                        <DiseaseDiagnosis />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/reports"
+                    element={
+                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
+                        <Reports />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/operations"
+                    element={
+                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
+                        <FarmOperations />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/finance"
+                    element={
+                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
+                        <Finance />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/knowledge"
+                    element={
+                      <ProtectedRoute allowedRoles={['farmer', 'admin', 'agronomist']}>
+                        <KnowledgeCentre />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
                     path="/crop-health"
                     element={
                       <ProtectedRoute allowedRoles={['farmer', 'admin']}>
@@ -129,6 +193,14 @@ const App: React.FC = () => {
                     element={
                       <ProtectedRoute allowedRoles={['farmer', 'admin']}>
                         <CropHealthMonitoring />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/schedules"
+                    element={
+                      <ProtectedRoute allowedRoles={['farmer', 'agronomist', 'admin']}>
+                        <Schedules />
                       </ProtectedRoute>
                     }
                   />

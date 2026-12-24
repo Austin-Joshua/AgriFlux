@@ -3,8 +3,15 @@ import path from 'path';
 import fs from 'fs';
 import { WeatherIngestionService } from '../services/weather-ingestion.service';
 import { SatelliteProcessingService } from '../services/satellite-processing.service';
+import { CopernicusStacService } from '../services/copernicus-stac.service';
+import { fetchFieldNdviStatistics } from '../services/cdse-statistics.service';
+import { canUserAccessField } from '../services/iot-domain.service';
+import Field from '../../../Database/Models/Field';
+import Farm from '../../../Database/Models/Farm';
+import SatelliteObservation from '../../../Database/Models/SatelliteObservation';
 import { SoilDataService } from '../services/soil-data.service';
 import { CropStatisticsService } from '../services/crop-statistics.service';
+import { queryMarketPrices } from '../services/market.service';
 import { ENVIRONMENTAL_VARIABLE_REGISTRY } from '../config/environmental-registry';
 
 /**
@@ -61,6 +68,74 @@ export const getHistoricalWeather = async (req: Request, res: Response) => {
 };
 
 /**
+ * GET /api/environmental/weather/live?lat=...&lon=...
+ * Fetches real current weather and 7-day forecast from Open-Meteo for explicit coordinates.
+ * Never silently hardcodes a default location.
+ */
+export const getLiveWeatherForecast = async (req: Request, res: Response) => {
+  try {
+    const rawLat = req.query.lat;
+    const rawLon = req.query.lon;
+    if (rawLat === undefined || rawLon === undefined || rawLat === '' || rawLon === '') {
+      return res.status(400).json({
+        success: false,
+        message: 'Query parameters lat and lon are required for live weather forecasts.',
+      });
+    }
+
+    const lat = Number(rawLat);
+    const lon = Number(rawLon);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lon) ||
+      lat < -90 ||
+      lat > 90 ||
+      lon < -180 ||
+      lon > 180
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid coordinates: lat must be [-90, 90] and lon must be [-180, 180].',
+      });
+    }
+
+    const result = await WeatherIngestionService.fetchLiveWeatherForecast(lat, lon);
+    if (!result.success) {
+      return res.status(503).json(result);
+    }
+    return res.status(200).json(result);
+  } catch (error: any) {
+    return res.status(400).json({
+      success: false,
+      message: error.message || 'Failed to fetch live weather forecast.',
+    });
+  }
+};
+
+/**
+ * GET /api/environmental/market/prices
+ * Returns verified AGMARKNET / persisted mandi prices or an honest unavailable state (zero fake prices).
+ */
+export const getMarketPrices = async (req: Request, res: Response) => {
+  try {
+    const result = await queryMarketPrices({
+      crop: typeof req.query.crop === 'string' ? req.query.crop : undefined,
+      state: typeof req.query.state === 'string' ? req.query.state : undefined,
+      district: typeof req.query.district === 'string' ? req.query.district : undefined,
+      market: typeof req.query.market === 'string' ? req.query.market : undefined,
+      limit: req.query.limit ? Number(req.query.limit) : 50,
+    });
+    return res.status(200).json({ success: true, ...result });
+  } catch (error: any) {
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve market prices.',
+      error: error.message,
+    });
+  }
+};
+
+/**
  * GET /api/environmental/satellite/ndvi
  * Retrieves Sentinel-2 L2A satellite-derived NDVI observations
  */
@@ -76,11 +151,17 @@ export const getSatelliteNDVI = async (req: Request, res: Response) => {
       limit: safeLimit,
     });
 
+    const observations = Array.isArray(result.data) ? result.data : [];
+    const uniqueRegions = Array.from(
+      new Set(observations.map((o: any) => o.regionName).filter(Boolean))
+    );
+    const uniqueTiles = Array.from(new Set(observations.map((o: any) => o.tileId).filter(Boolean)));
+
     return res.status(200).json({
       success: true,
       metadata: {
-        region: 'Thanjavur, Tamil Nadu',
-        tileId: 'T44NPM',
+        region: uniqueRegions.length === 1 ? uniqueRegions[0] : null,
+        tileId: uniqueTiles.length === 1 ? uniqueTiles[0] : null,
         constellation: 'Copernicus Sentinel-2',
         instrument: 'MSI (Multi-Spectral Instrument)',
         processingLevel: 'Level-2A (Surface Reflectance)',
@@ -322,6 +403,233 @@ export const ingestSatelliteData = async (req: Request, res: Response) => {
       success: false,
       message: 'Failed to process Sentinel-2 observation.',
       error: error.message,
+    });
+  }
+};
+
+/**
+ * GET /api/environmental/satellite/stac/status
+ * Reports live Copernicus STAC endpoint connectivity, sentinel-2-l2a availability,
+ * and whether CDSE asset download credentials are configured (zero secrets exposed).
+ */
+export const getCopernicusStacStatus = async (_req: Request, res: Response) => {
+  try {
+    const status = await CopernicusStacService.checkConnectivity();
+    return res.status(200).json({ success: true, ...status });
+  } catch (error: any) {
+    return res.status(503).json({
+      success: false,
+      reachable: false,
+      message: error.message || 'Copernicus STAC status check failed.',
+    });
+  }
+};
+
+/**
+ * POST /api/environmental/satellite/stac/search
+ * Searches Copernicus STAC sentinel-2-l2a scenes by owner-verified fieldId boundary
+ * OR an explicit valid GeoJSON Polygon. Never downloads large rasters or fabricates NDVI.
+ */
+export const searchCopernicusScenes = async (req: Request, res: Response) => {
+  try {
+    const user = (req as any).user;
+    const { fieldId, geometry, startDate, endDate, maxCloudCover, limit, token } = req.body || {};
+
+    if (!startDate || !endDate) {
+      return res.status(400).json({
+        success: false,
+        message: 'startDate and endDate (YYYY-MM-DD) are required.',
+      });
+    }
+
+    let searchGeometry = geometry;
+    if (fieldId) {
+      const allowed = await canUserAccessField(
+        { id: String(user.id), role: user.role },
+        String(fieldId)
+      );
+      if (!allowed) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: you do not have access to the specified field.',
+        });
+      }
+      const field: any = await Field.findById(String(fieldId)).lean();
+      if (!field?.boundary || field.boundary.type !== 'Polygon') {
+        return res.status(400).json({
+          success: false,
+          message:
+            'Field has no GeoJSON Polygon boundary saved. Save a real field boundary in My Farms before searching satellite scenes.',
+        });
+      }
+      searchGeometry = field.boundary;
+    }
+
+    if (!searchGeometry) {
+      return res.status(400).json({
+        success: false,
+        message:
+          'Either a fieldId with a saved GeoJSON Polygon boundary or an explicit GeoJSON Polygon geometry is required.',
+      });
+    }
+
+    const result = await CopernicusStacService.searchSentinel2Scenes({
+      geometry: searchGeometry,
+      startDate: String(startDate),
+      endDate: String(endDate),
+      maxCloudCover: maxCloudCover !== undefined ? Number(maxCloudCover) : 30,
+      limit: limit !== undefined ? Number(limit) : 10,
+      token: typeof token === 'string' ? token : undefined,
+    });
+    return res.status(200).json({ success: true, ...result });
+  } catch (error: any) {
+    return res.status(400).json({
+      success: false,
+      message: error.message || 'Copernicus STAC search failed.',
+    });
+  }
+};
+
+/**
+ * POST /api/environmental/satellite/ndvi/process
+ * Runs CDSE Sentinel Hub Statistical API (OAuth2) for an owner-verified field Polygon
+ * and idempotently persists real NDVI intervals into SatelliteObservation.
+ */
+export const processFieldSatelliteNdvi = async (req: Request, res: Response) => {
+  try {
+    const user = (req as any).user;
+    const { fieldId, fromDate, toDate, maxCloudCoverage } = req.body || {};
+
+    if (!fieldId || !fromDate || !toDate) {
+      return res.status(400).json({
+        success: false,
+        message: 'fieldId, fromDate, and toDate (YYYY-MM-DD) are required.',
+      });
+    }
+
+    const allowed = await canUserAccessField(
+      { id: String(user.id), role: user.role },
+      String(fieldId)
+    );
+    if (!allowed) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: you do not have access to the specified field.',
+      });
+    }
+
+    const field: any = await Field.findById(String(fieldId)).lean();
+    if (!field?.boundary || field.boundary.type !== 'Polygon') {
+      return res.status(400).json({
+        success: false,
+        message:
+          'Field has no saved GeoJSON Polygon boundary. Save a real field boundary in My Farms first.',
+      });
+    }
+
+    const statResult = await fetchFieldNdviStatistics({
+      geometry: field.boundary,
+      fromDate: String(fromDate),
+      toDate: String(toDate),
+      maxCloudCoverage: maxCloudCoverage !== undefined ? Number(maxCloudCoverage) : 40,
+    });
+
+    if (statResult.intervals.length === 0) {
+      return res.status(200).json({
+        success: true,
+        status: 'no_valid_imagery',
+        persistedCount: 0,
+        processingVersion: statResult.processingVersion,
+        fieldBoundaryHash: statResult.fieldBoundaryHash,
+        intervals: [],
+      });
+    }
+
+    const ring = field.boundary.coordinates[0];
+    const pts = ring.slice(0, -1);
+    const centroidLon = pts.reduce((s: number, p: number[]) => s + p[0], 0) / pts.length;
+    const centroidLat = pts.reduce((s: number, p: number[]) => s + p[1], 0) / pts.length;
+
+    const farm: any = field.farmId ? await Farm.findById(field.farmId).lean() : null;
+    const locationParts = [farm?.location, farm?.region].filter(
+      (v): v is string => typeof v === 'string' && v.trim().length > 0
+    );
+    const regionName =
+      locationParts.length > 0 ? locationParts.map((s) => s.trim()).join(', ') : field.name;
+
+    const requestedTileId =
+      typeof req.body?.tileId === 'string' && req.body.tileId.trim().length > 0
+        ? req.body.tileId.trim()
+        : null;
+    const requestedCloudPct =
+      req.body?.cloudCoveragePercentage !== undefined &&
+      req.body?.cloudCoveragePercentage !== null &&
+      Number.isFinite(Number(req.body.cloudCoveragePercentage)) &&
+      Number(req.body.cloudCoveragePercentage) >= 0 &&
+      Number(req.body.cloudCoveragePercentage) <= 100
+        ? Number(req.body.cloudCoveragePercentage)
+        : null;
+
+    let persistedCount = 0;
+    for (const iv of statResult.intervals) {
+      const productId = `cdse_stat_${statResult.fieldBoundaryHash}_${iv.fromDate.slice(0, 10)}`;
+      await SatelliteObservation.updateOne(
+        { fieldId: field._id, productIdentifier: productId },
+        {
+          $setOnInsert: {
+            fieldId: field._id,
+            ownerId: field.ownerId,
+            fieldBoundaryHash: statResult.fieldBoundaryHash,
+            sourceProvider: statResult.provider,
+            processingVersion: statResult.processingVersion,
+            regionName,
+            tileId: requestedTileId,
+            cloudCoveragePercentage: requestedCloudPct,
+            coordinates: {
+              latitude: Number(centroidLat.toFixed(6)),
+              longitude: Number(centroidLon.toFixed(6)),
+            },
+            spatialResolutionMeters: statResult.resolutionMeters,
+            satellite: 'Copernicus Sentinel-2',
+            processingLevel: 'Level-2A',
+            productIdentifier: productId,
+            acquisitionDate: new Date(iv.fromDate),
+            ndvi: {
+              mean: iv.mean,
+              median: iv.median,
+              min: iv.min,
+              max: iv.max,
+              stdDev: iv.stdDev,
+              ...(iv.p10 !== null ? { p10: iv.p10 } : {}),
+              ...(iv.p90 !== null ? { p90: iv.p90 } : {}),
+            },
+            validPixelPercentage: iv.validPixelPercentage ?? 0,
+            sampleCount: iv.sampleCount,
+            noDataCount: iv.noDataCount,
+            vegetationHealth: iv.vegetationHealth,
+            status: 'observed',
+            dataType: 'satellite_derived_spectral_index',
+          },
+        },
+        { upsert: true }
+      );
+      persistedCount++;
+    }
+
+    return res.status(200).json({
+      success: true,
+      status: 'processed_and_persisted',
+      persistedCount,
+      processingVersion: statResult.processingVersion,
+      fieldBoundaryHash: statResult.fieldBoundaryHash,
+      resolutionMeters: statResult.resolutionMeters,
+      intervals: statResult.intervals,
+    });
+  } catch (error: any) {
+    const code = error.statusCode || (error.response?.status === 401 ? 401 : 502);
+    return res.status(code).json({
+      success: false,
+      message: error.message || 'CDSE Statistical API processing failed.',
     });
   }
 };

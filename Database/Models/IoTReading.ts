@@ -12,6 +12,8 @@ export interface IIoTReading extends Document {
   isSimulated: boolean;
   status: 'healthy' | 'warning' | 'critical' | 'sensor_fault';
   rawTimestamp: Date;
+  archivedAt?: Date;
+  archiveBatchId?: string;
   createdAt: Date;
 }
 
@@ -32,6 +34,8 @@ const IoTReadingSchema: Schema = new Schema(
       default: 'healthy',
     },
     rawTimestamp: { type: Date, default: Date.now },
+    archivedAt: { type: Date, index: true },
+    archiveBatchId: { type: String },
   },
   { timestamps: true }
 );
@@ -39,8 +43,8 @@ const IoTReadingSchema: Schema = new Schema(
 IoTReadingSchema.index({ deviceId: 1, createdAt: -1 });
 IoTReadingSchema.index({ fieldId: 1, createdAt: -1 });
 IoTReadingSchema.index({ createdAt: -1 });
-// 30-day rolling data retention: prevents unconstrained collection and index bloat
-IoTReadingSchema.index({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 });
+// NOTE: Silent 30-day TTL index intentionally removed to prevent destroying seasonal agricultural history.
+// Historical data lifecycle is managed explicitly via verified rollup archival into IoTAggregate.
 
 export default mongoose.model<IIoTReading>('IoTReading', IoTReadingSchema);
 

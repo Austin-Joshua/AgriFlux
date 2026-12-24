@@ -101,6 +101,7 @@ export async function runSatelliteProcessingTests(): Promise<
       acquisitionDate: '2026-10-14T05:07:21Z',
       satellite: 'Sentinel-2A',
       regionName: 'Thanjavur Pilot Basin',
+      tileId: 'T44NPM',
       samples: [
         { pixelIndex: 1, b04_red: 400, b08_nir: 4800 }, // High vigor (~0.85)
         { pixelIndex: 2, b04_red: 500, b08_nir: 4500 }, // High vigor (~0.80)

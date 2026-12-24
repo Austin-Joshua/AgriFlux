@@ -25,7 +25,7 @@ export interface IBlockchainBlock extends Document {
 
 const BlockchainBlockSchema: Schema = new Schema(
   {
-    index: { type: Number, required: true, unique: true, index: true },
+    index: { type: Number, required: true, unique: true },
     timestamp: { type: String, required: true },
     blockType: {
       type: String,
@@ -42,16 +42,13 @@ const BlockchainBlockSchema: Schema = new Schema(
     data: { type: Schema.Types.Mixed, required: true },
     merkleRoot: { type: String, required: true },
     previousHash: { type: String, required: true },
-    hash: { type: String, required: true, unique: true, index: true },
+    hash: { type: String, required: true, unique: true },
     nonce: { type: Number, required: true },
     validator: { type: String, required: true },
     signature: { type: String, required: true },
   },
   { timestamps: true }
 );
-
-BlockchainBlockSchema.index({ index: 1 }, { unique: true });
-BlockchainBlockSchema.index({ hash: 1 }, { unique: true });
 
 export default mongoose.models.BlockchainBlock ||
   mongoose.model<IBlockchainBlock>('BlockchainBlock', BlockchainBlockSchema);

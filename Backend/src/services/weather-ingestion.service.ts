@@ -1,8 +1,37 @@
 import fs from 'fs';
 import readline from 'readline';
+import axios from 'axios';
 import mongoose from 'mongoose';
 import HistoricalWeather, { IHistoricalWeather } from '../../../Database/Models/HistoricalWeather';
 import { isDBConnected } from '../config/db';
+
+const LIVE_FORECAST_CACHE_TTL_MS = 10 * 60 * 1000;
+const liveForecastCache = new Map<string, { expiresAt: number; payload: LiveWeatherResult }>();
+
+export interface LiveWeatherResult {
+  success: boolean;
+  provider: string;
+  dataType: 'live_forecast' | 'unavailable';
+  coordinates: { latitude: number; longitude: number };
+  timezone: string;
+  issueTime: string;
+  cached: boolean;
+  current?: {
+    time: string;
+    temperatureC: number;
+    relativeHumidityPct: number;
+    precipitationMm: number;
+    windSpeedKmh: number;
+  };
+  dailyForecast: {
+    date: string;
+    tempMaxC: number;
+    tempMinC: number;
+    precipitationMm: number;
+    windSpeedMaxKmh: number;
+  }[];
+  error?: string;
+}
 
 export interface IngestionSummary {
   filePath: string;
@@ -424,4 +453,99 @@ export class WeatherIngestionService {
    * Alias for ingestOpenMeteoCSV for backward compatibility
    */
   static ingestFromCSV = WeatherIngestionService.ingestOpenMeteoCSV;
+
+  /**
+   * Fetches real current weather and 7-day forecast from Open-Meteo Forecast API (free, keyless).
+   * Validates coordinates strictly — never hardcodes a default location.
+   * Distinct from historical ERA5-Land reanalysis observations.
+   */
+  static async fetchLiveWeatherForecast(
+    latitude: number,
+    longitude: number
+  ): Promise<LiveWeatherResult> {
+    if (
+      typeof latitude !== 'number' ||
+      typeof longitude !== 'number' ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      throw new Error('Valid numeric latitude [-90, 90] and longitude [-180, 180] are required.');
+    }
+
+    const cacheKey = `${latitude.toFixed(3)},${longitude.toFixed(3)}`;
+    const cached = liveForecastCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return { ...cached.payload, cached: true };
+    }
+
+    try {
+      const resp = await axios.get('https://api.open-meteo.com/v1/forecast', {
+        params: {
+          latitude,
+          longitude,
+          current: 'temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m',
+          daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max',
+          timezone: 'auto',
+          forecast_days: 7,
+        },
+        timeout: 8000,
+      });
+
+      const data = resp.data;
+      const cur = data?.current;
+      const daily = data?.daily;
+
+      const dailyForecast = Array.isArray(daily?.time)
+        ? daily.time.map((date: string, i: number) => ({
+            date: String(date),
+            tempMaxC: Number(daily.temperature_2m_max?.[i]),
+            tempMinC: Number(daily.temperature_2m_min?.[i]),
+            precipitationMm: Number(daily.precipitation_sum?.[i] ?? 0),
+            windSpeedMaxKmh: Number(daily.wind_speed_10m_max?.[i] ?? 0),
+          }))
+        : [];
+
+      const payload: LiveWeatherResult = {
+        success: true,
+        provider: 'Open-Meteo Forecast API (https://api.open-meteo.com)',
+        dataType: 'live_forecast',
+        coordinates: { latitude, longitude },
+        timezone: String(data?.timezone || 'UTC'),
+        issueTime: new Date().toISOString(),
+        cached: false,
+        current: cur
+          ? {
+              time: String(cur.time),
+              temperatureC: Number(cur.temperature_2m),
+              relativeHumidityPct: Number(cur.relative_humidity_2m),
+              precipitationMm: Number(cur.precipitation ?? 0),
+              windSpeedKmh: Number(cur.wind_speed_10m ?? 0),
+            }
+          : undefined,
+        dailyForecast,
+      };
+
+      liveForecastCache.set(cacheKey, {
+        expiresAt: Date.now() + LIVE_FORECAST_CACHE_TTL_MS,
+        payload,
+      });
+      return payload;
+    } catch (err: any) {
+      return {
+        success: false,
+        provider: 'Open-Meteo Forecast API (https://api.open-meteo.com)',
+        dataType: 'unavailable',
+        coordinates: { latitude, longitude },
+        timezone: 'UTC',
+        issueTime: new Date().toISOString(),
+        cached: false,
+        dailyForecast: [],
+        error: `Open-Meteo forecast provider unavailable: ${err.message}`,
+      };
+    }
+  }
 }

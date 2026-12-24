@@ -8,8 +8,10 @@ import morgan from 'morgan';
 import compression from 'compression';
 import rateLimit from 'express-rate-limit';
 import hpp from 'hpp';
+import crypto from 'crypto';
 import { connectDB, isDBConnected } from './config/db';
-import { env } from './config/env';
+import { env, validateProductionSecurity } from './config/env';
+import { issueActuatorCommand } from './controllers/iot.controller';
 import authRoutes from './routes/auth.routes';
 import aiRoutes from './routes/ai.routes';
 import consultationRoutes from './routes/consultation.routes';
@@ -18,7 +20,21 @@ import iotRoutes from './routes/iot.routes';
 import fieldIntelligenceRoutes from './routes/field-intelligence.routes';
 import environmentalDataRoutes from './routes/environmental-data.routes';
 import blockchainRoutes from './routes/blockchain.routes';
+import farmRoutes from './routes/farm.routes';
+import assistantRoutes from './routes/assistant.routes';
+import diseaseRoutes from './routes/disease.routes';
+import dashboardRoutes from './routes/dashboard.routes';
+import intelligenceRoutes from './routes/intelligence.routes';
+import reportRoutes from './routes/report.routes';
+import operationsRoutes from './routes/operations.routes';
+import financeRoutes from './routes/finance.routes';
+import knowledgeRoutes from './routes/knowledge.routes';
+import marketplaceRoutes from './routes/marketplace.routes';
+import equipmentRoutes from './routes/equipment.routes';
+import schedulerRoutes from './routes/scheduler.routes';
+import { schedulerWorker } from './services/scheduler.worker';
 import { blockchain } from './services/blockchain.service';
+import { canUserAccessField, verifyDeviceCredential } from './services/iot-domain.service';
 import { WeatherIngestionService } from './services/weather-ingestion.service';
 import { CropStatisticsService } from './services/crop-statistics.service';
 import fs from 'fs';
@@ -46,6 +62,16 @@ process.on('unhandledRejection', (err: any) => {
   // Only exit the worker, primary will restart it
   process.exit(1);
 });
+
+// Fail fast in production if required security secrets or DB URI are missing/weak
+if (env.NODE_ENV === 'production') {
+  const securityCheck = validateProductionSecurity();
+  if (!securityCheck.valid) {
+    console.error('❌ [FATAL SECURITY CONFIG] Production startup aborted:');
+    securityCheck.errors.forEach((e) => console.error(`   - ${e}`));
+    process.exit(1);
+  }
+}
 
 // Connect to Database
 connectDB();
@@ -103,8 +129,12 @@ setIO(io);
 
 /**
  * Socket.IO Handshake Auth Middleware
+ * Rejects unauthenticated connections.
+ * Accepts either:
+ *  - Valid user JWT (HS256) in auth.token or Authorization Bearer header
+ *  - Valid hardware device API key (auth.apiKey or x-iot-api-key header) using constant-time compare
  */
-io.use((socket, next) => {
+io.use(async (socket, next) => {
   const token =
     (socket.handshake.auth?.token as string) ||
     socket.handshake.headers?.authorization?.replace('Bearer ', '');
@@ -113,65 +143,139 @@ io.use((socket, next) => {
     try {
       const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
       (socket as any).user = decoded;
+      (socket as any).authType = 'user';
+      return next();
     } catch {
-      // Invalid token, socket remains unauthenticated
+      return next(new Error('Unauthorized: invalid or expired JWT token.'));
     }
   }
-  next();
+
+  const deviceKey =
+    (socket.handshake.auth?.apiKey as string) ||
+    (socket.handshake.headers?.['x-iot-api-key'] as string);
+  const deviceId = String(
+    socket.handshake.auth?.deviceId || socket.handshake.headers?.['x-device-id'] || ''
+  );
+
+  if (deviceKey && deviceId) {
+    const devAuth = await verifyDeviceCredential(deviceId, deviceKey);
+    if (devAuth.authenticated && devAuth.device) {
+      (socket as any).deviceId = devAuth.device.deviceId;
+      (socket as any).authType = 'device';
+      return next();
+    }
+    if (
+      devAuth.reason &&
+      (devAuth.reason.includes('revoked') || devAuth.reason.includes('Invalid device'))
+    ) {
+      return next(new Error(`Unauthorized: ${devAuth.reason}`));
+    }
+  }
+
+  const allowLegacy = env.NODE_ENV !== 'production' || process.env.ALLOW_LEGACY_IOT_KEY === 'true';
+  const expectedKey =
+    process.env.IOT_API_KEY || (env.NODE_ENV === 'production' ? '' : 'agriflux-iot-key-dev');
+
+  if (allowLegacy && deviceKey && expectedKey) {
+    const providedHash = crypto.createHash('sha256').update(deviceKey).digest();
+    const expectedHash = crypto.createHash('sha256').update(expectedKey).digest();
+    if (crypto.timingSafeEqual(providedHash, expectedHash)) {
+      (socket as any).deviceId = deviceId || 'esp32-node-01';
+      (socket as any).authType = 'device';
+      return next();
+    }
+  }
+
+  return next(new Error('Unauthorized: valid JWT token or IoT device key required.'));
 });
 
 /**
- * Socket.IO Connection Handler
+ * Socket.IO Connection Handler (Scoped Rooms + Unified Safety Interlock)
  */
 io.on('connection', (socket) => {
+  const authType = (socket as any).authType;
   const user = (socket as any).user;
-  console.log(
-    `🔌 [SOCKET] New client connected: ${socket.id} (user: ${user?.id || 'anonymous'}, role: ${user?.role || 'guest'})`
-  );
+  const deviceId = (socket as any).deviceId;
 
-  // Broadcast real-time pump controls to ESP32 and other dashboard clients with authorization check
-  socket.on('iot-control', (data) => {
+  if (authType === 'device' && deviceId) {
+    socket.join(`device:${deviceId}`);
+    console.log(`🔌 [SOCKET] IoT device connected: ${deviceId} (socket: ${socket.id})`);
+  } else if (user) {
+    socket.join(`user:${user.id}`);
+    if (user.role === 'admin' || user.role === 'agronomist') {
+      socket.join(`role:${user.role}`);
+    }
+    // Join default pilot field room for scoped updates
+    socket.join('field:field-01');
+    socket.join('device:esp32-node-01');
+    console.log(
+      `🔌 [SOCKET] Client connected: ${socket.id} (user: ${user.id}, role: ${user.role})`
+    );
+  }
+
+  // Validate field room membership against persistent Field ownership
+  socket.on('join-field', async (requestedFieldId: unknown) => {
+    if (authType !== 'user' || !user) return;
+    if (typeof requestedFieldId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(requestedFieldId)) {
+      return;
+    }
+    const allowed = await canUserAccessField(user, requestedFieldId);
+    if (!allowed) {
+      socket.emit('room-error', {
+        success: false,
+        message: `Forbidden: not authorized to join field room "${requestedFieldId}".`,
+      });
+      return;
+    }
+    socket.join(`field:${requestedFieldId}`);
+  });
+
+  // Route WebSocket actuator controls through the SAME backend safety interlock as REST
+  socket.on('iot-control', async (data) => {
     const socketUser = (socket as any).user;
-    if (!socketUser || !['farmer', 'admin'].includes(socketUser.role)) {
+    if (authType !== 'user' || !socketUser || !['farmer', 'admin'].includes(socketUser.role)) {
       console.warn(`⚠️ [SOCKET] Unauthorized iot-control attempt from socket ${socket.id}`);
-      socket.emit('error', {
-        message: 'Unauthorized: actuator control requires valid farmer/admin token',
+      socket.emit('iot-control-error', {
+        success: false,
+        message: 'Unauthorized: actuator control requires valid farmer/admin token.',
       });
       return;
     }
 
-    const targetPumpStatus = Boolean(data?.pumpStatus);
-    const commandId =
-      typeof data?.commandId === 'string' && data.commandId.length <= 64
-        ? data.commandId
-        : 'ws_' + Math.random().toString(36).substring(2, 10);
+    const result = await issueActuatorCommand({
+      pumpStatus: Boolean(data?.pumpStatus),
+      deviceId: typeof data?.deviceId === 'string' ? data.deviceId : undefined,
+      fieldId: typeof data?.fieldId === 'string' ? data.fieldId : undefined,
+      user: socketUser,
+      forceOverride: data?.forceOverride === true,
+      bypassSafetyInterlock: data?.bypassSafetyInterlock === true,
+      channel: 'websocket',
+    });
 
-    const sanitizedControlData = {
-      commandId,
-      action: targetPumpStatus ? 'ACTIVATE_PUMP' : 'DEACTIVATE_PUMP',
-      targetPumpStatus,
-      issuedAt: new Date().toISOString(),
-      issuedBy: socketUser.id,
-      role: socketUser.role,
-    };
+    if (result.statusCode >= 400) {
+      socket.emit('iot-control-error', result.body);
+      return;
+    }
 
-    // Cryptographically seal socket actuator dispatch into the blockchain ledger
-    blockchain
-      .addBlock('ACTUATOR_OVERRIDE', {
-        channel: 'websocket',
-        action: sanitizedControlData.action,
-        socketId: socket.id,
-        userId: socketUser.id,
-        role: socketUser.role,
-        targetPumpStatus: sanitizedControlData.targetPumpStatus,
-        commandId: sanitizedControlData.commandId,
-        timestamp: sanitizedControlData.issuedAt,
-      })
-      .catch((err) => {
-        console.warn('⚠️ [SOCKET ACTUATOR AUDIT] Block append notice:', err.message);
-      });
+    // Cryptographically seal socket actuator dispatch into the audit ledger
+    if (result.command) {
+      blockchain
+        .addBlock('ACTUATOR_OVERRIDE', {
+          channel: 'websocket',
+          action: result.command.action,
+          socketId: socket.id,
+          userId: socketUser.id,
+          role: socketUser.role,
+          targetPumpStatus: result.command.targetPumpStatus,
+          commandId: result.command.commandId,
+          timestamp: result.command.issuedAt,
+        })
+        .catch((err) => {
+          console.warn('⚠️ [SOCKET ACTUATOR AUDIT] Block append notice:', err.message);
+        });
+    }
 
-    socket.broadcast.emit('iot-control', sanitizedControlData);
+    socket.emit('iot-control-accepted', result.body);
   });
 
   socket.on('disconnect', () => {
@@ -230,6 +334,8 @@ const limiter = rateLimit({
 });
 app.use('/api/', limiter);
 
+// Route-scoped higher JSON limit for base64 leaf image uploads only (keeps 50kb globally)
+app.use('/api/disease/predict', express.json({ limit: '15mb' }));
 app.use(express.json({ limit: '50kb' }));
 app.use(express.urlencoded({ extended: true, limit: '50kb' }));
 
@@ -323,6 +429,18 @@ app.use('/api/iot-data', iotRoutes);
 app.use('/api/field-intelligence', fieldIntelligenceRoutes);
 app.use('/api/environmental', environmentalDataRoutes);
 app.use('/api/blockchain', blockchainRoutes);
+app.use('/api/farms', farmRoutes);
+app.use('/api/assistant', assistantRoutes);
+app.use('/api/disease', diseaseRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/intelligence', intelligenceRoutes);
+app.use('/api/reports', reportRoutes);
+app.use('/api/operations', operationsRoutes);
+app.use('/api/finance', financeRoutes);
+app.use('/api/knowledge', knowledgeRoutes);
+app.use('/api/marketplace', marketplaceRoutes);
+app.use('/api/equipment', equipmentRoutes);
+app.use('/api/scheduler', schedulerRoutes);
 
 // Root platform diagnostic endpoint for cloud health checks
 app.get('/', (_req: Request, res: Response) => {
@@ -396,6 +514,7 @@ if (cluster.isPrimary && env.NODE_ENV === 'production' && WEB_CONCURRENCY > 1) {
     );
     console.log(`📡 WebSocket Gateway: ws://0.0.0.0:${PORT}`);
     console.log(`🩺 Health check ready at http://0.0.0.0:${PORT}/health`);
+    schedulerWorker.start();
 
     // Auto-seed historical weather observations if available (capped to protect heap in 512MB RAM containers)
     const weatherCsvCandidates = [
@@ -442,6 +561,7 @@ if (cluster.isPrimary && env.NODE_ENV === 'production' && WEB_CONCURRENCY > 1) {
   // Graceful Shutdown Handler (Zero In-Flight Request Loss)
   const shutdown = (signal: string) => {
     console.log(`\n🛑 [SHUTDOWN] Received ${signal}. Initiating graceful termination...`);
+    schedulerWorker.stop();
 
     httpServer.close(async () => {
       console.log('🛑 [SHUTDOWN] HTTP/WebSocket listener closed.');

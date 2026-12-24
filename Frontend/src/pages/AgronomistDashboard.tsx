@@ -265,41 +265,7 @@ const AgronomistDashboard: React.FC = () => {
       }
     }
     const local = JSON.parse(localStorage.getItem('agriflux_local_consultations') || '[]');
-    const defaultMocks: Consultation[] = [
-      {
-        _id: 'mock-consultation-1',
-        userId: {
-          name: 'Demo Farmer (Ravi Kumar)',
-          farmName: 'Green Valley Farm',
-          location: 'Mysuru, KA',
-        },
-        expertId: 'exp1',
-        expertName: 'Dr. Ramesh Chandra',
-        specialization: 'Soil Science',
-        date: '2026-06-25',
-        time: '10:30',
-        query: 'Requesting soil analysis advisory for my upcoming maize crop cultivation.',
-        status: 'pending',
-      },
-      {
-        _id: 'mock-consultation-2',
-        userId: {
-          name: 'Anita Patil',
-          farmName: 'Sunrise Fields',
-          location: 'Belagavi, KA',
-        },
-        expertId: 'exp2',
-        expertName: 'Dr. Priya Sharma',
-        specialization: 'Crop Pathology',
-        date: '2026-06-28',
-        time: '14:00',
-        query:
-          'Noticed yellow rust spots on wheat leaves in field B. Need fungicide recommendation.',
-        status: 'confirmed',
-      },
-    ];
-
-    const merged = [...local, ...apiData, ...defaultMocks];
+    const merged = [...local, ...apiData];
     const unique = Array.from(new Map(merged.map((item) => [item._id, item])).values());
     setConsultations(unique);
     setLoadingConsultations(false);

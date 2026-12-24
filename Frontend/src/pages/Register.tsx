@@ -17,7 +17,6 @@ const Register: React.FC = () => {
     sendOtp,
     verifyOtp,
     isLoading,
-    requiresOnboarding,
     isAuthenticated,
     user,
   } = useAuth();

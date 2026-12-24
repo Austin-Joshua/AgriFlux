@@ -1,7 +1,4 @@
 import dotenv from 'dotenv';
-import path from 'path';
-
-import crypto from 'crypto';
 
 // Load environment variables from .env file
 dotenv.config();
@@ -21,6 +18,10 @@ interface EnvConfig {
   FIREBASE_PRIVATE_KEY: string;
   ALLOW_DEMO_LOGIN: boolean;
   AUDIT_SIGNING_KEY: string;
+  ML_SERVICE_URL: string;
+  ML_INTERNAL_API_KEY: string;
+  ML_SERVICE_TIMEOUT_MS: number;
+  COPERNICUS_STAC_URL: string;
 }
 
 /**
@@ -46,14 +47,9 @@ const getEnv = (): EnvConfig => {
     );
   }
 
-  // Generate ephemeral 256-bit secret if JWT_SECRET not provided in production
-  let defaultJwt = 'agriflux_default_secret_change_me';
-  if (envStatus === 'production' && !process.env.JWT_SECRET) {
-    defaultJwt = crypto.randomBytes(32).toString('hex');
-    console.warn(
-      '⚠️  [SECURITY WARNING] JWT_SECRET is unset in production. An ephemeral 256-bit secret was generated. Set JWT_SECRET in your dashboard for cross-restart token persistence.'
-    );
-  }
+  // Never silently synthesize an ephemeral JWT_SECRET in production.
+  // Production must fail fast via validateProductionSecurity() when JWT_SECRET is missing or weak.
+  const defaultJwt = envStatus === 'production' ? '' : 'agriflux_default_secret_change_me';
 
   return {
     NODE_ENV: envStatus,
@@ -68,6 +64,15 @@ const getEnv = (): EnvConfig => {
     FIREBASE_PRIVATE_KEY: (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
     ALLOW_DEMO_LOGIN: process.env.ALLOW_DEMO_LOGIN === 'true' || envStatus !== 'production',
     AUDIT_SIGNING_KEY: process.env.AUDIT_SIGNING_KEY || '',
+    ML_SERVICE_URL: (process.env.ML_SERVICE_URL || 'http://127.0.0.1:8001').replace(/\/$/, ''),
+    ML_INTERNAL_API_KEY: process.env.ML_INTERNAL_API_KEY || '',
+    ML_SERVICE_TIMEOUT_MS: Math.max(
+      3000,
+      parseInt(process.env.ML_SERVICE_TIMEOUT_MS || '20000', 10) || 20000
+    ),
+    COPERNICUS_STAC_URL: (
+      process.env.COPERNICUS_STAC_URL || 'https://stac.opensearch.dataspace.copernicus.eu/v1'
+    ).replace(/\/+$/, ''),
   };
 };
 
@@ -107,6 +112,25 @@ export const validateProductionSecurity = (
         : process.env.MONGODB_URI || current.MONGODB_URI;
     if (!rawMongo || rawMongo.includes('localhost') || rawMongo.includes('127.0.0.1')) {
       errors.push('MONGODB_URI must point to an authorized cluster in production, not localhost.');
+    }
+
+    const rawMlUrl =
+      targetEnv?.ML_SERVICE_URL !== undefined
+        ? targetEnv.ML_SERVICE_URL
+        : process.env.ML_SERVICE_URL || current.ML_SERVICE_URL;
+    const rawMlKey =
+      targetEnv?.ML_INTERNAL_API_KEY !== undefined
+        ? targetEnv.ML_INTERNAL_API_KEY
+        : process.env.ML_INTERNAL_API_KEY || current.ML_INTERNAL_API_KEY;
+    if (
+      rawMlUrl &&
+      !rawMlUrl.includes('127.0.0.1') &&
+      !rawMlUrl.includes('localhost') &&
+      !rawMlKey
+    ) {
+      errors.push(
+        'ML_INTERNAL_API_KEY must be set when ML_SERVICE_URL points to a remote host in production.'
+      );
     }
   }
 

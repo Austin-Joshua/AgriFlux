@@ -22,6 +22,24 @@ import { runQuantexRemediationTests } from './quantex-remediation-audit.test';
 import { runQuantexE2EWorkflowTests } from './quantex-e2e-workflow.test';
 import { runDemoSeedingSecurityTests } from './demo-seeding-security.test';
 import { runStaleTelemetrySafetyTests } from './stale-telemetry-safety.test';
+import { runMilestone2DomainIoTTests } from './milestone2-domain-iot.test';
+import { runMilestone3AssistantTests } from './milestone3-assistant.test';
+import { runMilestone4CredibilityTests } from './milestone4-credibility.test';
+import { runMilestone5DiseaseHardeningTests } from './milestone5-disease-hardening.test';
+import { runMilestone6CopernicusStacTests } from './milestone6-copernicus-stac.test';
+import { runMilestone7MarketAndRagTests } from './milestone7-market-and-rag.test';
+import { runMilestone8CdseStatisticsTests } from './milestone8-cdse-statistics.test';
+import { runSprintEFarmManagementTests } from './sprint-e-farm-management.test';
+import { runSprintFDashboardAlertsTests } from './sprint-f-dashboard-alerts.test';
+import { runSprintGPredictiveIntelligenceTests } from './sprint-g-predictive-intelligence.test';
+import { runSprintHValidationReadinessTests } from './sprint-h-validation-readiness.test';
+import { runSprintIDiseaseDiagnosisTests } from './sprint-i-disease-diagnosis.test';
+import { runSprintI2QaIsolationTests } from './sprint-i2-qa-isolation.test';
+import { runSprintJAdvisoryReportsTests } from './sprint-j-advisory-reports.test';
+import { runSprintKFarmOperationsTests } from './sprint-k-farm-operations.test';
+import { runSprintLMFinanceKnowledgeTests } from './sprint-lm-finance-knowledge.test';
+import { runSprintNMarketplaceEquipmentTests } from './sprint-n-marketplace-equipment.test';
+import { runSprintOSchedulerTests } from './sprint-o-scheduler.test';
 
 async function main() {
   console.log('================================================================');
@@ -90,6 +108,78 @@ async function main() {
     {
       name: 'Suite 16: Stale Telemetry Gating, Actuator Safety Interlock & Tenant Isolation',
       runner: runStaleTelemetrySafetyTests,
+    },
+    {
+      name: 'Suite 17: Milestone 2 — Farm/Field/Device Persistence, Per-Device Auth & Retention',
+      runner: runMilestone2DomainIoTTests,
+    },
+    {
+      name: 'Suite 18: Milestone 3 — Multilingual AI Assistant, RAG, Tools & Safety',
+      runner: runMilestone3AssistantTests,
+    },
+    {
+      name: 'Suite 19: Phase 6–8 Credibility — Live Open-Meteo Validation & Honest Market Data',
+      runner: runMilestone4CredibilityTests,
+    },
+    {
+      name: 'Suite 20: Phase 4 Disease Intelligence — Upload Limit, Field Auth, Persistence & Timeout',
+      runner: runMilestone5DiseaseHardeningTests,
+    },
+    {
+      name: 'Suite 21: Copernicus STAC — GeoJSON Validation, Sentinel-2C, Caching & Ownership',
+      runner: runMilestone6CopernicusStacTests,
+    },
+    {
+      name: 'Suite 22: Sprint C — Market Providers (AGMARKNET/CEDA) & RAG Keyword Precision',
+      runner: runMilestone7MarketAndRagTests,
+    },
+    {
+      name: 'Suite 23: Sprint D — CDSE OAuth2 & Sentinel Hub Statistical API NDVI',
+      runner: runMilestone8CdseStatisticsTests,
+    },
+    {
+      name: 'Suite 24: Sprint E — India Locations, Field Geometry & Sprint D Compatibility',
+      runner: runSprintEFarmManagementTests,
+    },
+    {
+      name: 'Suite 25: Sprint F — Unified Dashboard & Evidence-Backed Smart Alerts',
+      runner: runSprintFDashboardAlertsTests,
+    },
+    {
+      name: 'Suite 26: Sprint G — Predictive Agricultural Intelligence & Readiness Gates',
+      runner: runSprintGPredictiveIntelligenceTests,
+    },
+    {
+      name: 'Suite 27: Sprint H — Real-World Data Validation & Readiness Gates',
+      runner: runSprintHValidationReadinessTests,
+    },
+    {
+      name: 'Suite 28: Sprint I — Crop Disease Diagnosis & Farmer Advisory',
+      runner: runSprintIDiseaseDiagnosisTests,
+    },
+    {
+      name: 'Suite 29: Sprint I.2 — QA Assessment Isolation & Data Integrity',
+      runner: runSprintI2QaIsolationTests,
+    },
+    {
+      name: 'Suite 30: Sprint J — Farmer Advisory Reports & PDF Generation',
+      runner: runSprintJAdvisoryReportsTests,
+    },
+    {
+      name: 'Suite 31: Sprint K — Farm Operations & Cultivation Management',
+      runner: runSprintKFarmOperationsTests,
+    },
+    {
+      name: 'Suite 32: Sprint L & M — Finance, Inventory & Knowledge Centre',
+      runner: runSprintLMFinanceKnowledgeTests,
+    },
+    {
+      name: 'Suite 33: Sprint N — Real Marketplace & Equipment Rental Platform',
+      runner: runSprintNMarketplaceEquipmentTests,
+    },
+    {
+      name: 'Suite 34: Sprint O — Automated Scheduler & Smart Notification System',
+      runner: runSprintOSchedulerTests,
     },
   ];
 

@@ -1,0 +1,275 @@
+import { Request, Response } from 'express';
+import axios from 'axios';
+import mongoose from 'mongoose';
+import DiseaseAssessment from '../../../Database/Models/DiseaseAssessment';
+import { isDBConnected } from '../config/db';
+import { env } from '../config/env';
+import { canUserAccessField } from '../services/iot-domain.service';
+import {
+  classifyDiagnosisResultState,
+  DIAGNOSIS_DISCLAIMER,
+  getDiseaseAdvisory,
+} from '../services/disease-advisory.service';
+
+const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+const getMlConfig = () => ({
+  url: (process.env.ML_SERVICE_URL || env.ML_SERVICE_URL || 'http://127.0.0.1:8001').replace(
+    /\/$/,
+    ''
+  ),
+  apiKey: process.env.ML_INTERNAL_API_KEY || env.ML_INTERNAL_API_KEY || '',
+  timeoutMs: Math.max(
+    3000,
+    parseInt(process.env.ML_SERVICE_TIMEOUT_MS || String(env.ML_SERVICE_TIMEOUT_MS || 20000), 10) ||
+      20000
+  ),
+});
+
+/**
+ * GET /api/disease/status
+ * Reports truthful ML service & model artifact availability without exposing internal keys.
+ */
+export const getDiseaseServiceStatus = async (_req: Request, res: Response) => {
+  const { url } = getMlConfig();
+  try {
+    const resp = await axios.get(`${url}/health`, { timeout: 3000 });
+    return res.status(200).json({ success: true, serviceReachable: true, ...resp.data });
+  } catch {
+    return res.status(200).json({
+      success: true,
+      serviceReachable: false,
+      modelLoaded: false,
+      status: 'ml_service_offline',
+      message: 'Crop disease analysis service is currently offline. Please try again later.',
+    });
+  }
+};
+
+/**
+ * POST /api/disease/predict
+ * Authenticated proxy accepting base64 image payload, verifying optional fieldId ownership,
+ * forwarding multipart bytes to FastAPI with AbortController timeout cleanup, validating
+ * response shape, and explicitly reporting MongoDB persistence status.
+ */
+export const predictDisease = async (req: Request, res: Response) => {
+  try {
+    const user = (req as any).user;
+    if (!user?.id) {
+      return res.status(401).json({ success: false, message: 'Authentication required.' });
+    }
+
+    const { imageBase64, mimeType, filename, fieldId, qaTestMode, qaReason } = req.body || {};
+    if (qaTestMode === true && env.NODE_ENV === 'production') {
+      return res.status(403).json({
+        success: false,
+        message: 'QA test assessment mode is disabled in production environments.',
+      });
+    }
+    const isQaSubmission = qaTestMode === true && env.NODE_ENV !== 'production';
+    if (typeof imageBase64 !== 'string' || !imageBase64.trim()) {
+      return res.status(400).json({ success: false, message: 'imageBase64 is required.' });
+    }
+
+    const cleanMime = String(mimeType || '').toLowerCase();
+    if (!ALLOWED_MIMES.has(cleanMime)) {
+      return res.status(415).json({
+        success: false,
+        message: 'Unsupported image format. Allowed: image/jpeg, image/png, image/webp.',
+      });
+    }
+
+    // Verify optional fieldId ownership BEFORE running inference or persisting
+    let validatedFieldId: string | undefined;
+    if (fieldId !== undefined && fieldId !== null && String(fieldId).trim() !== '') {
+      const candidateFieldId = String(fieldId).trim();
+      const allowed = await canUserAccessField(
+        { id: String(user.id), role: user.role },
+        candidateFieldId
+      );
+      if (!allowed) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: you do not have access to the specified field.',
+        });
+      }
+      validatedFieldId = candidateFieldId;
+    }
+
+    const stripped = imageBase64.replace(/^data:image\/[a-zA-Z+]+;base64,/, '');
+    const buffer = Buffer.from(stripped, 'base64');
+    if (buffer.length === 0) {
+      return res.status(400).json({ success: false, message: 'Invalid base64 image payload.' });
+    }
+    if (buffer.length > MAX_IMAGE_BYTES) {
+      return res.status(413).json({
+        success: false,
+        message: 'Image exceeds maximum size limit (10 MB).',
+      });
+    }
+
+    const { url, apiKey, timeoutMs } = getMlConfig();
+    const formData = new FormData();
+    formData.append(
+      'file',
+      new Blob([buffer], { type: cleanMime }),
+      String(filename || 'leaf.jpg').replace(/[^\w.-]/g, '_')
+    );
+
+    const headers: Record<string, string> = {};
+    if (apiKey) headers['x-ml-api-key'] = apiKey;
+
+    let mlRes: globalThis.Response;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      mlRes = await fetch(`${url}/predict/disease`, {
+        method: 'POST',
+        headers,
+        body: formData,
+        signal: controller.signal,
+      });
+    } catch (err: any) {
+      const isTimeout = err?.name === 'AbortError';
+      return res.status(isTimeout ? 504 : 503).json({
+        success: false,
+        status: isTimeout ? 'ml_service_timeout' : 'ml_service_offline',
+        message: isTimeout
+          ? 'Disease analysis timed out before a response was received. Please try again.'
+          : 'Disease analysis service is temporarily unavailable. No diagnosis was generated.',
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+
+    const payload: any = await mlRes.json().catch(() => ({}));
+    if (!mlRes.ok) {
+      return res.status(mlRes.status === 503 ? 503 : mlRes.status).json({
+        success: false,
+        status: mlRes.status === 503 ? 'model_missing' : 'inference_error',
+        message: payload?.detail || 'Disease analysis service rejected the uploaded image.',
+      });
+    }
+
+    // Validate response shape before trusting/persisting
+    if (
+      !payload ||
+      (payload.status !== 'ok' && payload.status !== 'inconclusive') ||
+      typeof payload.confidence !== 'number'
+    ) {
+      return res.status(502).json({
+        success: false,
+        message: 'Malformed response received from disease analysis service.',
+      });
+    }
+
+    let persisted = false;
+    let assessmentId: string | null = null;
+    let persistenceWarning: string | undefined;
+
+    if (isDBConnected || mongoose.connection.readyState === 1) {
+      try {
+        const doc = await DiseaseAssessment.create({
+          userId: String(user.id),
+          fieldId: validatedFieldId,
+          status: payload.status,
+          predictedClass: payload.predictedClass ?? null,
+          confidence: payload.confidence,
+          alternatives: Array.isArray(payload.alternatives) ? payload.alternatives : [],
+          modelVersion: String(payload.modelVersion || 'unknown'),
+          supportedClasses: Array.isArray(payload.supportedClasses) ? payload.supportedClasses : [],
+          imageMimeType: cleanMime,
+          imageSizeBytes: buffer.length,
+          inferenceTimestamp: new Date(payload.inferenceTimestamp || Date.now()),
+          limitations: Array.isArray(payload.limitations) ? payload.limitations : [],
+          classification: isQaSubmission ? 'qa_test' : 'farmer_assessment',
+          classificationReason: isQaSubmission
+            ? String(qaReason || 'Explicit local QA test submission.').slice(0, 400)
+            : null,
+          classifiedAt: isQaSubmission ? new Date() : null,
+        });
+        persisted = true;
+        assessmentId = String(doc._id);
+      } catch (persistErr: any) {
+        persisted = false;
+        persistenceWarning =
+          'Analysis succeeded, but saving this assessment to your history failed. Please retry if you need it saved.';
+        console.error(
+          `[disease] Failed to persist assessment for user ${String(user.id)}: ${persistErr?.message || 'unknown'}`
+        );
+      }
+    } else {
+      persistenceWarning =
+        'Database is currently unavailable; this assessment was not saved to history.';
+    }
+
+    const resultState = classifyDiagnosisResultState(payload.status, payload.confidence);
+    const advisory =
+      payload.status === 'ok' && payload.predictedClass
+        ? getDiseaseAdvisory(payload.predictedClass)
+        : null;
+
+    return res.status(200).json({
+      success: true,
+      ...payload,
+      resultState,
+      disclaimer: DIAGNOSIS_DISCLAIMER,
+      advisory,
+      persisted,
+      assessmentId,
+      ...(persistenceWarning ? { persistenceWarning } : {}),
+    });
+  } catch (err: any) {
+    return res.status(500).json({
+      success: false,
+      message: err.message || 'Internal error running disease inference proxy.',
+    });
+  }
+};
+
+export const getDiseaseAdvisoryByClass = async (req: Request, res: Response) => {
+  const user = (req as any).user;
+  if (!user?.id) {
+    return res.status(401).json({ success: false, message: 'Authentication required.' });
+  }
+  const diseaseClass = String(req.params.diseaseClass || '');
+  const advisory = getDiseaseAdvisory(diseaseClass);
+  return res.status(200).json({ success: true, data: advisory });
+};
+
+/**
+ * GET /api/disease/history
+ * Returns owner-scoped disease assessments (never leaks another farmer's uploads/results).
+ */
+export const getDiseaseHistory = async (req: Request, res: Response) => {
+  try {
+    const user = (req as any).user;
+    if (!user?.id) {
+      return res.status(401).json({ success: false, message: 'Authentication required.' });
+    }
+    if (!isDBConnected && mongoose.connection.readyState !== 1) {
+      return res.status(200).json({ success: true, source: 'unavailable', count: 0, data: [] });
+    }
+    const filter: Record<string, any> = user.role === 'admin' ? {} : { userId: String(user.id) };
+    const scope = String(req.query?.classification || 'all').toLowerCase();
+    if (scope === 'real' || scope === 'farmer_assessment') {
+      filter.classification = { $ne: 'qa_test' };
+    } else if (scope === 'qa' || scope === 'qa_test') {
+      filter.classification = 'qa_test';
+    }
+    const rows = await DiseaseAssessment.find(filter).sort({ createdAt: -1 }).limit(25).lean();
+    const qaCount = rows.filter((r: any) => r.classification === 'qa_test').length;
+    const realCount = rows.length - qaCount;
+    return res.status(200).json({
+      success: true,
+      source: 'database',
+      count: rows.length,
+      realCount,
+      qaCount,
+      data: rows,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};

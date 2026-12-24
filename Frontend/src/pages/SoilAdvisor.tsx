@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { API_URL } from '../config';
 import {
   FlaskConical,
   AlertTriangle,
@@ -15,6 +17,7 @@ import {
   FileText,
 } from 'lucide-react';
 import ReportModal from '../components/ReportModal';
+import FieldSelector from '../components/FieldSelector';
 
 interface SoilInput {
   salinity: string;
@@ -72,67 +75,184 @@ const SoilAdvisor: React.FC = () => {
   });
 
   // Plant Analysis State
+  const [selectedFieldId, setSelectedFieldId] = useState<string>('');
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
+  const [lastUploadMeta, setLastUploadMeta] = useState<{
+    dataUrl: string;
+    mimeType: string;
+    filename: string;
+  } | null>(null);
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState(0);
   const [scanResult, setScanResult] = useState<{
     health: string;
     issues: string[];
     nutrition: string;
+    persisted?: boolean;
+    persistenceWarning?: string;
+    isError?: boolean;
   } | null>(null);
+  const [serviceStatus, setServiceStatus] = useState<{
+    reachable: boolean;
+    modelLoaded: boolean;
+    checked: boolean;
+    threshold?: number;
+  }>({ reachable: false, modelLoaded: false, checked: false });
+  const [assessmentHistory, setAssessmentHistory] = useState<
+    Array<{
+      _id: string;
+      status: string;
+      predictedClass: string | null;
+      confidence: number;
+      modelVersion: string;
+      createdAt: string;
+    }>
+  >([]);
+
+  const fetchDiseaseContext = React.useCallback(async () => {
+    const token = localStorage.getItem('agriflux-token');
+    if (!token) {
+      setServiceStatus({ reachable: false, modelLoaded: false, checked: true });
+      setAssessmentHistory([]);
+      return;
+    }
+    const headers = { Authorization: `Bearer ${token}` };
+    try {
+      const [statusRes, historyRes] = await Promise.allSettled([
+        axios.get(`${API_URL}/disease/status`, { headers, timeout: 5000 }),
+        axios.get(`${API_URL}/disease/history`, { headers, timeout: 6000 }),
+      ]);
+      if (statusRes.status === 'fulfilled') {
+        setServiceStatus({
+          reachable: Boolean(statusRes.value.data?.serviceReachable),
+          modelLoaded: Boolean(statusRes.value.data?.modelLoaded),
+          checked: true,
+          threshold: statusRes.value.data?.inconclusiveThreshold,
+        });
+      } else {
+        setServiceStatus({ reachable: false, modelLoaded: false, checked: true });
+      }
+      if (historyRes.status === 'fulfilled' && Array.isArray(historyRes.value.data?.data)) {
+        setAssessmentHistory(historyRes.value.data.data);
+      }
+    } catch {
+      setServiceStatus({ reachable: false, modelLoaded: false, checked: true });
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (mode === 'plant') {
+      void fetchDiseaseContext();
+    }
+  }, [mode, fetchDiseaseContext]);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setUploadedImage(reader.result as string);
-        startScanning();
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setScanResult({
+        health: 'Unsupported Image Format',
+        issues: ['Please upload a JPEG, PNG, or WebP leaf image.'],
+        nutrition: 'No analysis request was sent.',
+        isError: true,
+      });
+      return;
     }
+    if (file.size > 10 * 1024 * 1024) {
+      setScanResult({
+        health: 'Image Too Large',
+        issues: ['Maximum upload size is 10 MB.'],
+        nutrition: 'No analysis request was sent.',
+        isError: true,
+      });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const dataUrl = String(reader.result || '');
+      setUploadedImage(dataUrl);
+      setLastUploadMeta({ dataUrl, mimeType: file.type, filename: file.name });
+      void startScanning(dataUrl, file.type, file.name);
+    };
+    reader.readAsDataURL(file);
   };
 
-  const startScanning = () => {
+  const startScanning = async (dataUrl: string, mimeType: string, filename: string) => {
     setIsScanning(true);
-    setScanProgress(0);
+    setScanProgress(35);
     setScanResult(null);
-
-    const outcomes = [
-      {
-        health: 'Excellent (96%)',
-        issues: ['No pathogens detected', 'Optimal leaf turgor'],
-        nutrition: 'Nitrogen: High, Potassium: Optimal, Phosphorus: Optimal.',
-      },
-      {
-        health: 'Fair (72%)',
-        issues: ['Early signs of Leaf Spot (Cercospora)', 'Minor Aphid infestation'],
-        nutrition: 'Nitrogen levels slightly low; Potassium optimal.',
-      },
-      {
-        health: 'Critical (48%)',
-        issues: ['Severe Fusarium Wilt detected', 'Advanced nutrient leaching'],
-        nutrition: 'Severe Phosphorus deficiency; Micro-nutrients unbalanced.',
-      },
-      {
-        health: 'Good (88%)',
-        issues: ['Minor heat stress detected (Stomata closing)', 'No pest activity'],
-        nutrition: 'Magnesium deficiency detected; Nitrogen optimal.',
-      },
-    ];
-
-    const interval = setInterval(() => {
-      setScanProgress((prev) => {
-        if (prev >= 100) {
-          clearInterval(interval);
-          setIsScanning(false);
-          // Select a random outcome
-          setScanResult(outcomes[Math.floor(Math.random() * outcomes.length)]);
-          return 100;
-        }
-        return prev + 5;
+    try {
+      const token = localStorage.getItem('agriflux-token');
+      if (!token) {
+        setScanResult({
+          health: 'Sign In Required',
+          issues: ['Please sign in to submit a leaf image for disease analysis.'],
+          nutrition: 'No analysis executed.',
+          isError: true,
+        });
+        return;
+      }
+      const res = await axios.post(
+        `${API_URL}/disease/predict`,
+        {
+          imageBase64: dataUrl,
+          mimeType,
+          filename,
+          ...(selectedFieldId ? { fieldId: selectedFieldId } : {}),
+        },
+        { headers: { Authorization: `Bearer ${token}` }, timeout: 25000 }
+      );
+      setScanProgress(100);
+      const data = res.data;
+      const rawNote =
+        typeof data.rawConfidence === 'number'
+          ? ` (raw softmax: ${(data.rawConfidence * 100).toFixed(1)}%)`
+          : '';
+      if (data.status === 'inconclusive') {
+        setScanResult({
+          health: `Inconclusive (Calibrated score: ${(data.confidence * 100).toFixed(1)}%${rawNote})`,
+          issues: [
+            'Model score is below the provisional safety threshold — no definitive disease diagnosis issued.',
+            ...(Array.isArray(data.limitations) ? data.limitations : []),
+          ],
+          nutrition: `Model: ${data.modelVersion || 'unknown'} • Verify symptoms with a qualified agronomist.`,
+          persisted: Boolean(data.persisted),
+          persistenceWarning: data.persistenceWarning,
+        });
+      } else {
+        const alts = Array.isArray(data.alternatives)
+          ? data.alternatives.map(
+              (a: { class: string; confidence: number }) =>
+                `${a.class}: ${(a.confidence * 100).toFixed(1)}%`
+            )
+          : [];
+        setScanResult({
+          health: `${data.predictedClass} (${(data.confidence * 100).toFixed(1)}% calibrated score${rawNote})`,
+          issues: [...alts, ...(Array.isArray(data.limitations) ? data.limitations : [])],
+          nutrition: `Model version: ${data.modelVersion || 'unknown'} • Score is NOT a guaranteed diagnostic certainty.`,
+          persisted: Boolean(data.persisted),
+          persistenceWarning: data.persistenceWarning,
+        });
+      }
+      if (data.persisted) {
+        void fetchDiseaseContext();
+      }
+    } catch (err: unknown) {
+      const msg = axios.isAxiosError(err)
+        ? err.response?.data?.message || err.message
+        : 'Disease analysis service is temporarily unavailable.';
+      setScanResult({
+        health: 'Analysis Unavailable',
+        issues: [
+          msg,
+          'No diagnosis was generated. Please ensure the photo is clear and well-lit, or try again shortly.',
+        ],
+        nutrition: 'If the problem persists, please contact support or consult a local agronomist.',
+        isError: true,
       });
-    }, 120);
+    } finally {
+      setIsScanning(false);
+    }
   };
 
   const getRecommendations = (data: SoilInput): CropRec[] => {
@@ -736,7 +856,7 @@ const SoilAdvisor: React.FC = () => {
                     {t('soilAdvisor.plantAnalysis')}
                   </h2>
                   <p className="text-xs text-gray-400 font-bold uppercase tracking-widest">
-                    AI Scanner Active
+                    Real FastAPI Inference — Requires Trained Model Artifact
                   </p>
                 </div>
               </div>
@@ -793,6 +913,34 @@ const SoilAdvisor: React.FC = () => {
                 </div>
               </div>
 
+              <FieldSelector
+                value={selectedFieldId}
+                onChange={({ field }) => setSelectedFieldId(field?._id || '')}
+                label="Link to Field (Optional)"
+                className="mb-3"
+              />
+
+              {serviceStatus.checked && (
+                <div className="mb-3 flex items-center justify-between text-[11px] font-bold">
+                  <span
+                    className={`px-2.5 py-1 rounded-full ${
+                      serviceStatus.reachable && serviceStatus.modelLoaded
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400'
+                        : 'bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400'
+                    }`}
+                  >
+                    {serviceStatus.reachable && serviceStatus.modelLoaded
+                      ? 'Analysis Service Online (EfficientNet-B0)'
+                      : 'Analysis Service Offline'}
+                  </span>
+                  {typeof serviceStatus.threshold === 'number' && (
+                    <span className="text-gray-400">
+                      Safety threshold: {(serviceStatus.threshold * 100).toFixed(0)}%
+                    </span>
+                  )}
+                </div>
+              )}
+
               {scanResult ? (
                 <div className="space-y-4 animate-slide-up-fade">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -806,6 +954,19 @@ const SoilAdvisor: React.FC = () => {
                       <p className="text-sm font-black text-gray-900 dark:text-white">
                         {scanResult.health}
                       </p>
+                      {!scanResult.isError && (
+                        <p
+                          className={`mt-2 text-[10px] font-bold ${
+                            scanResult.persisted
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-amber-600 dark:text-amber-400'
+                          }`}
+                        >
+                          {scanResult.persisted
+                            ? 'Saved to your assessment history'
+                            : scanResult.persistenceWarning || 'Not saved to history'}
+                        </p>
+                      )}
                     </div>
                     <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-800/50">
                       <div className="flex items-center gap-2 mb-2">
@@ -830,16 +991,31 @@ const SoilAdvisor: React.FC = () => {
                     <div className="flex items-center gap-2 mb-2">
                       <FlaskConical size={14} className="text-blue-500" />
                       <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-widest">
-                        Nutrition Insights
+                        Model Notes
                       </h4>
                     </div>
                     <p className="text-xs font-bold text-blue-800 dark:text-blue-400 leading-relaxed">
                       {scanResult.nutrition}
                     </p>
                   </div>
+                  {scanResult.isError && lastUploadMeta && (
+                    <button
+                      onClick={() =>
+                        void startScanning(
+                          lastUploadMeta.dataUrl,
+                          lastUploadMeta.mimeType,
+                          lastUploadMeta.filename
+                        )
+                      }
+                      className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black transition-all"
+                    >
+                      Retry Analysis
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setUploadedImage(null);
+                      setLastUploadMeta(null);
                       setScanResult(null);
                     }}
                     className="w-full py-3 rounded-xl border-2 border-dashed border-gray-200 dark:border-gray-700 hover:border-primary-500 hover:bg-primary-50/10 transition-all text-xs font-black text-gray-400 hover:text-primary-600 flex items-center justify-center gap-2"
@@ -881,6 +1057,48 @@ const SoilAdvisor: React.FC = () => {
                   </label>
                 </div>
               )}
+
+              <div className="mt-6 pt-5 border-t border-gray-100 dark:border-gray-800">
+                <div className="flex items-center justify-between mb-3">
+                  <h4 className="text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
+                    Your Recent Assessments
+                  </h4>
+                  <button
+                    onClick={() => void fetchDiseaseContext()}
+                    className="text-[10px] font-bold text-primary-600 hover:underline"
+                  >
+                    Refresh
+                  </button>
+                </div>
+                {assessmentHistory.length === 0 ? (
+                  <p className="text-xs text-gray-400">
+                    No saved assessments yet. Upload a clear paddy leaf photo to analyze.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-56 overflow-y-auto">
+                    {assessmentHistory.map((item) => (
+                      <div
+                        key={item._id}
+                        className="flex items-center justify-between p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-700/50 text-xs"
+                      >
+                        <div>
+                          <p className="font-bold text-gray-900 dark:text-white">
+                            {item.status === 'inconclusive'
+                              ? 'Inconclusive'
+                              : item.predictedClass || 'Unknown'}
+                          </p>
+                          <p className="text-[10px] text-gray-400">
+                            {new Date(item.createdAt).toLocaleString()} • {item.modelVersion}
+                          </p>
+                        </div>
+                        <span className="font-black text-primary-600 dark:text-primary-400">
+                          {(item.confidence * 100).toFixed(1)}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
