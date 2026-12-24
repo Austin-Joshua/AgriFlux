@@ -6,6 +6,9 @@ import BlockchainBlock, { BlockType } from '../../../Database/Models/BlockchainB
 
 export { BlockType };
 
+export const ACTIVE_KEY_VERSION = 'audit-v1';
+const DEV_AUDIT_KEY = 'agriflux-dev-audit-deterministic-key-2026';
+
 export interface Block {
   index: number;
   timestamp: string;
@@ -17,6 +20,18 @@ export interface Block {
   nonce: number;
   validator: string;
   signature: string;
+  keyVersion?: string;
+}
+
+export interface ChainDiagnostics {
+  isValid: boolean;
+  verifiedBlockCount: number;
+  totalBlockCount: number;
+  failedBlockIndices: number[];
+  failureReasons: Array<{ index: number; reason: string }>;
+  keyVersionCounts: Record<string, number>;
+  brokenBlockIndex?: number;
+  reason?: string;
 }
 
 export interface VerificationCertificate {
@@ -50,11 +65,7 @@ export class BlockchainService {
   private initializingPromise: Promise<void> | null = null;
   private writeQueue: Promise<any> = Promise.resolve();
   private ledgerStatus: LedgerHealthStatus = 'not_yet_verified';
-  private lastVerification: {
-    isValid: boolean;
-    brokenBlockIndex?: number;
-    reason?: string;
-  } | null = null;
+  private lastVerification: ChainDiagnostics | null = null;
   private lastVerifiedAt: string | null = null;
   private degradedReason: string | null = null;
 
@@ -72,43 +83,95 @@ export class BlockchainService {
   }
 
   /**
-   * Derives HMAC validator signing key according to Phase 4 security requirements:
-   * 1. Dedicated AUDIT_SIGNING_KEY takes top precedence
-   * 2. Backward compatibility fallback to JWT_SECRET if configured and non-default
-   * 3. Deterministic development key in dev/test
-   * 4. Safe failure in production (no silent ephemeral keys)
+   * Active signing configuration (strictly separated from legacy verification).
+   * In production, requires dedicated AUDIT_SIGNING_KEY and NEVER falls back to JWT_SECRET.
    */
-  public deriveSigningKey(): { key: string; source: KeySource } {
+  public getActiveSigningConfiguration(): {
+    key: string;
+    source: KeySource;
+    keyVersion: string;
+  } {
     if (env.AUDIT_SIGNING_KEY && env.AUDIT_SIGNING_KEY.trim().length > 0) {
-      return { key: env.AUDIT_SIGNING_KEY.trim(), source: 'dedicated_audit_key' };
-    }
-
-    if (
-      env.JWT_SECRET &&
-      env.JWT_SECRET.trim().length > 0 &&
-      env.JWT_SECRET !== 'agriflux_default_secret_change_me'
-    ) {
-      return { key: env.JWT_SECRET.trim(), source: 'jwt_secret_legacy' };
+      return {
+        key: env.AUDIT_SIGNING_KEY.trim(),
+        source: 'dedicated_audit_key',
+        keyVersion: ACTIVE_KEY_VERSION,
+      };
     }
 
     if (env.NODE_ENV !== 'production') {
       return {
-        key: 'agriflux-dev-audit-deterministic-key-2026',
+        key: DEV_AUDIT_KEY,
         source: 'development_default',
+        keyVersion: ACTIVE_KEY_VERSION,
       };
     }
 
-    return { key: '', source: 'unconfigured' };
+    return { key: '', source: 'unconfigured', keyVersion: ACTIVE_KEY_VERSION };
+  }
+
+  /**
+   * Backward-compatible alias returning active signing key source metadata.
+   */
+  public deriveSigningKey(): { key: string; source: KeySource } {
+    const cfg = this.getActiveSigningConfiguration();
+    return { key: cfg.key, source: cfg.source };
+  }
+
+  /**
+   * Versioned verification key ring.
+   * - versioned['audit-v1']: dedicated AUDIT_SIGNING_KEY only (or dev default in non-prod).
+   * - legacy: explicit AUDIT_LEGACY_VERIFY_KEYS if configured; otherwise temporary JWT_SECRET fallback
+   *   strictly for historical blocks where keyVersion is genuinely absent.
+   */
+  public getVerificationKeys(): {
+    versioned: Record<string, string[]>;
+    legacy: string[];
+  } {
+    const versionedKeys: string[] = [];
+    if (env.AUDIT_SIGNING_KEY && env.AUDIT_SIGNING_KEY.trim().length > 0) {
+      versionedKeys.push(env.AUDIT_SIGNING_KEY.trim());
+    } else if (env.NODE_ENV !== 'production') {
+      versionedKeys.push(DEV_AUDIT_KEY);
+    }
+
+    const explicitLegacy = Array.isArray(env.AUDIT_LEGACY_VERIFY_KEYS)
+      ? env.AUDIT_LEGACY_VERIFY_KEYS.map((k) => k.trim()).filter((k) => k.length > 0)
+      : [];
+
+    let legacyKeys: string[];
+    if (explicitLegacy.length > 0) {
+      legacyKeys = explicitLegacy;
+    } else {
+      legacyKeys = [];
+      if (
+        env.JWT_SECRET &&
+        env.JWT_SECRET.trim().length > 0 &&
+        env.JWT_SECRET !== 'agriflux_default_secret_change_me'
+      ) {
+        legacyKeys.push(env.JWT_SECRET.trim());
+      }
+      if (env.NODE_ENV !== 'production' && !legacyKeys.includes(DEV_AUDIT_KEY)) {
+        legacyKeys.push(DEV_AUDIT_KEY);
+      }
+    }
+
+    return {
+      versioned: {
+        [ACTIVE_KEY_VERSION]: versionedKeys,
+      },
+      legacy: legacyKeys,
+    };
   }
 
   private getValidatorKey(): string {
-    const { key, source } = this.deriveSigningKey();
-    if (source === 'unconfigured') {
+    const cfg = this.getActiveSigningConfiguration();
+    if (cfg.source === 'unconfigured' || !cfg.key) {
       throw new Error(
-        'Audit ledger signing key is not configured in production. Ephemeral key disabled for audit persistence safety.'
+        'AUDIT_SIGNING_KEY is required in production to sign new audit blocks. JWT_SECRET fallback is disabled for signing.'
       );
     }
-    return key;
+    return cfg.key;
   }
 
   /**
@@ -149,7 +212,7 @@ export class BlockchainService {
         const persisted = await BlockchainBlock.find({}).sort({ index: 1 }).lean();
 
         if (persisted && persisted.length > 0) {
-          // Hydrate from MongoDB in deterministic index order
+          // Hydrate from MongoDB in deterministic index order (preserving absent keyVersion for legacy docs)
           const hydrated: Block[] = persisted.map((doc: any) => ({
             index: doc.index,
             timestamp: doc.timestamp,
@@ -161,6 +224,7 @@ export class BlockchainService {
             nonce: doc.nonce,
             validator: doc.validator,
             signature: doc.signature,
+            ...(doc.keyVersion !== undefined ? { keyVersion: doc.keyVersion } : {}),
           }));
 
           // Verify strict sequential index integrity (0..N-1)
@@ -205,6 +269,7 @@ export class BlockchainService {
             nonce: b.nonce,
             validator: b.validator,
             signature: b.signature,
+            ...(b.keyVersion !== undefined ? { keyVersion: b.keyVersion } : {}),
           }));
 
           try {
@@ -308,11 +373,119 @@ export class BlockchainService {
   }
 
   /**
-   * Cryptographically signs the block hash using HMAC-SHA256 validator key
+   * Builds deterministic domain-separated signing input bound to keyVersion.
    */
-  private signBlock(blockHash: string): string {
+  public formatSigningInput(blockHash: string, keyVersion?: string): string {
+    if (keyVersion === undefined) {
+      return blockHash;
+    }
+    return `AGRIFLUX_BLOCK_SIGNATURE:${keyVersion}:${blockHash}`;
+  }
+
+  private safeHexEqual(a: string, b: string): boolean {
+    if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+    try {
+      return crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Cryptographically signs a block hash using the active dedicated signing key
+   * with domain-separated binding over (keyVersion, block.hash).
+   */
+  public signBlock(blockHash: string, keyVersion: string = ACTIVE_KEY_VERSION): string {
     const key = this.getValidatorKey();
-    return crypto.createHmac('sha256', key).update(blockHash).digest('hex');
+    const payload = this.formatSigningInput(blockHash, keyVersion);
+    return crypto.createHmac('sha256', key).update(payload).digest('hex');
+  }
+
+  /**
+   * Verifies a single block's validator signature using the versioned verification key ring.
+   * - keyVersion genuinely absent (undefined): legacy HMAC(key, block.hash) with legacy keys only.
+   * - keyVersion === 'audit-v1': domain-separated HMAC with AUDIT_SIGNING_KEY only.
+   * - Any null / empty / unknown keyVersion: fails closed (never falls back to legacy).
+   */
+  public verifyBlockSignature(block: Block): { valid: boolean; reason?: string } {
+    if (!block.signature || typeof block.signature !== 'string') {
+      return { valid: false, reason: `Block #${block.index} is missing a validator signature.` };
+    }
+
+    const ring = this.getVerificationKeys();
+
+    if (block.keyVersion === undefined) {
+      // Legacy downgrade protection: legacy unversioned blocks are ONLY permitted within the
+      // explicitly configured historical prefix [0..AUDIT_LEGACY_MAX_BLOCK_INDEX].
+      const maxLegacy = env.AUDIT_LEGACY_MAX_BLOCK_INDEX;
+      if (
+        maxLegacy === null ||
+        maxLegacy === undefined ||
+        !Number.isInteger(maxLegacy) ||
+        maxLegacy < 0
+      ) {
+        return {
+          valid: false,
+          reason: `Block #${block.index} uses legacy format, but AUDIT_LEGACY_MAX_BLOCK_INDEX is missing or invalid.`,
+        };
+      }
+      if (block.index > maxLegacy) {
+        return {
+          valid: false,
+          reason: `Block #${block.index} exceeds AUDIT_LEGACY_MAX_BLOCK_INDEX (${maxLegacy}); legacy signature downgrade rejected.`,
+        };
+      }
+      if (ring.legacy.length === 0) {
+        return {
+          valid: false,
+          reason: `Block #${block.index} requires legacy verification key, but none is configured.`,
+        };
+      }
+      const payload = this.formatSigningInput(block.hash, undefined);
+      for (const candidateKey of ring.legacy) {
+        const expected = crypto.createHmac('sha256', candidateKey).update(payload).digest('hex');
+        if (this.safeHexEqual(block.signature, expected)) {
+          return { valid: true };
+        }
+      }
+      return {
+        valid: false,
+        reason: `Block #${block.index} legacy validator signature is invalid.`,
+      };
+    }
+
+    if (typeof block.keyVersion !== 'string' || !block.keyVersion.trim()) {
+      return {
+        valid: false,
+        reason: `Block #${block.index} has an invalid/null keyVersion.`,
+      };
+    }
+
+    const versionKeys = ring.versioned[block.keyVersion];
+    if (!versionKeys) {
+      return {
+        valid: false,
+        reason: `Block #${block.index} uses unsupported keyVersion "${block.keyVersion}".`,
+      };
+    }
+    if (versionKeys.length === 0) {
+      return {
+        valid: false,
+        reason: `Block #${block.index} signing key for keyVersion "${block.keyVersion}" is unavailable.`,
+      };
+    }
+
+    const payload = this.formatSigningInput(block.hash, block.keyVersion);
+    for (const candidateKey of versionKeys) {
+      const expected = crypto.createHmac('sha256', candidateKey).update(payload).digest('hex');
+      if (this.safeHexEqual(block.signature, expected)) {
+        return { valid: true };
+      }
+    }
+    return {
+      valid: false,
+      reason: `Block #${block.index} validator signature is invalid for keyVersion "${block.keyVersion}".`,
+    };
   }
 
   private calculateHash(
@@ -339,7 +512,7 @@ export class BlockchainService {
     };
     const merkleRoot = this.calculateMerkleRoot(data);
     const hash = this.calculateHash(0, '0'.repeat(64), timestamp, merkleRoot, 0, 'GENESIS');
-    const signature = this.signBlock(hash);
+    const signature = this.signBlock(hash, ACTIVE_KEY_VERSION);
 
     const genesisBlock: Block = {
       index: 0,
@@ -352,6 +525,7 @@ export class BlockchainService {
       nonce: 0,
       validator: 'AgriFlux-Demonstration-Authority',
       signature,
+      keyVersion: ACTIVE_KEY_VERSION,
     };
 
     this.chain = [genesisBlock];
@@ -404,7 +578,7 @@ export class BlockchainService {
       hash = this.calculateHash(index, prevHash, timestamp, merkleRoot, nonce, blockType);
     }
 
-    const signature = this.signBlock(hash);
+    const signature = this.signBlock(hash, ACTIVE_KEY_VERSION);
     const newBlock: Block = {
       index,
       timestamp,
@@ -416,6 +590,7 @@ export class BlockchainService {
       nonce,
       validator: this.validatorNode,
       signature,
+      keyVersion: ACTIVE_KEY_VERSION,
     };
 
     this.chain.push(newBlock);
@@ -485,7 +660,7 @@ export class BlockchainService {
       hash = this.calculateHash(index, previousBlock.hash, timestamp, merkleRoot, nonce, blockType);
     }
 
-    const signature = this.signBlock(hash);
+    const signature = this.signBlock(hash, ACTIVE_KEY_VERSION);
     const newBlock: Block = {
       index,
       timestamp,
@@ -497,6 +672,7 @@ export class BlockchainService {
       nonce,
       validator: this.validatorNode,
       signature,
+      keyVersion: ACTIVE_KEY_VERSION,
     };
 
     const isConnected = mongoose.connection.readyState === 1 || isDBConnected;
@@ -523,135 +699,135 @@ export class BlockchainService {
   }
 
   /**
-   * Full cryptographic verification:
-   * 1. Genesis block validity
-   * 2. Sequential index continuity
-   * 3. Merkle Root matches transaction data
-   * 4. Hash matches recalculated hash
-   * 5. Previous hash pointer matches prior block
-   * 6. Validator signature is authentic
+   * Verifies every single block in the chain (does NOT stop at first invalid block).
+   * Returns structured diagnostics including verifiedBlockCount, failedBlockIndices,
+   * failureReasons, and keyVersionCounts. Never leaks signing keys or secret material.
    */
+  public verifyEntireChain(): ChainDiagnostics {
+    const totalBlockCount = this.chain.length;
+    const failedBlockIndices: number[] = [];
+    const failureReasons: Array<{ index: number; reason: string }> = [];
+    const keyVersionCounts: Record<string, number> = {};
+    let verifiedBlockCount = 0;
+
+    if (totalBlockCount === 0) {
+      const emptyRes: ChainDiagnostics = {
+        isValid: false,
+        verifiedBlockCount: 0,
+        totalBlockCount: 0,
+        failedBlockIndices: [],
+        failureReasons: [{ index: -1, reason: 'Chain is empty (no blocks recorded)' }],
+        keyVersionCounts: {},
+        reason: 'Chain is empty (no blocks recorded)',
+      };
+      this.lastVerification = emptyRes;
+      this.lastVerifiedAt = new Date().toISOString();
+      return emptyRes;
+    }
+
+    let seenVersionedBlock = false;
+    for (let i = 0; i < totalBlockCount; i++) {
+      const currentBlock = this.chain[i];
+      const kvLabel =
+        currentBlock.keyVersion === undefined ? 'legacy' : String(currentBlock.keyVersion);
+      keyVersionCounts[kvLabel] = (keyVersionCounts[kvLabel] || 0) + 1;
+
+      const blockErrors: string[] = [];
+
+      // Contiguous historical prefix check: once a versioned block appears, no later legacy block is allowed.
+      if (currentBlock.keyVersion === undefined) {
+        if (seenVersionedBlock) {
+          blockErrors.push(
+            `Block #${i} uses legacy format after a versioned block; downgrade rejected.`
+          );
+        }
+      } else {
+        seenVersionedBlock = true;
+      }
+
+      if (i === 0) {
+        if (currentBlock.index !== 0) {
+          blockErrors.push('Genesis block index must be 0');
+        }
+        const genesisMerkle = this.calculateMerkleRoot(currentBlock.data);
+        if (currentBlock.merkleRoot !== genesisMerkle) {
+          blockErrors.push('Genesis Merkle root mismatch');
+        }
+      } else {
+        const previousBlock = this.chain[i - 1];
+        if (currentBlock.index !== previousBlock.index + 1) {
+          blockErrors.push(
+            `Block #${i} index non-sequential (expected ${previousBlock.index + 1}, found ${currentBlock.index})`
+          );
+        }
+        const recalculatedMerkle = this.calculateMerkleRoot(currentBlock.data);
+        if (currentBlock.merkleRoot !== recalculatedMerkle) {
+          blockErrors.push(
+            `Block #${i} Merkle root mismatch. Internal transaction data was modified.`
+          );
+        }
+        const recalculatedHash = this.calculateHash(
+          currentBlock.index,
+          currentBlock.previousHash,
+          currentBlock.timestamp,
+          currentBlock.merkleRoot,
+          currentBlock.nonce,
+          currentBlock.blockType
+        );
+        if (currentBlock.hash !== recalculatedHash) {
+          blockErrors.push(`Block #${i} hash mismatch. Cryptographic signature was altered.`);
+        }
+        if (currentBlock.previousHash !== previousBlock.hash) {
+          blockErrors.push(
+            `Block #${i} previousHash pointer does not match Block #${i - 1} hash. Data chain broken.`
+          );
+        }
+      }
+
+      const sigResult = this.verifyBlockSignature(currentBlock);
+      if (!sigResult.valid) {
+        blockErrors.push(sigResult.reason || `Block #${i} validator signature is invalid.`);
+      }
+
+      if (blockErrors.length > 0) {
+        failedBlockIndices.push(i);
+        failureReasons.push({ index: i, reason: blockErrors[0] });
+      } else {
+        verifiedBlockCount++;
+      }
+    }
+
+    const isValid = failedBlockIndices.length === 0;
+    const res: ChainDiagnostics = {
+      isValid,
+      verifiedBlockCount,
+      totalBlockCount,
+      failedBlockIndices,
+      failureReasons,
+      keyVersionCounts,
+      ...(isValid
+        ? {}
+        : {
+            brokenBlockIndex: failedBlockIndices[0],
+            reason: failureReasons[0].reason,
+          }),
+    };
+    this.lastVerification = res;
+    this.lastVerifiedAt = new Date().toISOString();
+    return res;
+  }
+
   public isChainValid(): {
     isValid: boolean;
     brokenBlockIndex?: number;
     reason?: string;
   } {
-    if (this.chain.length === 0) {
-      const res = { isValid: false, reason: 'Chain is empty (no blocks recorded)' };
-      this.lastVerification = res;
-      this.lastVerifiedAt = new Date().toISOString();
-      return res;
-    }
-
-    // 1. Verify genesis block
-    const genesis = this.chain[0];
-    if (genesis.index !== 0) {
-      const res = { isValid: false, brokenBlockIndex: 0, reason: 'Genesis block index must be 0' };
-      this.lastVerification = res;
-      this.lastVerifiedAt = new Date().toISOString();
-      return res;
-    }
-
-    const genesisMerkle = this.calculateMerkleRoot(genesis.data);
-    if (genesis.merkleRoot !== genesisMerkle) {
-      const res = { isValid: false, brokenBlockIndex: 0, reason: 'Genesis Merkle root mismatch' };
-      this.lastVerification = res;
-      this.lastVerifiedAt = new Date().toISOString();
-      return res;
-    }
-
-    // 2. Verify all subsequent blocks
-    for (let i = 1; i < this.chain.length; i++) {
-      const currentBlock = this.chain[i];
-      const previousBlock = this.chain[i - 1];
-
-      // Sequential index check
-      if (currentBlock.index !== previousBlock.index + 1) {
-        const res = {
-          isValid: false,
-          brokenBlockIndex: i,
-          reason: `Block #${i} index non-sequential (expected ${previousBlock.index + 1}, found ${currentBlock.index})`,
-        };
-        this.lastVerification = res;
-        this.lastVerifiedAt = new Date().toISOString();
-        return res;
-      }
-
-      // Merkle root integrity
-      const recalculatedMerkle = this.calculateMerkleRoot(currentBlock.data);
-      if (currentBlock.merkleRoot !== recalculatedMerkle) {
-        const res = {
-          isValid: false,
-          brokenBlockIndex: i,
-          reason: `Block #${i} Merkle root mismatch. Internal transaction data was modified.`,
-        };
-        this.lastVerification = res;
-        this.lastVerifiedAt = new Date().toISOString();
-        return res;
-      }
-
-      // Block hash integrity
-      const recalculatedHash = this.calculateHash(
-        currentBlock.index,
-        currentBlock.previousHash,
-        currentBlock.timestamp,
-        currentBlock.merkleRoot,
-        currentBlock.nonce,
-        currentBlock.blockType
-      );
-
-      if (currentBlock.hash !== recalculatedHash) {
-        const res = {
-          isValid: false,
-          brokenBlockIndex: i,
-          reason: `Block #${i} hash mismatch. Cryptographic signature was altered.`,
-        };
-        this.lastVerification = res;
-        this.lastVerifiedAt = new Date().toISOString();
-        return res;
-      }
-
-      // Chain continuity
-      if (currentBlock.previousHash !== previousBlock.hash) {
-        const res = {
-          isValid: false,
-          brokenBlockIndex: i,
-          reason: `Block #${i} previousHash pointer does not match Block #${i - 1} hash. Data chain broken.`,
-        };
-        this.lastVerification = res;
-        this.lastVerifiedAt = new Date().toISOString();
-        return res;
-      }
-
-      // Validator signature authenticity
-      try {
-        const expectedSignature = this.signBlock(currentBlock.hash);
-        if (currentBlock.signature !== expectedSignature) {
-          const res = {
-            isValid: false,
-            brokenBlockIndex: i,
-            reason: `Block #${i} validator signature is invalid.`,
-          };
-          this.lastVerification = res;
-          this.lastVerifiedAt = new Date().toISOString();
-          return res;
-        }
-      } catch (sigErr: any) {
-        const res = {
-          isValid: false,
-          brokenBlockIndex: i,
-          reason: `Block #${i} signature verification failed: ${sigErr.message}`,
-        };
-        this.lastVerification = res;
-        this.lastVerifiedAt = new Date().toISOString();
-        return res;
-      }
-    }
-
-    const successRes = { isValid: true };
-    this.lastVerification = successRes;
-    this.lastVerifiedAt = new Date().toISOString();
-    return successRes;
+    const diag = this.verifyEntireChain();
+    return {
+      isValid: diag.isValid,
+      ...(diag.brokenBlockIndex !== undefined ? { brokenBlockIndex: diag.brokenBlockIndex } : {}),
+      ...(diag.reason !== undefined ? { reason: diag.reason } : {}),
+    };
   }
 
   /**
@@ -726,13 +902,16 @@ export class BlockchainService {
     isInitialized: boolean;
     persistedBlockCount: number;
     chainLength: number;
+    verifiedBlockCount: number;
+    failedBlockIndices: number[];
+    keyVersionCounts: Record<string, number>;
     storageMode: 'persistent_mongodb' | 'volatile_memory_demo' | 'disconnected';
     keySource: KeySource;
     lastVerifiedAt: string | null;
     lastVerificationValid: boolean | null;
     degradedReason: string | null;
   } {
-    const keyInfo = this.deriveSigningKey();
+    const keyInfo = this.getActiveSigningConfiguration();
     const isConnected = mongoose.connection.readyState === 1 || isDBConnected;
 
     let computedStatus: LedgerHealthStatus = this.ledgerStatus;
@@ -745,6 +924,9 @@ export class BlockchainService {
       isInitialized: this.isInitialized,
       persistedBlockCount: isConnected ? this.chain.length : 0,
       chainLength: this.chain.length,
+      verifiedBlockCount: this.lastVerification ? this.lastVerification.verifiedBlockCount : 0,
+      failedBlockIndices: this.lastVerification ? this.lastVerification.failedBlockIndices : [],
+      keyVersionCounts: this.lastVerification ? this.lastVerification.keyVersionCounts : {},
       storageMode: isConnected
         ? 'persistent_mongodb'
         : env.NODE_ENV === 'production'

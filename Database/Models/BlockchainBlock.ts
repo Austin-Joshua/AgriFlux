@@ -19,6 +19,7 @@ export interface IBlockchainBlock extends Document {
   nonce: number;
   validator: string;
   signature: string;
+  keyVersion?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -46,6 +47,7 @@ const BlockchainBlockSchema: Schema = new Schema(
     nonce: { type: Number, required: true },
     validator: { type: String, required: true },
     signature: { type: String, required: true },
+    keyVersion: { type: String, required: false },
   },
   { timestamps: true }
 );

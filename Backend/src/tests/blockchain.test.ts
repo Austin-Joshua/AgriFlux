@@ -1,6 +1,7 @@
 import assert from 'assert';
+import crypto from 'crypto';
 import mongoose from 'mongoose';
-import { BlockchainService, Block } from '../services/blockchain.service';
+import { ACTIVE_KEY_VERSION, BlockchainService, Block } from '../services/blockchain.service';
 import BlockchainBlock from '../../../Database/Models/BlockchainBlock';
 import { env } from '../config/env';
 
@@ -660,12 +661,15 @@ export async function runBlockchainTests(): Promise<
     assert.strictEqual(keyInfo1.source, 'dedicated_audit_key');
     assert.strictEqual(keyInfo1.key, 'super-secret-audit-key-2026');
 
-    // Subtest 17b: Backward compatibility fallback to JWT_SECRET
+    // Subtest 17b: Active signing NEVER falls back to JWT_SECRET in production
+    (env as any).NODE_ENV = 'production';
     (env as any).AUDIT_SIGNING_KEY = '';
     (env as any).JWT_SECRET = 'existing-jwt-secret-for-compat';
     const keyInfo2 = blockchain.deriveSigningKey();
-    assert.strictEqual(keyInfo2.source, 'jwt_secret_legacy');
-    assert.strictEqual(keyInfo2.key, 'existing-jwt-secret-for-compat');
+    assert.strictEqual(keyInfo2.source, 'unconfigured');
+    assert.strictEqual(keyInfo2.key, '');
+    const ring2 = blockchain.getVerificationKeys();
+    assert.ok(ring2.legacy.includes('existing-jwt-secret-for-compat'));
 
     // Subtest 17c: In production mode with unconfigured key, fails closed (NO silent ephemeral keys)
     (env as any).NODE_ENV = 'production';
@@ -685,12 +689,157 @@ export async function runBlockchainTests(): Promise<
     (env as any).JWT_SECRET = originalJwtSecret;
 
     results.push({
-      name: 'Security Configuration: Signing key derives safely, prioritizes AUDIT_SIGNING_KEY, and rejects ephemeral keys in production',
+      name: 'Security Configuration: Signing key prioritizes AUDIT_SIGNING_KEY and disables JWT_SECRET signing in production',
       passed: true,
     });
   } catch (err: any) {
     results.push({
-      name: 'Security Configuration: Signing key derives safely, prioritizes AUDIT_SIGNING_KEY, and rejects ephemeral keys in production',
+      name: 'Security Configuration: Signing key prioritizes AUDIT_SIGNING_KEY and disables JWT_SECRET signing in production',
+      passed: false,
+      error: err.message,
+    });
+  }
+
+  // Test 18: Phase 1.3F — Versioned signing, keyVersion binding, legacy key ring, and full-chain diagnostics
+  try {
+    const origEnv = env.NODE_ENV;
+    const origAudit = env.AUDIT_SIGNING_KEY;
+    const origLegacy = env.AUDIT_LEGACY_VERIFY_KEYS;
+    const origMaxLegacy = env.AUDIT_LEGACY_MAX_BLOCK_INDEX;
+    const origJwt = env.JWT_SECRET;
+
+    const legacyKey = 'synthetic-legacy-jwt-key-for-test-only';
+    const newAuditKey = 'synthetic-dedicated-audit-key-v1-test-only';
+    const signLegacy = (h: string, k: string) =>
+      crypto.createHmac('sha256', k).update(h).digest('hex');
+
+    try {
+      (env as any).NODE_ENV = 'production';
+      (env as any).AUDIT_SIGNING_KEY = newAuditKey;
+      (env as any).AUDIT_LEGACY_VERIFY_KEYS = [legacyKey];
+      (env as any).AUDIT_LEGACY_MAX_BLOCK_INDEX = 5;
+      (env as any).JWT_SECRET = 'unrelated-prod-jwt-secret';
+
+      // Build 6-block legacy chain fixture (keyVersion genuinely absent)
+      const legacyChain: Block[] = [];
+      for (let i = 0; i < 6; i++) {
+        const ts = `2026-10-18T16:58:0${i}.000Z`;
+        const bType = i === 0 ? 'GENESIS' : 'USER_CREDIBILITY';
+        const data = { testBlock: i };
+        const merkle = blockchain.calculateMerkleRoot(data);
+        const prevHash = i === 0 ? '0'.repeat(64) : legacyChain[i - 1].hash;
+        const hash = crypto
+          .createHash('sha256')
+          .update(`${i}-${prevHash}-${ts}-${merkle}-0-${bType}`)
+          .digest('hex');
+        legacyChain.push({
+          index: i,
+          timestamp: ts,
+          blockType: bType,
+          data,
+          merkleRoot: merkle,
+          previousHash: prevHash,
+          hash,
+          nonce: 0,
+          validator: 'Test-Node',
+          signature: signLegacy(hash, legacyKey),
+        });
+      }
+
+      // Legacy 6-block chain verifies cleanly with explicit AUDIT_LEGACY_VERIFY_KEYS
+      blockchain.resetForTesting(legacyChain);
+      const legacyDiag = blockchain.verifyEntireChain();
+      assert.strictEqual(legacyDiag.isValid, true);
+      assert.strictEqual(legacyDiag.verifiedBlockCount, 6);
+      assert.strictEqual(legacyDiag.keyVersionCounts.legacy, 6);
+
+      // Incorrect legacy key fails closed
+      (env as any).AUDIT_LEGACY_VERIFY_KEYS = ['wrong-legacy-key'];
+      const wrongDiag = blockchain.verifyEntireChain();
+      assert.strictEqual(wrongDiag.isValid, false);
+      assert.strictEqual(wrongDiag.failedBlockIndices.length, 6);
+
+      // Restore explicit legacy key and test JWT_SECRET fallback when list empty
+      (env as any).AUDIT_LEGACY_VERIFY_KEYS = [];
+      (env as any).JWT_SECRET = legacyKey;
+      const fallbackDiag = blockchain.verifyEntireChain();
+      assert.strictEqual(fallbackDiag.isValid, true);
+
+      // New versioned block receives audit-v1 & domain-separated signature
+      (env as any).AUDIT_LEGACY_VERIFY_KEYS = [legacyKey];
+      const newHash = crypto.createHash('sha256').update('new-block-data').digest('hex');
+      const v1Sig = blockchain.signBlock(newHash, ACTIVE_KEY_VERSION);
+      const v1Block: Block = {
+        ...legacyChain[5],
+        index: 6,
+        previousHash: legacyChain[5].hash,
+        hash: newHash,
+        signature: v1Sig,
+        keyVersion: ACTIVE_KEY_VERSION,
+      };
+      assert.strictEqual(blockchain.verifyBlockSignature(v1Block).valid, true);
+
+      // Tampering keyVersion after signing invalidates signature (domain separation)
+      const tamperedLegacy: Block = { ...v1Block };
+      delete tamperedLegacy.keyVersion;
+      assert.strictEqual(blockchain.verifyBlockSignature(tamperedLegacy).valid, false);
+
+      // Unknown / null keyVersion fails closed
+      assert.strictEqual(
+        blockchain.verifyBlockSignature({ ...v1Block, keyVersion: 'audit-v999' }).valid,
+        false
+      );
+      assert.strictEqual(
+        blockchain.verifyBlockSignature({ ...v1Block, keyVersion: null as any }).valid,
+        false
+      );
+
+      // Missing boundary config fails closed when legacy verification is enabled
+      (env as any).AUDIT_LEGACY_MAX_BLOCK_INDEX = null;
+      assert.strictEqual(blockchain.verifyBlockSignature(legacyChain[5]).valid, false);
+      (env as any).AUDIT_LEGACY_MAX_BLOCK_INDEX = 5;
+
+      // Unversioned block #6 (beyond boundary 5) is REJECTED even with a valid legacy signature
+      const unversioned6Hash = crypto.createHash('sha256').update('downgrade-6').digest('hex');
+      const unversioned6: Block = {
+        ...legacyChain[5],
+        index: 6,
+        previousHash: legacyChain[5].hash,
+        hash: unversioned6Hash,
+        signature: signLegacy(unversioned6Hash, legacyKey),
+      };
+      assert.strictEqual(blockchain.verifyBlockSignature(unversioned6).valid, false);
+
+      // Legacy block appearing AFTER a versioned block is REJECTED by verifyEntireChain()
+      const mixedChain: Block[] = [
+        legacyChain[0],
+        v1Block,
+        { ...legacyChain[2], index: 2, previousHash: v1Block.hash },
+      ];
+      mixedChain[1] = { ...v1Block, index: 1, previousHash: legacyChain[0].hash };
+      blockchain.resetForTesting(mixedChain);
+      const mixedDiag = blockchain.verifyEntireChain();
+      assert.strictEqual(mixedDiag.isValid, false);
+      assert.ok(mixedDiag.failedBlockIndices.includes(2));
+
+      // Missing AUDIT_SIGNING_KEY in production blocks signing
+      (env as any).AUDIT_SIGNING_KEY = '';
+      assert.throws(() => blockchain.signBlock(newHash, ACTIVE_KEY_VERSION));
+
+      results.push({
+        name: 'Phase 1.3F/1.3F.1: Versioned signing, legacy prefix boundary, downgrade rejection & diagnostics',
+        passed: true,
+      });
+    } finally {
+      (env as any).NODE_ENV = origEnv;
+      (env as any).AUDIT_SIGNING_KEY = origAudit;
+      (env as any).AUDIT_LEGACY_VERIFY_KEYS = origLegacy;
+      (env as any).AUDIT_LEGACY_MAX_BLOCK_INDEX = origMaxLegacy;
+      (env as any).JWT_SECRET = origJwt;
+    }
+  } catch (err: any) {
+    results.push({
+      name: 'Phase 1.3F: Versioned signing (audit-v1), domain separation, legacy key ring & multi-failure diagnostics',
       passed: false,
       error: err.message,
     });

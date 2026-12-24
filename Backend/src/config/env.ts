@@ -18,6 +18,8 @@ interface EnvConfig {
   FIREBASE_PRIVATE_KEY: string;
   ALLOW_DEMO_LOGIN: boolean;
   AUDIT_SIGNING_KEY: string;
+  AUDIT_LEGACY_VERIFY_KEYS: string[];
+  AUDIT_LEGACY_MAX_BLOCK_INDEX: number | null;
   ML_SERVICE_URL: string;
   ML_INTERNAL_API_KEY: string;
   ML_SERVICE_TIMEOUT_MS: number;
@@ -64,6 +66,17 @@ const getEnv = (): EnvConfig => {
     FIREBASE_PRIVATE_KEY: (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
     ALLOW_DEMO_LOGIN: process.env.ALLOW_DEMO_LOGIN === 'true' || envStatus !== 'production',
     AUDIT_SIGNING_KEY: process.env.AUDIT_SIGNING_KEY || '',
+    AUDIT_LEGACY_VERIFY_KEYS: (process.env.AUDIT_LEGACY_VERIFY_KEYS || '')
+      .split(',')
+      .map((k) => k.trim())
+      .filter((k) => k.length > 0),
+    AUDIT_LEGACY_MAX_BLOCK_INDEX: (() => {
+      const raw = (process.env.AUDIT_LEGACY_MAX_BLOCK_INDEX ?? '').trim();
+      if (!raw) return null;
+      if (!/^\d+$/.test(raw)) return -1; // Explicit invalid sentinel so verification fails closed
+      const parsed = Number(raw);
+      return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : -1;
+    })(),
     ML_SERVICE_URL: (process.env.ML_SERVICE_URL || 'http://127.0.0.1:8001').replace(/\/$/, ''),
     ML_INTERNAL_API_KEY: process.env.ML_INTERNAL_API_KEY || '',
     ML_SERVICE_TIMEOUT_MS: Math.max(
