@@ -1,8 +1,11 @@
-import * as admin from 'firebase-admin';
+import { initializeApp, getApps, cert, App } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { env } from './env';
 
-// Initialize Firebase Admin SDK using the centralized env config
-if (!admin.apps.length) {
+let firebaseApp: App;
+
+// Initialize Firebase Admin SDK using the centralized env config (modular v14 API)
+if (!getApps().length) {
   if (
     env.FIREBASE_PROJECT_ID &&
     env.FIREBASE_CLIENT_EMAIL &&
@@ -10,8 +13,8 @@ if (!admin.apps.length) {
     env.FIREBASE_PRIVATE_KEY.includes('PRIVATE KEY')
   ) {
     try {
-      admin.initializeApp({
-        credential: admin.credential.cert({
+      firebaseApp = initializeApp({
+        credential: cert({
           projectId: env.FIREBASE_PROJECT_ID,
           clientEmail: env.FIREBASE_CLIENT_EMAIL,
           privateKey: env.FIREBASE_PRIVATE_KEY,
@@ -19,17 +22,19 @@ if (!admin.apps.length) {
       });
     } catch (err: any) {
       console.warn('⚠️ [FIREBASE] Credential init warning:', err.message);
-      admin.initializeApp({
+      firebaseApp = initializeApp({
         projectId: env.FIREBASE_PROJECT_ID || 'agriflux-demo',
       });
     }
   } else {
     // Non-blocking fallback for cloud environments without Firebase secrets configured
-    admin.initializeApp({
+    firebaseApp = initializeApp({
       projectId: env.FIREBASE_PROJECT_ID || 'agriflux-demo',
     });
   }
+} else {
+  firebaseApp = getApps()[0];
 }
 
-export const adminAuth = admin.auth();
-export default admin;
+export const adminAuth = getAuth(firebaseApp);
+export default firebaseApp;
