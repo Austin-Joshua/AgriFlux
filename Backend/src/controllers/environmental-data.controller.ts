@@ -1,6 +1,8 @@
 import { Request, Response } from 'express';
 import path from 'path';
 import fs from 'fs';
+import mongoose from 'mongoose';
+import { env } from '../config/env';
 import { WeatherIngestionService } from '../services/weather-ingestion.service';
 import { SatelliteProcessingService } from '../services/satellite-processing.service';
 import { CopernicusStacService } from '../services/copernicus-stac.service';
@@ -141,14 +143,55 @@ export const getMarketPrices = async (req: Request, res: Response) => {
  */
 export const getSatelliteNDVI = async (req: Request, res: Response) => {
   try {
-    const { startDate, endDate, limit } = req.query;
+    const user = (req as any).user;
+    if (!user || !user.id || !user.role) {
+      return res.status(401).json({ success: false, message: 'Authentication required.' });
+    }
+
+    const { startDate, endDate, limit, fieldId } = req.query;
     const rawLimit = limit ? parseInt(limit as string, 10) : 20;
     const safeLimit = Math.min(100, Math.max(1, isNaN(rawLimit) ? 20 : rawLimit));
+
+    const role = String(user.role);
+    let scopedOwnerId: string | undefined;
+    let scopedFieldId: string | undefined;
+
+    if (fieldId !== undefined && fieldId !== '') {
+      const candidateFieldId = String(fieldId).trim();
+      if (!mongoose.isValidObjectId(candidateFieldId)) {
+        return res.status(400).json({ success: false, message: 'Invalid fieldId.' });
+      }
+      const allowed = await canUserAccessField(user, candidateFieldId);
+      if (!allowed) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: you do not have access to this field.',
+        });
+      }
+      scopedFieldId = candidateFieldId;
+    }
+
+    if (role === 'farmer') {
+      scopedOwnerId = String(user.id);
+    } else if (role === 'admin') {
+      // Admin may view all observations or filter by validated fieldId
+    } else if (role === 'agronomist') {
+      if (!scopedFieldId) {
+        return res.status(403).json({
+          success: false,
+          message: 'Agronomist access requires an explicitly authorized fieldId.',
+        });
+      }
+    } else {
+      return res.status(403).json({ success: false, message: 'Forbidden: role not permitted.' });
+    }
 
     const result = await SatelliteProcessingService.queryObservations({
       startDate: startDate as string,
       endDate: endDate as string,
       limit: safeLimit,
+      ownerId: scopedOwnerId,
+      fieldId: scopedFieldId,
     });
 
     const observations = Array.isArray(result.data) ? result.data : [];
@@ -180,7 +223,7 @@ export const getSatelliteNDVI = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to retrieve satellite NDVI observations.',
-      error: error.message,
+      ...(env.NODE_ENV === 'production' ? {} : { error: error.message }),
     });
   }
 };

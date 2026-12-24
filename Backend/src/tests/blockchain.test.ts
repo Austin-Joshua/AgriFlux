@@ -664,12 +664,15 @@ export async function runBlockchainTests(): Promise<
     // Subtest 17b: Active signing NEVER falls back to JWT_SECRET in production
     (env as any).NODE_ENV = 'production';
     (env as any).AUDIT_SIGNING_KEY = '';
+    const prevLegacyKeys17b = env.AUDIT_LEGACY_VERIFY_KEYS;
+    (env as any).AUDIT_LEGACY_VERIFY_KEYS = [];
     (env as any).JWT_SECRET = 'existing-jwt-secret-for-compat';
     const keyInfo2 = blockchain.deriveSigningKey();
     assert.strictEqual(keyInfo2.source, 'unconfigured');
     assert.strictEqual(keyInfo2.key, '');
     const ring2 = blockchain.getVerificationKeys();
     assert.ok(ring2.legacy.includes('existing-jwt-secret-for-compat'));
+    (env as any).AUDIT_LEGACY_VERIFY_KEYS = prevLegacyKeys17b;
 
     // Subtest 17c: In production mode with unconfigured key, fails closed (NO silent ephemeral keys)
     (env as any).NODE_ENV = 'production';

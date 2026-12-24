@@ -172,11 +172,18 @@ const EnvironmentalIntelligence: React.FC = () => {
     }
   }, [weatherGranularity, timeRangeDays]);
 
-  // 2. Fetch Sentinel-2 Satellite NDVI Observations
+  // 2. Fetch Sentinel-2 Satellite NDVI Observations (authenticated, owner-scoped)
   const fetchSatellite = useCallback(async () => {
+    const token = localStorage.getItem('agriflux-token');
+    if (!token) {
+      setLoadingSatellite(false);
+      return;
+    }
     setLoadingSatellite(true);
     try {
-      const response = await axios.get(`${API_URL}/environmental/satellite/ndvi`);
+      const response = await axios.get(`${API_URL}/environmental/satellite/ndvi`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
       if (response.data?.success) {
         setSatelliteData(response.data);
       }

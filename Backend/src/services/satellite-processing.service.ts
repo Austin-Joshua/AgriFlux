@@ -255,14 +255,57 @@ export class SatelliteProcessingService {
   }
 
   /**
-   * Queries satellite observations for a region.
-   * Returns honest empty state if no Copernicus products have been imported yet.
+   * Least-privilege DTO serializer for satellite observations.
+   * Strips internal ownership, MongoDB metadata, boundary hashes, and private parcel coordinates.
    */
-  static async queryObservations(params: { startDate?: string; endDate?: string; limit?: number }) {
+  static serializeObservation(doc: any) {
+    return {
+      productIdentifier: doc.productIdentifier ?? null,
+      acquisitionDate: doc.acquisitionDate ?? null,
+      satellite: doc.satellite ?? null,
+      constellation: doc.constellation ?? null,
+      instrument: doc.instrument ?? null,
+      processingLevel: doc.processingLevel ?? null,
+      processingMethod: doc.processingMethod ?? null,
+      processingVersion: doc.processingVersion ?? null,
+      sourceProvider: doc.sourceProvider ?? null,
+      regionName: doc.regionName ?? null,
+      tileId: doc.tileId ?? null,
+      cloudCoveragePercentage: doc.cloudCoveragePercentage ?? null,
+      spatialResolutionMeters: doc.spatialResolutionMeters ?? null,
+      bandSources: doc.bandSources ?? null,
+      ndvi: doc.ndvi ?? null,
+      sampleCount: doc.sampleCount ?? null,
+      noDataCount: doc.noDataCount ?? null,
+      validPixelPercentage: doc.validPixelPercentage ?? null,
+      vegetationHealth: doc.vegetationHealth ?? null,
+      status: doc.status ?? null,
+      dataType: doc.dataType ?? null,
+      importedAt: doc.importedAt ?? null,
+    };
+  }
+
+  /**
+   * Queries satellite observations with database-level owner and field scoping.
+   * Returns honest empty state if no Copernicus products match the authorized query.
+   */
+  static async queryObservations(params: {
+    startDate?: string;
+    endDate?: string;
+    limit?: number;
+    ownerId?: string;
+    fieldId?: string;
+  }) {
     const limit = Math.min(50, Math.max(1, Number(params.limit) || 10));
 
     if (isDBConnected) {
       const filter: Record<string, any> = {};
+      if (params.ownerId) {
+        filter.ownerId = params.ownerId;
+      }
+      if (params.fieldId) {
+        filter.fieldId = params.fieldId;
+      }
       if (params.startDate || params.endDate) {
         filter.acquisitionDate = {};
         if (params.startDate) filter.acquisitionDate.$gte = new Date(params.startDate);
@@ -279,13 +322,19 @@ export class SatelliteProcessingService {
           source: 'copernicus_sentinel2_l2a',
           isDataAvailable: true,
           count: records.length,
-          data: records,
+          data: records.map((r) => SatelliteProcessingService.serializeObservation(r)),
         };
       }
     }
 
-    // Memory buffer check
+    // Memory buffer check (strictly honors ownerId & fieldId filters when provided)
     let list = Array.from(memorySatelliteObservations.values());
+    if (params.ownerId) {
+      list = list.filter((r: any) => String(r.ownerId || '') === String(params.ownerId));
+    }
+    if (params.fieldId) {
+      list = list.filter((r: any) => String(r.fieldId || '') === String(params.fieldId));
+    }
     if (params.startDate) {
       const start = new Date(params.startDate);
       list = list.filter((r) => new Date(r.acquisitionDate) >= start);
@@ -303,7 +352,7 @@ export class SatelliteProcessingService {
         source: 'copernicus_sentinel2_l2a',
         isDataAvailable: true,
         count: list.length,
-        data: list.slice(0, limit),
+        data: list.slice(0, limit).map((r) => SatelliteProcessingService.serializeObservation(r)),
       };
     }
 

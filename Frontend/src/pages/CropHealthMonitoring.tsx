@@ -55,12 +55,29 @@ const CropHealthMonitoring: React.FC = () => {
   const loadSatelliteData = async () => {
     setLoading(true);
     setError(null);
+    const token = localStorage.getItem('agriflux-token');
+    if (!token) {
+      setRecords([]);
+      setError('Please sign in to view satellite NDVI observations for your fields.');
+      setLoading(false);
+      return;
+    }
     try {
-      const res = await axios.get(`${API_URL}/environmental/satellite/ndvi`, { timeout: 8000 });
+      const res = await axios.get(`${API_URL}/environmental/satellite/ndvi`, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 8000,
+      });
       setRecords(Array.isArray(res.data?.data) ? res.data.data : []);
       setMessage(res.data?.message || null);
-    } catch {
-      setError('Unable to reach Sentinel-2 NDVI endpoint.');
+    } catch (err: unknown) {
+      const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+      if (status === 401) {
+        setError('Your session has expired. Please sign in again.');
+      } else if (status === 403) {
+        setError('You do not have permission to view these satellite observations.');
+      } else {
+        setError('Unable to reach Sentinel-2 NDVI endpoint.');
+      }
       setRecords([]);
     } finally {
       setLoading(false);

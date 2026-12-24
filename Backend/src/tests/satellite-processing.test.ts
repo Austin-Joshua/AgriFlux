@@ -10,10 +10,14 @@
  * 7. Honest empty state reporting when Copernicus raster is pending
  */
 import assert from 'assert';
+import mongoose from 'mongoose';
 import {
   SatelliteProcessingService,
   Sentinel2BandSample,
 } from '../services/satellite-processing.service';
+import { getSatelliteNDVI } from '../controllers/environmental-data.controller';
+import environmentalRoutes from '../routes/environmental-data.routes';
+import { env } from '../config/env';
 
 export async function runSatelliteProcessingTests(): Promise<
   { name: string; passed: boolean; error?: string }[]
@@ -146,6 +150,106 @@ export async function runSatelliteProcessingTests(): Promise<
   } catch (err: any) {
     results.push({
       name: 'Satellite Processing: Returns honest diagnostic empty state when data is pending',
+      passed: false,
+      error: err.message,
+    });
+  }
+
+  // Test 6: Phase 1.3I — Route auth middleware, owner scoping, least-privilege DTO & safe prod errors
+  try {
+    // 6a. Route /satellite/ndvi must include auth middleware (stack length >= 2)
+    const routeLayer: any = (environmentalRoutes as any).stack.find(
+      (l: any) => l.route && l.route.path === '/satellite/ndvi' && l.route.methods.get
+    );
+    assert.ok(routeLayer, 'GET /satellite/ndvi route must exist');
+    assert.ok(
+      routeLayer.route.stack.length >= 2,
+      'GET /satellite/ndvi must enforce auth middleware before controller'
+    );
+
+    const makeRes = () => {
+      const res: any = { statusCode: 200, body: null };
+      res.status = (c: number) => {
+        res.statusCode = c;
+        return res;
+      };
+      res.json = (b: any) => {
+        res.body = b;
+        return res;
+      };
+      return res;
+    };
+
+    // 6b. Unauthenticated request returns 401
+    const unauthRes = makeRes();
+    await getSatelliteNDVI({ query: {} } as any, unauthRes);
+    assert.strictEqual(unauthRes.statusCode, 401);
+
+    // 6c. Invalid fieldId returns 400
+    const invalidFieldRes = makeRes();
+    await getSatelliteNDVI(
+      {
+        user: { id: String(new mongoose.Types.ObjectId()), role: 'farmer' },
+        query: { fieldId: 'not-an-oid' },
+      } as any,
+      invalidFieldRes
+    );
+    assert.strictEqual(invalidFieldRes.statusCode, 400);
+
+    // 6d. Agronomist without explicit fieldId fails closed (403)
+    const agroRes = makeRes();
+    await getSatelliteNDVI(
+      { user: { id: String(new mongoose.Types.ObjectId()), role: 'agronomist' }, query: {} } as any,
+      agroRes
+    );
+    assert.strictEqual(agroRes.statusCode, 403);
+
+    // 6e. DTO strips private ownerId, __v, fieldBoundaryHash, and coordinates
+    const dto = SatelliteProcessingService.serializeObservation({
+      _id: 'obs1',
+      ownerId: 'private-owner',
+      fieldId: 'private-field',
+      __v: 0,
+      fieldBoundaryHash: 'secret-hash',
+      coordinates: [13.1, 79.9],
+      regionName: 'Thiruvallur, Tamil Nadu',
+      tileId: 'T44PLV',
+      ndvi: { mean: 0.113 },
+    });
+    assert.strictEqual((dto as any).ownerId, undefined);
+    assert.strictEqual((dto as any).fieldId, undefined);
+    assert.strictEqual((dto as any).__v, undefined);
+    assert.strictEqual((dto as any).fieldBoundaryHash, undefined);
+    assert.strictEqual((dto as any).coordinates, undefined);
+    assert.strictEqual(dto.regionName, 'Thiruvallur, Tamil Nadu');
+
+    // 6f. Production 500 error does not expose internal error.message
+    const origEnv = env.NODE_ENV;
+    const origQuery = SatelliteProcessingService.queryObservations;
+    try {
+      (env as any).NODE_ENV = 'production';
+      (SatelliteProcessingService as any).queryObservations = async () => {
+        throw new Error('sensitive internal stack detail');
+      };
+      const errRes = makeRes();
+      await getSatelliteNDVI(
+        { user: { id: String(new mongoose.Types.ObjectId()), role: 'farmer' }, query: {} } as any,
+        errRes
+      );
+      assert.strictEqual(errRes.statusCode, 500);
+      assert.strictEqual(errRes.body.error, undefined);
+    } finally {
+      (env as any).NODE_ENV = origEnv;
+      SatelliteProcessingService.queryObservations = origQuery;
+    }
+
+    results.push({
+      name: 'Satellite Privacy (1.3I): Auth middleware, role scoping, least-privilege DTO & safe prod errors',
+      passed: true,
+    });
+  } catch (err: any) {
+    results.push({
+      name: 'Satellite Privacy (1.3I): Auth middleware, role scoping, least-privilege DTO & safe prod errors',
       passed: false,
       error: err.message,
     });
