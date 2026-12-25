@@ -1,0 +1,34 @@
+# AgriFlux Zero-PyTorch Production ONNX Runtime CPU Inference Service
+# Build context: Backend/ml
+#   docker build -f Backend/ml/Dockerfile.onnx -t agriflux-ml-onnx:phase-1.4p5f2 Backend/ml
+#
+# Model binaries (disease_model.onnx + .onnx.json) are NOT baked into this image.
+# Zero torch, zero torchvision, zero CUDA, zero training/test packages.
+
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    ML_ENV=production \
+    MODEL_FORMAT=onnx \
+    DISEASE_MODEL_PATH=/models/disease_model.onnx
+
+WORKDIR /app
+
+COPY requirements-inference-onnx.txt ./
+RUN pip install --no-cache-dir -r requirements-inference-onnx.txt
+
+COPY service/__init__.py service/onnx_app.py service/onnx_model_loader.py ./service/
+COPY scripts/fetch_model_release.py ./scripts/fetch_model_release.py
+
+RUN useradd --create-home --shell /bin/bash --uid 1001 agriflux \
+ && mkdir -p /home/agriflux/.ssh /models \
+ && chmod 700 /home/agriflux/.ssh \
+ && chown -R agriflux:agriflux /app /models /home/agriflux/.ssh
+
+USER agriflux
+
+EXPOSE 10000
+
+CMD ["sh", "-c", "if [ -n \"${GITHUB_MODEL_TOKEN:-}\" ]; then python /app/scripts/fetch_model_release.py || exit 1; export DISEASE_MODEL_PATH=/models/current/disease_model.onnx; fi; exec uvicorn service.onnx_app:app --host 0.0.0.0 --port ${PORT:-10000} --workers 1"]

@@ -1,0 +1,15 @@
+# AgriFlux Zero-PyTorch Production ONNX Runtime CPU Dependencies
+# ---------------------------------------------------------------
+# Target: Render Free (512 MiB RAM / 0.1 vCPU) — zero torch, zero torchvision, zero CUDA.
+# Security advisory notes:
+# - pillow==13.0.0: CVE-2026-137940 (ImageMath/mode-I TIFF DIV_I/MOD_I) has NO
+#   published patched release on PyPI as of audit date (latest on PyPI: 13.0.0).
+#   Mitigated at application layer: only JPEG/PNG/WEBP accepted, ImageMath unused,
+#   all decoded images converted to RGB before preprocessing.
+
+fastapi==0.168.4
+uvicorn==0.58.0
+python-multipart==0.0.37
+pillow==13.0.0
+numpy==2.5.5
+onnxruntime==1.32.0

@@ -27,6 +27,7 @@ RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 
 # Copy only runtime inference source modules (never .venv, datasets, or .pt files).
 COPY disease/__init__.py disease/train.py ./disease/
 COPY service/__init__.py service/app.py service/model_loader.py ./service/
+COPY scripts/fetch_model_release.py ./scripts/fetch_model_release.py
 
 # Create unprivileged runtime user with Render Docker SSH prerequisites and /models mount dir.
 RUN useradd --create-home --shell /bin/bash --uid 1001 agriflux \
@@ -38,6 +39,9 @@ USER agriflux
 
 EXPOSE 10000
 
+# Production download mode runs fetch_model_release.py ONLY when GITHUB_MODEL_TOKEN
+# is configured, pointing DISEASE_MODEL_PATH at the atomically activated version.
+# Otherwise local /models mount behavior is preserved unchanged.
 # Direct Uvicorn launch keeps _VERIFIED_LOOPBACK_BIND=False so authentication
 # is strictly enforced in production. Single worker keeps one model copy in RAM.
-CMD ["sh", "-c", "exec uvicorn service.app:app --host 0.0.0.0 --port ${PORT:-10000} --workers 1"]
+CMD ["sh", "-c", "if [ -n \"${GITHUB_MODEL_TOKEN:-}\" ]; then python /app/scripts/fetch_model_release.py || exit 1; export DISEASE_MODEL_PATH=/models/current/disease_model.safetensors; fi; exec uvicorn service.app:app --host 0.0.0.0 --port ${PORT:-10000} --workers 1"]
