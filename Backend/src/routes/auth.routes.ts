@@ -18,18 +18,6 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// OTP dispatch rate limiter
-const otpLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000,
-  max: env.NODE_ENV === 'production' ? 5 : 100,
-  message: {
-    success: false,
-    message: 'Too many OTP requests. Please wait a few minutes before trying again.',
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
 // Social login rate limiter
 const socialLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -38,10 +26,6 @@ const socialLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
-
-// OTP Credibility Verification Endpoints
-router.post('/send-otp', otpLimiter, authController.sendOtp);
-router.post('/verify-otp', authLimiter, authController.verifyOtp);
 
 // Core Authentication Endpoints
 router.post('/register', authLimiter, authController.register);

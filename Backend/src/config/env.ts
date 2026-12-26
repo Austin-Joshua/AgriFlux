@@ -45,7 +45,7 @@ const getEnv = (): EnvConfig => {
   const missingFirebase = firebaseKeys.filter((key) => !process.env[key]);
   if (missingFirebase.length > 0) {
     console.warn(
-      `ℹ️  [CONFIG NOTICE] Firebase credentials not configured (${missingFirebase.join(', ')}). Native mobile OTP & JWT remain fully active.`
+      `ℹ️  [CONFIG NOTICE] Firebase credentials not configured (${missingFirebase.join(', ')}). Email/password and JWT authentication remain active.`
     );
   }
 

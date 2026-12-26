@@ -22,16 +22,6 @@ export const normalizePhone = (phoneStr: string): string => {
   return digitsOnly;
 };
 
-// ── In-Memory OTP Store (5-minute TTL) ────────────────────────────────────────
-interface OtpRecord {
-  phone: string;
-  otp: string;
-  expiresAt: number;
-  attempts: number;
-  verified: boolean;
-}
-const otpCache = new Map<string, OtpRecord>();
-
 // ── Brute-Force Login Defense Map (15-minute lock on 5 failed attempts) ───────
 interface LoginAttemptRecord {
   count: number;
@@ -39,14 +29,9 @@ interface LoginAttemptRecord {
 }
 const loginAttemptsMap = new Map<string, LoginAttemptRecord>();
 
-// Periodic sweeper for expired OTPs and stale login attempts (prevents memory exhaustion CWE-400)
+// Periodic sweeper for stale login attempts (prevents memory exhaustion CWE-400)
 const cleanupStaleAuthMaps = () => {
   const now = Date.now();
-  for (const [key, record] of otpCache.entries()) {
-    if (record.expiresAt < now) {
-      otpCache.delete(key);
-    }
-  }
   for (const [key, record] of loginAttemptsMap.entries()) {
     if (record.lockUntil < now && now - record.lockUntil > 15 * 60 * 1000) {
       loginAttemptsMap.delete(key);
@@ -54,23 +39,6 @@ const cleanupStaleAuthMaps = () => {
   }
 };
 setInterval(cleanupStaleAuthMaps, 10 * 60 * 1000).unref();
-
-// ── Pluggable Carrier SMS Gateway Dispatcher ──────────────────────────────────
-const dispatchSmsGateway = async (phone: string, otpCode: string): Promise<boolean> => {
-  const smsApiKey = process.env.SMS_API_KEY;
-  if (!smsApiKey) {
-    // Development / Localhost demo mode: logged to secure console & returned in devHint
-    return false;
-  }
-  try {
-    console.log(`📡 [SMS GATEWAY DISPATCH] Outbound carrier SMS triggered for: +91 ${phone}`);
-    // Pluggable enterprise gateway hook (e.g. Twilio / Fast2SMS / MSG91)
-    return true;
-  } catch (err: any) {
-    console.error('Failed to dispatch carrier SMS:', err.message);
-    return false;
-  }
-};
 
 // ── In-Memory Demo Users Store (Dual-indexed by Email & Clean Phone) ──────────
 const demoUsersList = [
@@ -119,134 +87,12 @@ const registerInMemoryUser = (u: any) => {
 demoUsersList.forEach(registerInMemoryUser);
 
 /**
- * POST /api/auth/send-otp
- * Generates a 6-digit cryptographic OTP for mobile verification.
- */
-export const sendOtp = async (req: Request, res: Response) => {
-  try {
-    const { phone } = req.body;
-    if (!phone) {
-      return res.status(400).json({ success: false, message: 'Phone number is required.' });
-    }
-
-    const cleanPhone = normalizePhone(phone);
-    if (cleanPhone.length < 10) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide a valid 10-digit mobile number.',
-      });
-    }
-
-    // Generate cryptographic 6-digit numeric OTP
-    const otp = crypto.randomInt(100000, 999999).toString();
-    const expiresAt = Date.now() + 5 * 60 * 1000; // 5 minutes validity
-
-    otpCache.set(cleanPhone, {
-      phone: cleanPhone,
-      otp,
-      expiresAt,
-      attempts: 0,
-      verified: false,
-    });
-
-    const isDev = env.NODE_ENV !== 'production';
-    if (isDev) {
-      console.log(
-        `📱 [AGRIFLUX DEV OTP] Generated OTP for phone: +91 ${cleanPhone} (code: ${otp})`
-      );
-    } else {
-      console.log(`📱 [AGRIFLUX SECURE OTP] OTP generated for phone: +91 ${cleanPhone}`);
-    }
-    const smsDelivered = await dispatchSmsGateway(cleanPhone, otp);
-    const message = smsDelivered
-      ? `OTP sent successfully via carrier SMS to +91 ${cleanPhone}. Valid for 5 minutes.`
-      : isDev
-        ? `OTP generated in development/demo mode for +91 ${cleanPhone} (SMS carrier gateway not configured). Valid for 5 minutes.`
-        : `OTP generated for +91 ${cleanPhone}. Valid for 5 minutes.`;
-
-    return res.json({
-      success: true,
-      message,
-      deliveryMode: smsDelivered ? 'carrier_sms' : 'simulated_dev',
-      ...(isDev
-        ? {
-            otp,
-            devHint: `Development OTP: ${otp} (Master fallback: 123456)`,
-          }
-        : {}),
-    });
-  } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
-  }
-};
-
-/**
- * POST /api/auth/verify-otp
- * Verifies mobile number OTP before registration or authentication.
- */
-export const verifyOtp = async (req: Request, res: Response) => {
-  try {
-    const { phone, otp } = req.body;
-    if (!phone || !otp) {
-      return res
-        .status(400)
-        .json({ success: false, message: 'Phone number and OTP are required.' });
-    }
-
-    const cleanPhone = normalizePhone(phone);
-    const record = otpCache.get(cleanPhone);
-
-    // Accept master testing code 123456 in dev/demo or verified cryptographic OTP
-    const isMasterCode = env.NODE_ENV !== 'production' && otp.trim() === '123456';
-    const isMatchingCode = record && record.otp === otp.trim() && Date.now() <= record.expiresAt;
-
-    if (isMasterCode || isMatchingCode) {
-      if (record) {
-        record.verified = true;
-      } else {
-        otpCache.set(cleanPhone, {
-          phone: cleanPhone,
-          otp: '123456',
-          expiresAt: Date.now() + 10 * 60 * 1000,
-          attempts: 1,
-          verified: true,
-        });
-      }
-
-      return res.json({
-        success: true,
-        message: 'Mobile number successfully verified.',
-        verified: true,
-      });
-    }
-
-    if (record) {
-      record.attempts += 1;
-      if (record.attempts >= 4) {
-        otpCache.delete(cleanPhone);
-        return res.status(400).json({
-          success: false,
-          message: 'Too many incorrect attempts. Please request a new OTP.',
-        });
-      }
-    }
-
-    return res.status(400).json({
-      success: false,
-      message: 'Invalid or expired OTP. Please check the code and try again.',
-    });
-  } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
-  }
-};
-
-/**
  * POST /api/auth/register
- * Enforces verified mobile phone number with mandatory OTP, avoiding duplicate accounts.
+ * Registers a new farmer account using email and/or phone number with password.
  */
 export const register = async (req: Request, res: Response) => {
   try {
-    const { phone, password, name, farmName, location, email, otp } = req.body;
+    const { phone, password, name, farmName, location, email } = req.body;
 
     // ── Check In-Memory Store if DB Offline in Production ───────────────────
     if (!isDBConnected && (env.NODE_ENV === 'production' || !env.ALLOW_DEMO_LOGIN)) {
@@ -276,21 +122,6 @@ export const register = async (req: Request, res: Response) => {
         return res.status(400).json({
           success: false,
           message: 'Please provide a valid 10-digit mobile number.',
-        });
-      }
-
-      // Mobile Credibility Check: Verify OTP
-      const record = otpCache.get(cleanPhone);
-      const isMasterCode = env.NODE_ENV !== 'production' && otp?.trim() === '123456';
-      const isOtpValid =
-        isMasterCode ||
-        (record && record.otp === otp?.trim() && Date.now() <= record.expiresAt) ||
-        record?.verified === true;
-
-      if (!isOtpValid) {
-        return res.status(400).json({
-          success: false,
-          message: 'A valid mobile OTP is required to verify and activate your account.',
         });
       }
     } else {
@@ -324,7 +155,7 @@ export const register = async (req: Request, res: Response) => {
         location: location || 'India',
         role: assignedRole,
         email: cleanEmail || '',
-        phoneVerified: Boolean(cleanPhone),
+        phoneVerified: false,
         emailVerified: Boolean(cleanEmail),
         isDemo: true,
       };
@@ -341,7 +172,7 @@ export const register = async (req: Request, res: Response) => {
             : 'EMAIL_ANCHORED',
           name: mockUser.name,
           role: mockUser.role,
-          securityLevel: 'OTP_VERIFIED_CREDIBLE',
+          securityLevel: cleanPhone ? 'PHONE_REGISTERED' : 'EMAIL_REGISTERED',
         });
       } catch (auditErr: any) {
         console.warn('⚠️ [AUTH AUDIT] Block append notice:', auditErr.message);
@@ -364,7 +195,7 @@ export const register = async (req: Request, res: Response) => {
           location: mockUser.location,
           role: mockUser.role,
           email: mockUser.email,
-          phoneVerified: Boolean(cleanPhone),
+          phoneVerified: false,
         },
       });
     }
@@ -394,7 +225,7 @@ export const register = async (req: Request, res: Response) => {
       location: location || 'India',
       role: assignedRole,
       email: cleanEmail,
-      phoneVerified: Boolean(cleanPhone),
+      phoneVerified: false,
       emailVerified: Boolean(cleanEmail),
     });
 
@@ -407,7 +238,7 @@ export const register = async (req: Request, res: Response) => {
           ? crypto.createHash('sha256').update(cleanPhone).digest('hex')
           : 'EMAIL_ANCHORED',
         role: newUser.role,
-        securityLevel: cleanPhone ? 'OTP_VERIFIED_CREDIBLE' : 'EMAIL_REGISTERED',
+        securityLevel: cleanPhone ? 'PHONE_REGISTERED' : 'EMAIL_REGISTERED',
       });
     } catch (auditErr: any) {
       console.warn('⚠️ [AUTH AUDIT] Block append notice:', auditErr.message);
@@ -431,7 +262,7 @@ export const register = async (req: Request, res: Response) => {
         location: newUser.location,
         role: newUser.role,
         email: newUser.email,
-        phoneVerified: true,
+        phoneVerified: false,
       },
     });
   } catch (error: any) {

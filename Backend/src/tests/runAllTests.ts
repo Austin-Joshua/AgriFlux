@@ -42,6 +42,7 @@ import { runSprintNMarketplaceEquipmentTests } from './sprint-n-marketplace-equi
 import { runSprintOSchedulerTests } from './sprint-o-scheduler.test';
 import { runItem1PumpOwnershipTests } from './item1-pump-ownership.test';
 import { runItem2DataIsolationTests } from './item2-data-isolation.test';
+import { runItem3OtpRemovedTests } from './item3-otp-removed.test';
 
 async function main() {
   console.log('================================================================');
@@ -190,6 +191,10 @@ async function main() {
     {
       name: 'Suite 36: Security Item 2 — IoT Data Isolation & Assigned Agronomist Access',
       runner: runItem2DataIsolationTests,
+    },
+    {
+      name: 'Suite 37: Security Item 3 — Complete OTP Removal',
+      runner: runItem3OtpRemovedTests,
     },
   ];
 

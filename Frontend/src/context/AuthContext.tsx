@@ -29,7 +29,6 @@ export interface RegisterData {
   email?: string;
   password: string;
   phone?: string;
-  otp?: string;
   role?: UserRole;
   farmName?: string;
   location?: string;
@@ -46,13 +45,6 @@ interface AuthContextType {
   ) => Promise<User | undefined>;
   logout: () => void;
   register: (data: RegisterData) => Promise<void>;
-  sendOtp: (
-    phone: string
-  ) => Promise<{ success: boolean; message: string; otp?: string; devHint?: string }>;
-  verifyOtp: (
-    phone: string,
-    otp: string
-  ) => Promise<{ success: boolean; message: string; verified?: boolean }>;
   completeOnboarding: (farmName: string, location: string) => Promise<void>;
   updateUserLocal: (next: Partial<User>) => void;
   isLoading: boolean;
@@ -140,17 +132,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('agriflux-user', JSON.stringify(data.user));
     localStorage.setItem('agriflux-login-time', Date.now().toString());
     axios.defaults.headers.common['Authorization'] = `Bearer ${data.token}`;
-  };
-
-  // ── OTP Helper Methods (Backend-Only in Production) ─────────────────────
-  const sendOtp = async (phone: string) => {
-    const res = await axios.post(`${API_URL}/auth/send-otp`, { phone }, { timeout: 15000 });
-    return res.data;
-  };
-
-  const verifyOtp = async (phone: string, otp: string) => {
-    const res = await axios.post(`${API_URL}/auth/verify-otp`, { phone, otp }, { timeout: 15000 });
-    return res.data;
   };
 
   // ── Unified Login (Genuine Backend Authentication Only) ──────────────────
@@ -265,7 +246,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // ── Registration (Genuine Backend OTP Verification Only) ────────────────
+  // ── Registration ─────────────────────────────────────────────────────────
   const register = async (data: RegisterData) => {
     setIsLoading(true);
     try {
@@ -329,8 +310,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loginWithProvider,
         logout,
         register,
-        sendOtp,
-        verifyOtp,
         completeOnboarding,
         updateUserLocal,
         isLoading,
