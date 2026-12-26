@@ -19,7 +19,7 @@ interface LandingNavProps {
 }
 
 const LandingNav: React.FC<LandingNavProps> = ({ theme, onToggleTheme }) => {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [langOpen, setLangOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
@@ -50,9 +50,9 @@ const LandingNav: React.FC<LandingNavProps> = ({ theme, onToggleTheme }) => {
   }, []);
 
   const navLinks = [
-    { href: '#gallery', label: 'Modules' },
-    { href: '#capabilities', label: 'Capabilities' },
-    { href: '#trust', label: 'Trust' },
+    { href: '#gallery', label: t('landing.navModules', 'Modules') },
+    { href: '#capabilities', label: t('landing.navCapabilities', 'Capabilities') },
+    { href: '#trust', label: t('landing.navTrust', 'Trust') },
   ];
 
   return (
@@ -93,10 +93,10 @@ const LandingNav: React.FC<LandingNavProps> = ({ theme, onToggleTheme }) => {
             <button
               type="button"
               onClick={() => setLangOpen((v) => !v)}
-              aria-label="Change language"
+              aria-label={t('landing.changeLanguage', 'Change language')}
               aria-expanded={langOpen}
               aria-haspopup="menu"
-              title="Change language"
+              title={t('landing.changeLanguage', 'Change language')}
               className="af-glass-pill h-9 w-9 rounded-full flex items-center justify-center text-[var(--af-text)] hover:bg-[var(--af-surface)] transition-colors shrink-0"
             >
               <Globe size={16} />
@@ -145,14 +145,14 @@ const LandingNav: React.FC<LandingNavProps> = ({ theme, onToggleTheme }) => {
             className="hidden sm:inline-flex af-btn-secondary h-9 px-4 rounded-full items-center gap-1.5 text-xs font-semibold whitespace-nowrap"
           >
             <LogIn size={14} />
-            <span>Sign In</span>
+            <span>{t('landing.signIn', 'Sign In')}</span>
           </Link>
           <Link
             to="/register"
             className="hidden md:inline-flex af-btn-primary h-9 px-4 rounded-full items-center gap-1.5 text-xs font-semibold whitespace-nowrap"
           >
             <UserPlus size={14} />
-            <span>Sign Up</span>
+            <span>{t('landing.signUp', 'Sign Up')}</span>
           </Link>
 
           <button
@@ -186,7 +186,7 @@ const LandingNav: React.FC<LandingNavProps> = ({ theme, onToggleTheme }) => {
               className="af-btn-secondary h-10 rounded-full flex items-center justify-center gap-2 text-sm font-semibold"
             >
               <LogIn size={15} />
-              Sign In
+              {t('landing.signIn', 'Sign In')}
             </Link>
             <Link
               to="/register"
@@ -194,7 +194,7 @@ const LandingNav: React.FC<LandingNavProps> = ({ theme, onToggleTheme }) => {
               className="af-btn-primary h-10 rounded-full flex items-center justify-center gap-2 text-sm font-semibold"
             >
               <UserPlus size={15} />
-              Sign Up
+              {t('landing.signUp', 'Sign Up')}
             </Link>
           </div>
         </div>

@@ -61,7 +61,7 @@ const LandingHero: React.FC = () => {
               href="#gallery"
               className="af-btn-ghost-light h-12 px-7 rounded-full inline-flex items-center justify-center gap-2 text-sm font-semibold"
             >
-              <span>Explore Modules</span>
+              <span>{t('landing.exploreModules', 'Explore Modules')}</span>
               <ArrowDown size={15} />
             </a>
           </motion.div>

@@ -299,9 +299,9 @@
   }
 
   .dark .glass-sidebar {
-    background: rgba(10, 26, 18, 0.94); /* Deep forest green tint */
-    border-right: 1px solid rgba(34, 197, 94, 0.1);
-    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.3);
+    background: #261f34; /* Landing Midnight Aubergine */
+    border-right: 1px solid #382e4a;
+    box-shadow: 4px 0 24px rgba(8, 11, 18, 0.45);
   }
 
   /* Glass Header */
@@ -316,9 +316,9 @@
   }
 
   .dark .glass-header {
-    background: rgba(17, 24, 39, 0.85);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    box-shadow: 0 1px 20px rgba(0, 0, 0, 0.25);
+    background: rgba(23, 29, 43, 0.88);
+    border-bottom: 1px solid #47556c;
+    box-shadow: 0 1px 20px rgba(8, 11, 18, 0.35);
   }
 
   /* Glass Panel (dropdowns) */
@@ -333,11 +333,11 @@
   }
 
   .dark .glass-panel {
-    background: rgba(31, 41, 55, 0.97);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(32, 42, 59, 0.98);
+    border: 1px solid #47556c;
     box-shadow:
-      0 20px 60px rgba(0, 0, 0, 0.5),
-      0 4px 16px rgba(0, 0, 0, 0.3);
+      0 20px 60px rgba(8, 11, 18, 0.55),
+      0 4px 16px rgba(8, 11, 18, 0.35);
   }
 
   /* Glass Card — 3D feel */
@@ -358,12 +358,12 @@
   }
 
   .dark .card {
-    background: rgba(18, 25, 38, 0.8);
-    border: 1px solid rgba(34, 197, 94, 0.15);
+    background: linear-gradient(160deg, #29364b 0%, #202a3b 100%);
+    border: 1px solid #47556c;
     box-shadow:
-      0 8px 32px rgba(0, 0, 0, 0.45),
-      0 1px 4px rgba(0, 0, 0, 0.35),
-      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      0 8px 32px rgba(8, 11, 18, 0.5),
+      0 1px 4px rgba(8, 11, 18, 0.35),
+      inset 0 1px 0 rgba(246, 241, 232, 0.05);
   }
 
   .card:hover {

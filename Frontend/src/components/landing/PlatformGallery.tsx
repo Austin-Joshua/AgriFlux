@@ -17,12 +17,15 @@ import { useTranslation } from 'react-i18next';
 interface GalleryModule {
   id: string;
   index: string;
-  eyebrow: string;
+  eyebrowKey: string;
+  eyebrowFallback: string;
   titleKey: string;
   titleFallback: string;
-  shortDesc: string;
+  descKey: string;
+  descFallback: string;
   route: string;
-  routeLabel: string;
+  routeLabelKey: string;
+  routeLabelFallback: string;
   icon: LucideIcon;
   badgeColor: string;
 }
@@ -31,60 +34,75 @@ const MODULES: GalleryModule[] = [
   {
     id: 'crop-health',
     index: '01',
-    eyebrow: 'SATELLITE & DIAGNOSTICS',
+    eyebrowKey: 'landing.mod1Eyebrow',
+    eyebrowFallback: 'SATELLITE & DIAGNOSTICS',
     titleKey: 'nav.cropHealth',
     titleFallback: 'Crop Diagnostics',
-    shortDesc: 'Paddy leaf photo screening paired with owner-scoped Sentinel-2 NDVI signals.',
+    descKey: 'landing.mod1Desc',
+    descFallback: 'Paddy leaf photo screening paired with owner-scoped Sentinel-2 NDVI signals.',
     route: '/disease-diagnosis',
-    routeLabel: 'Open Diagnostics',
+    routeLabelKey: 'landing.mod1Cta',
+    routeLabelFallback: 'Open Diagnostics',
     icon: Microscope,
     badgeColor: 'bg-[#244b32] text-[#f3ebdd]',
   },
   {
     id: 'weather',
     index: '02',
-    eyebrow: 'CLIMATE INTELLIGENCE',
+    eyebrowKey: 'landing.mod2Eyebrow',
+    eyebrowFallback: 'CLIMATE INTELLIGENCE',
     titleKey: 'nav.climateRisk',
     titleFallback: 'Weather Insights',
-    shortDesc: 'Open-Meteo rainfall, temperature, evapotranspiration, and humidity per field.',
+    descKey: 'landing.mod2Desc',
+    descFallback: 'Open-Meteo rainfall, temperature, evapotranspiration, and humidity per field.',
     route: '/irrigation',
-    routeLabel: 'Open Irrigation',
+    routeLabelKey: 'landing.mod2Cta',
+    routeLabelFallback: 'Open Irrigation',
     icon: CloudRain,
     badgeColor: 'bg-[#356343] text-[#f3ebdd]',
   },
   {
     id: 'farms',
     index: '03',
-    eyebrow: 'FIELD OPERATIONS',
+    eyebrowKey: 'landing.mod3Eyebrow',
+    eyebrowFallback: 'FIELD OPERATIONS',
     titleKey: 'nav.farms',
     titleFallback: 'Farm & Field',
-    shortDesc: 'Interactive map boundaries, cultivation cycles, expenses, and smart reminders.',
+    descKey: 'landing.mod3Desc',
+    descFallback: 'Interactive map boundaries, cultivation cycles, expenses, and smart reminders.',
     route: '/farms',
-    routeLabel: 'Open Farms',
+    routeLabelKey: 'landing.mod3Cta',
+    routeLabelFallback: 'Open Farms',
     icon: MapPin,
     badgeColor: 'bg-[#477a46] text-[#f3ebdd]',
   },
   {
     id: 'yield',
     index: '04',
-    eyebrow: 'DECISION SUPPORT',
+    eyebrowKey: 'landing.mod4Eyebrow',
+    eyebrowFallback: 'DECISION SUPPORT',
     titleKey: 'nav.yieldPrediction',
     titleFallback: 'Yield Intelligence',
-    shortDesc: 'District agricultural records, soil NPK guidance, and downloadable PDF reports.',
+    descKey: 'landing.mod4Desc',
+    descFallback: 'District agricultural records, soil NPK guidance, and downloadable PDF reports.',
     route: '/intelligence',
-    routeLabel: 'Open Intelligence',
+    routeLabelKey: 'landing.mod4Cta',
+    routeLabelFallback: 'Open Intelligence',
     icon: Sprout,
     badgeColor: 'bg-[#2c593b] text-[#f3ebdd]',
   },
   {
     id: 'market',
     index: '05',
-    eyebrow: 'FARMER ECONOMY',
+    eyebrowKey: 'landing.mod5Eyebrow',
+    eyebrowFallback: 'FARMER ECONOMY',
     titleKey: 'nav.market',
     titleFallback: 'Market Intelligence',
-    shortDesc: 'Commodity analysis, subsidies, marketplace listings, and equipment rental.',
+    descKey: 'landing.mod5Desc',
+    descFallback: 'Commodity analysis, subsidies, marketplace listings, and equipment rental.',
     route: '/market',
-    routeLabel: 'Open Markets',
+    routeLabelKey: 'landing.mod5Cta',
+    routeLabelFallback: 'Open Markets',
     icon: BarChart3,
     badgeColor: 'bg-[#4b7041] text-[#f3ebdd]',
   },
@@ -158,7 +176,7 @@ const PlatformGallery: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-10">
           <h2 className="af-display text-3xl sm:text-5xl font-semibold leading-[1.08] text-[#f3ebdd] max-w-xl">
-            Five modules, one connected season.
+            {t('landing.galleryTitle', 'Five modules, one connected season.')}
           </h2>
 
           <div className="flex items-center gap-3 shrink-0">
@@ -246,13 +264,13 @@ const PlatformGallery: React.FC = () => {
                       </span>
                     </div>
                     <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--af-muted)]">
-                      {mod.eyebrow}
+                      {t(mod.eyebrowKey, mod.eyebrowFallback)}
                     </p>
                     <h3 className="af-display text-xl font-semibold mt-1.5 text-[var(--af-text)]">
                       {t(mod.titleKey, mod.titleFallback)}
                     </h3>
                     <p className="mt-2.5 text-xs leading-relaxed text-[var(--af-muted)]">
-                      {mod.shortDesc}
+                      {t(mod.descKey, mod.descFallback)}
                     </p>
                   </div>
 
@@ -261,14 +279,14 @@ const PlatformGallery: React.FC = () => {
                       <Link
                         to={mod.route}
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#477a46] hover:underline"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#477a46] dark:text-[#e9c66e] hover:underline"
                       >
-                        <span>{mod.routeLabel}</span>
+                        <span>{t(mod.routeLabelKey, mod.routeLabelFallback)}</span>
                         <ArrowRight size={13} />
                       </Link>
                     ) : (
                       <span className="text-[11px] font-semibold text-[var(--af-muted)]">
-                        Click to select
+                        {t('landing.clickToSelect', 'Click to select')}
                       </span>
                     )}
                     <span className="text-[10px] font-mono text-[var(--af-muted)]">
@@ -317,20 +335,22 @@ const PlatformGallery: React.FC = () => {
                   </span>
                   <div className="min-w-0">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--af-muted)] truncate">
-                      {mod.eyebrow}
+                      {t(mod.eyebrowKey, mod.eyebrowFallback)}
                     </p>
                     <h3 className="af-display text-base font-semibold text-[var(--af-text)] truncate">
                       {t(mod.titleKey, mod.titleFallback)}
                     </h3>
                   </div>
                 </div>
-                <p className="text-xs leading-relaxed text-[var(--af-muted)]">{mod.shortDesc}</p>
+                <p className="text-xs leading-relaxed text-[var(--af-muted)]">
+                  {t(mod.descKey, mod.descFallback)}
+                </p>
                 <Link
                   to={mod.route}
                   onClick={(e) => e.stopPropagation()}
-                  className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#477a46]"
+                  className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#477a46] dark:text-[#e9c66e]"
                 >
-                  <span>{mod.routeLabel}</span>
+                  <span>{t(mod.routeLabelKey, mod.routeLabelFallback)}</span>
                   <ArrowRight size={13} />
                 </Link>
               </div>
