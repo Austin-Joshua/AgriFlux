@@ -125,8 +125,6 @@ const ROLE_EXPLORING_LINKS: Record<string, ExploringLink[]> = {
   ],
   admin: [
     { labelKey: 'nav.adminConsole', fallbackLabel: 'Admin Control Console', route: '/admin', icon: Landmark },
-    { labelKey: 'nav.agronomistPortal', fallbackLabel: 'Agronomist Operations', route: '/agronomist', icon: BarChart3 },
-    { labelKey: 'nav.farmerPreview', fallbackLabel: 'Farmer Operations', route: '/dashboard', icon: LayoutDashboard },
     { labelKey: 'nav.settings', fallbackLabel: 'System Settings', route: '/settings', icon: Settings },
   ],
 };
@@ -147,8 +145,13 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   const accountRef = useRef<HTMLDivElement>(null);
   const langRef = useRef<HTMLDivElement>(null);
 
-  const [notifications, setNotifications] = useState(NOTIFICATIONS);
+  const [notifications, setNotifications] = useState(user?.role === 'admin' ? [] : NOTIFICATIONS);
   const [selectedNotif, setSelectedNotif] = useState<(typeof NOTIFICATIONS)[0] | null>(null);
+
+  useEffect(() => {
+    setNotifications(user?.role === 'admin' ? [] : NOTIFICATIONS);
+    setSelectedNotif(null);
+  }, [user?.role]);
 
   const currentLang = LANGUAGES.find((l) => l.code === i18n.language) || LANGUAGES[0];
   const unreadCount = notifications.filter((n) => n.unread).length;
@@ -248,17 +251,19 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
               <Search size={16} />
             </button>
 
-            {/* Quick AI Report Trigger (Desktop) */}
-            <button
-              id="header-ai-report-btn"
-              type="button"
-              onClick={() => setReportOpen(true)}
-              className="hidden lg:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl af-btn-primary text-xs font-semibold flex-shrink-0"
-              title={t('header.generateReportTooltip', 'Generate Smart Farm Report')}
-            >
-              <FileText size={15} />
-              <span>{t('header.aiReport', 'AI Report')}</span>
-            </button>
+            {/* Quick AI Report Trigger (Desktop — non-admin roles only) */}
+            {userRole !== 'admin' && (
+              <button
+                id="header-ai-report-btn"
+                type="button"
+                onClick={() => setReportOpen(true)}
+                className="hidden lg:inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl af-btn-primary text-xs font-semibold flex-shrink-0"
+                title={t('header.generateReportTooltip', 'Generate Smart Farm Report')}
+              >
+                <FileText size={15} />
+                <span>{t('header.aiReport', 'AI Report')}</span>
+              </button>
+            )}
 
             {/* Notifications */}
             <div ref={notifRef} className="relative flex-shrink-0">

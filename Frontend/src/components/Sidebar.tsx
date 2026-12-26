@@ -176,25 +176,6 @@ const adminNavItems: NavItemData[] = [
   },
 ];
 
-const adminDirectPortals: NavItemData[] = [
-  {
-    to: '/agronomist',
-    icon: Microscope,
-    labelKey: 'nav.agronomistPortal',
-    fallback: 'Diagnostic Portal',
-    badge: 'PORTAL',
-    badgeColor: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
-  },
-  {
-    to: '/dashboard',
-    icon: LayoutDashboard,
-    labelKey: 'nav.farmerPreview',
-    fallback: 'Farmer View',
-    badge: 'PREVIEW',
-    badgeColor: 'bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300',
-  },
-];
-
 const adminNavBottomRemovedDuplicate = null;
 void adminNavBottomRemovedDuplicate;
 
@@ -473,28 +454,6 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, collapsed = false, onClose })
                   currentSearch={location.search}
                 />
               ))}
-
-              {/* Admin Direct Inspection Portals */}
-              {userRole === 'admin' && (
-                <>
-                  <div className="pt-4 pb-1 px-3">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--af-sidebar-heading)] opacity-90">
-                      {!collapsed ? t('nav.groups.directPortals', 'Direct Portals') : '•••'}
-                    </p>
-                  </div>
-                  {adminDirectPortals.map((item) => (
-                    <NavItem
-                      key={item.to}
-                      {...item}
-                      farmerTheme
-                      collapsed={collapsed}
-                      onClick={handleNavClick}
-                      currentPath={location.pathname}
-                      currentSearch={location.search}
-                    />
-                  ))}
-                </>
-              )}
             </div>
           )}
         </nav>

@@ -27,8 +27,8 @@ export interface RegisterData {
   name: string;
   email?: string;
   password: string;
-  phone: string;
-  otp: string;
+  phone?: string;
+  otp?: string;
   role?: UserRole;
   farmName?: string;
   location?: string;
@@ -42,7 +42,7 @@ interface AuthContextType {
     provider: 'google' | 'microsoft' | 'apple',
     role?: UserRole,
     phone?: string
-  ) => Promise<void>;
+  ) => Promise<User | undefined>;
   logout: () => void;
   register: (data: RegisterData) => Promise<void>;
   sendOtp: (
@@ -172,7 +172,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   // ── Social / Google Login (With Account Merging) ──────────────────────────
-  const loginWithProvider = async (provider: string, role: UserRole = 'farmer', phone?: string) => {
+  const loginWithProvider = async (
+    provider: string,
+    role: UserRole = 'farmer',
+    phone?: string
+  ): Promise<User | undefined> => {
     setIsLoading(true);
     try {
       if (provider === 'google') {
@@ -193,6 +197,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (response.data.isNewUser || additionalInfo?.isNewUser) {
             setRequiresOnboarding(true);
           }
+          return response.data.user as User | undefined;
         } catch (backendErr) {
           if (import.meta.env.DEV) {
             const message = backendErr instanceof Error ? backendErr.message : String(backendErr);
@@ -212,6 +217,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             if (additionalInfo?.isNewUser) {
               setRequiresOnboarding(true);
             }
+            return fallbackUser;
           } else {
             // In production, strictly reject login when backend verification fails
             throw backendErr;
@@ -220,6 +226,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } else {
         console.log(`Social login with ${provider} (mocked)`);
         await new Promise((r) => setTimeout(r, 1000));
+        return undefined;
       }
     } catch (error) {
       const err = error as { code?: string; message?: string };

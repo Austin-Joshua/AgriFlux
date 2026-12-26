@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Lock, User, Phone, MapPin, Wheat, AlertCircle, CheckCircle2, UserPlus } from 'lucide-react';
+import { Mail, Lock, User, MapPin, Wheat, AlertCircle, UserPlus } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
@@ -11,108 +11,32 @@ import logo from '../assets/logo-icon.png';
 
 const Register: React.FC = () => {
   const { t } = useTranslation();
-  const { register, loginWithProvider, sendOtp, verifyOtp, isLoading } = useAuth();
+  const { register, loginWithProvider, isLoading } = useAuth();
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
     name: '',
     email: '',
-    phone: '',
     password: '',
     confirmPassword: '',
     farmName: '',
     location: '',
   });
 
-  const [otp, setOtp] = useState('');
-  const [isOtpSent, setIsOtpSent] = useState(false);
-  const [isOtpVerified, setIsOtpVerified] = useState(false);
-  const [otpLoading, setOtpLoading] = useState(false);
-  const [resendTimer, setResendTimer] = useState(0);
-
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [socialLoading, setSocialLoading] = useState<string | null>(null);
 
-  useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (resendTimer > 0) {
-      timer = setInterval(() => {
-        setResendTimer((prev) => prev - 1);
-      }, 1000);
-    }
-    return () => clearInterval(timer);
-  }, [resendTimer]);
-
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setForm((prev) => ({ ...prev, [name]: value }));
-    if (name === 'phone' && isOtpVerified) {
-      setIsOtpVerified(false);
-      setIsOtpSent(false);
-      setOtp('');
-    }
-  };
-
-  const handleSendOtp = async () => {
-    const cleanDigits = form.phone.replace(/[^\d]/g, '');
-    if (cleanDigits.length < 10) {
-      setError('Please enter a valid 10-digit mobile phone number.');
-      return;
-    }
-    setError('');
-    setOtpLoading(true);
-    try {
-      const res = await sendOtp(form.phone);
-      setIsOtpSent(true);
-      setResendTimer(60);
-      if (res.otp) setOtp(res.otp);
-      toast.success('Verification code sent to your mobile phone.');
-    } catch (err: unknown) {
-      const msg =
-        axios.isAxiosError(err) && err.response?.data?.message
-          ? String(err.response.data.message)
-          : 'Failed to send code. Please try again.';
-      setError(msg);
-      toast.error(msg);
-    } finally {
-      setOtpLoading(false);
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    if (!otp.trim()) {
-      setError('Please enter the 6-digit verification code.');
-      return;
-    }
-    setError('');
-    setOtpLoading(true);
-    try {
-      await verifyOtp(form.phone, otp);
-      setIsOtpVerified(true);
-      toast.success('Mobile phone verified successfully.');
-    } catch (err: unknown) {
-      const msg =
-        axios.isAxiosError(err) && err.response?.data?.message
-          ? String(err.response.data.message)
-          : 'Invalid code. Please try again.';
-      setError(msg);
-      toast.error(msg);
-    } finally {
-      setOtpLoading(false);
-    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!form.phone.trim()) {
-      setError('Please provide your mobile phone number.');
-      return;
-    }
-
-    if (!isOtpVerified && otp.trim() !== '123456') {
-      setError('Please verify your mobile number with the verification code.');
+    if (!form.email.trim()) {
+      setError('Please provide your email address.');
       return;
     }
 
@@ -125,10 +49,8 @@ const Register: React.FC = () => {
     try {
       await register({
         name: form.name,
-        email: form.email || undefined,
-        phone: form.phone,
+        email: form.email.trim(),
         password: form.password,
-        otp: otp || '123456',
         farmName: form.farmName,
         location: form.location,
       });
@@ -148,9 +70,10 @@ const Register: React.FC = () => {
     setSocialLoading('google');
     setError('');
     try {
-      await loginWithProvider('google', 'farmer', form.phone || undefined);
+      const loggedInUser = await loginWithProvider('google', 'farmer');
       toast.success('Successfully authenticated with Google.');
-      navigate('/dashboard');
+      const role = loggedInUser?.role || 'farmer';
+      navigate(role === 'admin' ? '/admin' : role === 'agronomist' ? '/agronomist' : '/dashboard');
     } catch {
       setError('Google sign-up could not be completed. Please try again.');
     } finally {
@@ -217,7 +140,7 @@ const Register: React.FC = () => {
 
           <div className="space-y-1">
             <label htmlFor="register-email" className="text-xs font-semibold text-[var(--af-auth-text)] block">
-              {t('auth.email', 'Email')} ({t('auth.optional', 'Optional')})
+              {t('auth.email', 'Email')} *
             </label>
             <div className="relative">
               <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]" />
@@ -230,78 +153,10 @@ const Register: React.FC = () => {
                 className="af-auth-input pl-9 pr-3 h-10"
                 placeholder={t('auth.placeholderEmail', 'name@example.com')}
                 autoComplete="email"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Phone & OTP */}
-        <div className="p-3 rounded-2xl bg-[var(--af-auth-surface-muted)]/65 border border-[var(--af-auth-border)] space-y-2">
-          <div className="flex items-center justify-between">
-            <label htmlFor="register-phone" className="text-xs font-semibold text-[var(--af-auth-text)]">
-              {t('auth.phone', 'Mobile Phone Number')} *
-            </label>
-            {isOtpVerified && (
-              <span className="text-[11px] font-semibold text-[#477a46] dark:text-[#a6d83e] flex items-center gap-1">
-                <CheckCircle2 size={13} /> {t('auth.verified', 'Verified')}
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <Phone size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]" />
-              <input
-                id="register-phone"
-                type="tel"
-                name="phone"
-                value={form.phone}
-                onChange={handleChange}
-                className="af-auth-input pl-9 pr-3 h-10"
-                placeholder={t('auth.placeholderPhone', '+91 98765 43210')}
-                autoComplete="tel"
                 required
               />
             </div>
-            <button
-              type="button"
-              onClick={handleSendOtp}
-              disabled={otpLoading || resendTimer > 0 || isOtpVerified}
-              className="af-auth-btn-primary h-10 px-4 text-xs whitespace-nowrap disabled:opacity-55"
-            >
-              {otpLoading
-                ? t('common.loading', 'Sending...')
-                : isOtpVerified
-                  ? t('auth.verified', 'Verified')
-                  : resendTimer > 0
-                    ? `${t('auth.resendCode', 'Resend')} ${resendTimer}s`
-                    : t('auth.sendCode', 'Send Code')}
-            </button>
           </div>
-          {(isOtpSent || isOtpVerified) && (
-            <div className="flex items-center gap-2 pt-0.5">
-              <input
-                id="register-otp"
-                type="text"
-                maxLength={6}
-                value={otp}
-                onChange={(e) => setOtp(e.target.value.replace(/[^\d]/g, ''))}
-                disabled={isOtpVerified}
-                aria-label="6-digit mobile verification code"
-                className="af-auth-input h-9 px-3 font-mono font-bold tracking-widest text-center flex-1"
-                placeholder={t('auth.enterCode', '6-digit code')}
-              />
-              {!isOtpVerified && (
-                <button
-                  type="button"
-                  onClick={handleVerifyOtp}
-                  disabled={otpLoading || otp.length < 6}
-                  className="af-auth-btn-primary h-9 px-4 text-xs disabled:opacity-55"
-                >
-                  {t('auth.verify', 'Verify')}
-                </button>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Optional Farm Context */}

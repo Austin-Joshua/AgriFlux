@@ -4,7 +4,7 @@ import axios from 'axios';
 import { Eye, EyeOff, User, Lock, AlertCircle, LogIn } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
-import { useAuth, UserRole } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 import { GoogleIcon } from '../components/SocialIcons';
 import SEO from '../components/SEO';
 import logo from '../assets/logo-icon.png';
@@ -22,21 +22,17 @@ const DEMO_ACCOUNTS = {
     roleLabelKey: 'auth.roleAgronomist',
     roleFallback: 'Agronomist',
   },
-  admin: {
-    identifier: 'admin@agriflux.com',
-    password: 'admin123',
-    roleLabelKey: 'auth.roleAdmin',
-    roleFallback: 'Admin',
-  },
 };
 
+type PublicRole = keyof typeof DEMO_ACCOUNTS;
+
 const Login: React.FC = () => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { login, loginWithProvider, isLoading, requiresOnboarding } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [selectedRole, setSelectedRole] = useState<UserRole>('farmer');
+  const [selectedRole, setSelectedRole] = useState<PublicRole>('farmer');
   const [identifier, setIdentifier] = useState(DEMO_ACCOUNTS.farmer.identifier);
   const [password, setPassword] = useState(DEMO_ACCOUNTS.farmer.password);
   const [showPassword, setShowPassword] = useState(false);
@@ -80,7 +76,7 @@ const Login: React.FC = () => {
     if (prefillUser) setIdentifier(prefillUser);
   }, [location.search]);
 
-  const handleRoleSelect = (role: UserRole) => {
+  const handleRoleSelect = (role: PublicRole) => {
     setSelectedRole(role);
     setIdentifier(DEMO_ACCOUNTS[role].identifier);
     setPassword(DEMO_ACCOUNTS[role].password);
@@ -128,10 +124,11 @@ const Login: React.FC = () => {
     setSocialLoading('google');
     setError('');
     try {
-      await loginWithProvider('google', selectedRole);
+      const loggedInUser = await loginWithProvider('google', selectedRole);
+      const role = loggedInUser?.role || selectedRole;
       toast.success(t('auth.loginSuccess', 'Successfully signed in with Google.'));
-      if (!requiresOnboarding) {
-        navigate(getSafeRedirect(selectedRole));
+      if (!requiresOnboarding || role === 'admin') {
+        navigate(getSafeRedirect(role));
       }
     } catch {
       setError('Google sign-in could not be completed. Please try again.');
@@ -163,13 +160,13 @@ const Login: React.FC = () => {
         </p>
       </div>
 
-      {/* Role quick-select tabs */}
+      {/* Role quick-select tabs — Farmer and Agronomist only (Admin is hidden) */}
       <div
         role="tablist"
         aria-label={t('admin.role', 'User Account Role')}
         className="flex gap-1.5 rounded-full p-1 mb-5 bg-[var(--af-auth-surface-muted)] border border-[var(--af-auth-border)]"
       >
-        {(['farmer', 'agronomist', 'admin'] as const).map((role) => {
+        {(['farmer', 'agronomist'] as const).map((role) => {
           const acc = DEMO_ACCOUNTS[role];
           const isSelected = selectedRole === role;
           return (
@@ -186,9 +183,7 @@ const Login: React.FC = () => {
                   : 'text-[var(--af-auth-muted)] hover:text-[var(--af-auth-text)]'
               }`}
             >
-              {role === 'admin' && i18n.language?.startsWith('en')
-                ? 'Admin'
-                : t(acc.roleLabelKey, acc.roleFallback)}
+              {t(acc.roleLabelKey, acc.roleFallback)}
             </button>
           );
         })}
