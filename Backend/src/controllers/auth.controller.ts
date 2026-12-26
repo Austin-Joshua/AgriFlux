@@ -1083,6 +1083,9 @@ export const updateProfile = async (req: Request, res: Response) => {
       });
     }
 
+    if (!targetUser.id) {
+      targetUser.id = String(targetUser._id);
+    }
     await targetUser.save();
     return res.status(200).json({
       success: true,
@@ -1146,6 +1149,9 @@ export const changePassword = async (req: Request, res: Response) => {
       });
     }
 
+    if (!targetUser.id) {
+      targetUser.id = String(targetUser._id);
+    }
     targetUser.password = await bcrypt.hash(newPassword, 12);
     await targetUser.save();
 
