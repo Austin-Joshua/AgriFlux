@@ -142,12 +142,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // ── OTP Helper Methods (Backend-Only in Production) ─────────────────────
   const sendOtp = async (phone: string) => {
-    const res = await axios.post(`${API_URL}/auth/send-otp`, { phone }, { timeout: 5000 });
+    const res = await axios.post(`${API_URL}/auth/send-otp`, { phone }, { timeout: 15000 });
     return res.data;
   };
 
   const verifyOtp = async (phone: string, otp: string) => {
-    const res = await axios.post(`${API_URL}/auth/verify-otp`, { phone, otp }, { timeout: 5000 });
+    const res = await axios.post(`${API_URL}/auth/verify-otp`, { phone, otp }, { timeout: 15000 });
     return res.data;
   };
 
@@ -162,7 +162,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           identifier: cleanId,
           password,
         },
-        { timeout: 5000 }
+        { timeout: 25000 }
       );
       handleAuthResponse(response.data);
       return response.data.user;

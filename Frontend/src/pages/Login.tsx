@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
+import axios from 'axios';
 import { Eye, EyeOff, User, Lock, AlertCircle, LogIn } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
@@ -99,8 +100,27 @@ const Login: React.FC = () => {
       const role = loggedInUser?.role || selectedRole;
       toast.success(`${t('common.welcome', 'Welcome back')}, ${loggedInUser?.name || t('common.farmer', 'User')}!`);
       navigate(getSafeRedirect(role));
-    } catch {
-      setError(t('auth.invalidCredentials', 'Invalid credentials. Please verify your email/phone and password.'));
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err)) {
+        const status = err.response?.status;
+        if (err.code === 'ECONNABORTED') {
+          setError('The server is waking up or took too long to respond. Please try again in a few seconds.');
+        } else if (status === 401) {
+          setError(t('auth.invalidCredentials', 'Invalid credentials. Please verify your email/phone and password.'));
+        } else if (status === 429) {
+          const msg = (err.response?.data as { message?: string } | undefined)?.message;
+          setError(msg || 'Too many login attempts. Please wait a few minutes and try again.');
+        } else if (status && status >= 500) {
+          setError('Authentication service is temporarily unavailable. Please try again shortly.');
+        } else if (!err.response) {
+          setError('Unable to reach the server. Please check your connection and try again.');
+        } else {
+          const msg = (err.response?.data as { message?: string } | undefined)?.message;
+          setError(msg || t('auth.invalidCredentials', 'Invalid credentials. Please verify your email/phone and password.'));
+        }
+      } else {
+        setError(t('auth.invalidCredentials', 'Invalid credentials. Please verify your email/phone and password.'));
+      }
     }
   };
 
