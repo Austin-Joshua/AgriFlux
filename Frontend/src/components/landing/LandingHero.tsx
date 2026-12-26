@@ -23,8 +23,7 @@ const LandingHero: React.FC = () => {
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-            className="af-display font-semibold tracking-tight leading-[1.04] text-[#f3ebdd] max-w-full break-words"
-            style={{ fontSize: 'clamp(2.2rem, 5.2vw, 4.6rem)' }}
+            className="af-display af-hero-headline font-semibold tracking-tight leading-[1.04] text-[#f3ebdd] max-w-full break-words"
           >
             {t('landing.heroTitle1', 'Smarter Farming Decisions.')}
             <span className="block text-[#b8d0a5] mt-1">

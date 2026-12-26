@@ -26,4 +26,13 @@ i18next
     interpolation: { escapeValue: false },
   });
 
+const syncDocumentLang = (lng?: string) => {
+  if (typeof document !== 'undefined') {
+    document.documentElement.lang = (lng || 'en').split('-')[0].toLowerCase();
+  }
+};
+
+syncDocumentLang(i18next.resolvedLanguage || i18next.language);
+i18next.on('languageChanged', syncDocumentLang);
+
 export default i18next;
