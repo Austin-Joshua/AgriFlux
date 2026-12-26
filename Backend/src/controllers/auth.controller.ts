@@ -592,6 +592,7 @@ export const socialLogin = async (req: Request, res: Response) => {
       if (!user.email && googleEmail) user.email = googleEmail;
       if (farmName && !user.farmName) user.farmName = farmName;
       if (location && !user.location) user.location = location;
+      if (!user.id) user.id = String(user._id);
       await user.save();
     } else {
       // Create new user record
@@ -731,6 +732,7 @@ export const updateUserRole = async (req: Request, res: Response) => {
     }
 
     targetUser.role = role as 'farmer' | 'agronomist' | 'admin';
+    if (!targetUser.id) targetUser.id = String(targetUser._id);
     await targetUser.save();
 
     return res.json({

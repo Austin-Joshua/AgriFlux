@@ -79,7 +79,10 @@ const IrrigationIntelligence: React.FC = () => {
     pumpStatus,
     pumpStateUnknown,
     lateAckNotice,
+    lateAckNoticeMeta,
+    controlErrorNotice,
     togglePump,
+    stopPump,
     lastSync,
     isLiveMode,
     isOnline,
@@ -89,6 +92,7 @@ const IrrigationIntelligence: React.FC = () => {
     isLoading,
     socketConnected,
     canControl,
+    canStopPump,
     noDeviceReason,
   } = useIoT({
     fieldId: selectedFieldCtx.field?._id,
@@ -467,58 +471,112 @@ const IrrigationIntelligence: React.FC = () => {
                 </p>
                 {lateAckNotice && (
                   <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-1.5 font-semibold">
-                    {lateAckNotice}
+                    {lateAckNoticeMeta
+                      ? t(
+                          lateAckNoticeMeta.key,
+                          lateAckNoticeMeta.fallback,
+                          lateAckNoticeMeta.params ?? {}
+                        )
+                      : lateAckNotice}
                   </p>
                 )}
                 {(controlError || deviceLookupError || noDeviceReason) && (
                   <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1.5 font-semibold">
-                    {controlError || deviceLookupError || noDeviceReason}
+                    {controlErrorNotice
+                      ? t(
+                          controlErrorNotice.key,
+                          controlErrorNotice.fallback,
+                          controlErrorNotice.params ?? {}
+                        )
+                      : controlError || deviceLookupError || noDeviceReason}
                   </p>
                 )}
               </div>
             </div>
           </div>
 
-          <button
-            onClick={async () => {
-              setIsToggling(true);
-              try {
-                const target = await togglePump();
-                toast.info(
-                  target
-                    ? t('irrigation.cmdSentOn', 'Command transmitted to turn pump ON. Awaiting hardware acknowledgement.')
-                    : t('irrigation.cmdSentOff', 'Command transmitted to turn pump OFF. Awaiting hardware acknowledgement.')
-                );
-              } catch (err) {
-                toast.error(
-                  err instanceof Error
-                    ? err.message
-                    : t('irrigation.cmdRejected', 'Pump command rejected by safety interlock.')
-                );
-              } finally {
-                setIsToggling(false);
+          <div className="space-y-2 relative z-10 mt-3">
+            <button
+              onClick={async () => {
+                setIsToggling(true);
+                try {
+                  const target = await togglePump();
+                  toast.info(
+                    target
+                      ? t('irrigation.cmdSentOn', 'Command transmitted to turn pump ON. Awaiting hardware acknowledgement.')
+                      : t('irrigation.cmdSentOff', 'Command transmitted to turn pump OFF. Awaiting hardware acknowledgement.')
+                  );
+                } catch (err) {
+                  toast.error(
+                    err instanceof Error
+                      ? err.message
+                      : t('irrigation.cmdRejected', 'Pump command rejected by safety interlock.')
+                  );
+                } finally {
+                  setIsToggling(false);
+                }
+              }}
+              disabled={isToggling || !canControl}
+              title={!canControl ? noDeviceReason || deviceLookupError || undefined : undefined}
+              className={`w-full py-4 rounded-xl font-black uppercase tracking-widest text-xs transition-all duration-300 shadow-lg ${
+                !canControl
+                  ? 'bg-gray-400 cursor-not-allowed'
+                  : pumpActive
+                    ? 'bg-red-500 hover:bg-red-600 text-white shadow-red-500/20'
+                    : 'bg-green-600 hover:bg-green-700 text-white shadow-green-600/20'
+              }`}
+              aria-label={pumpActive ? t('irrigation.turnPumpOff', 'Stop Irrigation Pump') : t('irrigation.turnPumpOn', 'Start Irrigation Pump')}
+              aria-pressed={pumpActive}
+            >
+              {isLoading
+                ? t('irrigation.connecting', 'Connecting...')
+                : isToggling
+                  ? t('irrigation.syncing', 'Syncing...')
+                  : pumpActive
+                    ? t('irrigation.turnPumpOff', 'Turn Pump OFF')
+                    : t('irrigation.turnPumpOn', 'Turn Pump ON')}
+            </button>
+
+            <button
+              id="emergency-stop-pump"
+              type="button"
+              onClick={async () => {
+                setIsToggling(true);
+                try {
+                  await stopPump();
+                  toast.warning(
+                    t(
+                      'irrigation.stopSentAwaitConfirm',
+                      'STOP command sent. The pump is NOT confirmed stopped until hardware acknowledges — check physically if unsure.'
+                    )
+                  );
+                } catch (err) {
+                  toast.error(
+                    err instanceof Error
+                      ? err.message
+                      : t('irrigation.cmdRejected', 'Pump command rejected by safety interlock.')
+                  );
+                } finally {
+                  setIsToggling(false);
+                }
+              }}
+              disabled={isToggling || !canStopPump}
+              title={
+                !canStopPump
+                  ? t(
+                      'irrigation.stopPumpNoDevice',
+                      'Link an IoT device to this field to send a remote STOP command.'
+                    )
+                  : t(
+                      'irrigation.stopPumpHint',
+                      'Always sends pumpStatus:false, even when state is UNKNOWN or offline.'
+                    )
               }
-            }}
-            disabled={isToggling || !canControl}
-            title={!canControl ? noDeviceReason || deviceLookupError || undefined : undefined}
-            className={`w-full py-4 rounded-xl font-black uppercase tracking-widest text-xs transition-all duration-300 shadow-lg relative z-10 ${
-              !canControl
-                ? 'bg-gray-400 cursor-not-allowed'
-                : pumpActive
-                  ? 'bg-red-500 hover:bg-red-600 text-white shadow-red-500/20'
-                  : 'bg-green-600 hover:bg-green-700 text-white shadow-green-600/20'
-            }`}
-            aria-label={pumpActive ? t('irrigation.turnPumpOff', 'Stop Irrigation Pump') : t('irrigation.turnPumpOn', 'Start Irrigation Pump')}
-            aria-pressed={pumpActive}
-          >
-            {isLoading
-              ? t('irrigation.connecting', 'Connecting...')
-              : isToggling
-                ? t('irrigation.syncing', 'Syncing...')
-                : pumpActive
-                  ? t('irrigation.turnPumpOff', 'Turn Pump OFF')
-                  : t('irrigation.turnPumpOn', 'Turn Pump ON')}
-          </button>
+              className="w-full py-3 rounded-xl font-black uppercase tracking-widest text-xs bg-rose-700 hover:bg-rose-800 disabled:bg-gray-400 disabled:cursor-not-allowed text-white border border-rose-500/60 transition-colors"
+            >
+              {t('irrigation.stopPumpEmergency', 'STOP PUMP')}
+            </button>
+          </div>
 
           <div className="absolute -right-4 -bottom-4 opacity-5 pointer-events-none">
             <Activity size={120} className="text-gold-600 rotate-12" />

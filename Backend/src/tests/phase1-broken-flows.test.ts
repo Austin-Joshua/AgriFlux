@@ -3,9 +3,9 @@
  * Executes real controllers, MongoMemoryServer persistence, and the extracted iotAckState machine.
  */
 import assert from 'assert';
-import { execFileSync } from 'child_process';
+import fs from 'fs';
 import path from 'path';
-import { pathToFileURL } from 'url';
+import ts from 'typescript';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import User from '../../../Database/Models/User';
@@ -222,47 +222,126 @@ export async function runPhase1BrokenFlowsTests(): Promise<
       });
     }
 
-    // 4. Pump ACK timeout marks state UNKNOWN & asks to check physically; late ACK reconciles state
+    // 4. Pump ACK timeout marks state UNKNOWN & asks to check physically; old telemetry/stale ACK ignored; STOP & late ACK reconcile state
     try {
-      const ackModuleUrl = pathToFileURL(
-        path.resolve(__dirname, '../../../Frontend/src/hooks/iotAckState.ts')
-      ).href;
-      const script = `
-        import assert from 'node:assert';
-        import { INITIAL_ACK_STATE, onCommandSent, onAckTimeout, onActuatorAck, onTelemetryPumpStatus } from ${JSON.stringify(ackModuleUrl)};
-        const s1 = onCommandSent(INITIAL_ACK_STATE);
-        assert.strictEqual(s1.pendingAck, true);
-        assert.strictEqual(s1.pumpStateUnknown, false);
-        const s2 = onAckTimeout(s1);
-        assert.strictEqual(s2.pendingAck, false);
-        assert.strictEqual(s2.pumpStateUnknown, true);
-        assert.ok(/UNKNOWN/.test(s2.controlError || '') && /physically/i.test(s2.controlError || ''));
-        const s3 = onActuatorAck(s2, { status: 'acknowledged', pumpStatus: true });
-        assert.strictEqual(s3.pumpStateUnknown, false);
-        assert.strictEqual(s3.pumpActive, true);
-        assert.strictEqual(s3.controlError, null);
-        assert.ok(/Late hardware acknowledgement/i.test(s3.lateAckNotice || ''));
-        const sLateFail = onActuatorAck(s2, { status: 'failed' });
-        assert.strictEqual(sLateFail.pumpStateUnknown, false);
-        assert.ok(/physically/i.test(sLateFail.controlError || ''));
-        const sLateTel = onTelemetryPumpStatus(s2, false);
-        assert.strictEqual(sLateTel.pumpStateUnknown, false);
-        assert.strictEqual(sLateTel.pumpActive, false);
-        assert.ok(/Late telemetry update/i.test(sLateTel.lateAckNotice || ''));
-        console.log('ACK_STATE_OK');
-      `;
-      const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
-        encoding: 'utf8',
+      const ackPath = path.resolve(__dirname, '../../../Frontend/src/hooks/iotAckState.ts');
+      const ackSource = fs.readFileSync(ackPath, 'utf8');
+      const transpiled = ts.transpileModule(ackSource, {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2020,
+        },
+        fileName: ackPath,
+      }).outputText;
+
+      const mod: { exports: Record<string, any> } = { exports: {} };
+      new Function('exports', 'module', 'require', transpiled)(mod.exports, mod, require);
+      const {
+        INITIAL_ACK_STATE,
+        onCommandSent,
+        onAckTimeout,
+        onActuatorAck,
+        onTelemetryPumpStatus,
+      } = mod.exports;
+
+      // ON sent -> timeout -> UNKNOWN
+      const s1 = onCommandSent(INITIAL_ACK_STATE, {
+        commandId: 'cmd-on-1',
+        sentAt: 1000,
+        targetPumpStatus: true,
       });
-      assert.ok(out.includes('ACK_STATE_OK'));
+      assert.strictEqual(s1.pendingAck, true);
+      assert.strictEqual(s1.pumpStateUnknown, false);
+      assert.strictEqual(s1.pendingCommandId, 'cmd-on-1');
+      assert.strictEqual(s1.pendingCommandSentAt, 1000);
+      const s2 = onAckTimeout(s1);
+      assert.strictEqual(s2.pendingAck, false);
+      assert.strictEqual(s2.pumpStateUnknown, true);
+      assert.ok(/UNKNOWN/.test(s2.controlError || '') && /physically/i.test(s2.controlError || ''));
+      assert.strictEqual(s2.controlErrorNotice?.key, 'irrigation.ackTimeout');
+
+      // Old, equal, or missing-timestamp telemetry MUST NOT clear UNKNOWN
+      for (const badTs of [900, 1000, undefined, null]) {
+        const sOld = onTelemetryPumpStatus(s2, true, badTs);
+        assert.strictEqual(
+          sOld.pumpStateUnknown,
+          true,
+          'Old telemetry must not clear UNKNOWN for ts=' + badTs
+        );
+        assert.strictEqual(
+          sOld.pumpActive,
+          false,
+          'Old telemetry must not flip pumpActive for ts=' + badTs
+        );
+      }
+
+      // Unrelated or missing commandId ACK MUST NOT clear UNKNOWN
+      const sWrongAck = onActuatorAck(s2, {
+        commandId: 'cmd-other-0',
+        status: 'acknowledged',
+        pumpStatus: true,
+      });
+      assert.strictEqual(sWrongAck.pumpStateUnknown, true);
+      const sMissingIdAck = onActuatorAck(s2, { status: 'acknowledged', pumpStatus: true });
+      assert.strictEqual(sMissingIdAck.pumpStateUnknown, true);
+
+      // STOP sent while UNKNOWN: awaits hardware confirm (does not pretend pump stopped)
+      const sStopSent = onCommandSent(
+        { ...s2, pumpActive: true },
+        { commandId: 'cmd-stop-2', sentAt: 2000, targetPumpStatus: false }
+      );
+      assert.strictEqual(sStopSent.pendingAck, true);
+      assert.strictEqual(sStopSent.pumpStateUnknown, false);
+      assert.strictEqual(
+        sStopSent.pumpActive,
+        true,
+        'STOP send must not claim pump stopped before ACK'
+      );
+
+      // Matching ACK for STOP confirms OFF
+      const sStopAck = onActuatorAck(sStopSent, {
+        commandId: 'cmd-stop-2',
+        status: 'acknowledged',
+        pumpStatus: false,
+      });
+      assert.strictEqual(sStopAck.pendingAck, false);
+      assert.strictEqual(sStopAck.pumpStateUnknown, false);
+      assert.strictEqual(sStopAck.pumpActive, false);
+      assert.strictEqual(sStopAck.controlError, null);
+
+      // Matching late ACK for timed-out ON reconciles state with translated notice key
+      const s3 = onActuatorAck(s2, {
+        commandId: 'cmd-on-1',
+        status: 'acknowledged',
+        pumpStatus: true,
+      });
+      assert.strictEqual(s3.pumpStateUnknown, false);
+      assert.strictEqual(s3.pumpActive, true);
+      assert.strictEqual(s3.controlError, null);
+      assert.ok(/Late hardware acknowledgement/i.test(s3.lateAckNotice || ''));
+      assert.strictEqual(s3.lateAckNoticeMeta?.key, 'irrigation.ackLateConfirmed');
+      assert.strictEqual(s3.lateAckNoticeMeta?.params?.state, 'ON');
+
+      // Matching late failure ACK clears UNKNOWN with error notice key
+      const sLateFail = onActuatorAck(s2, { commandId: 'cmd-on-1', status: 'failed' });
+      assert.strictEqual(sLateFail.pumpStateUnknown, false);
+      assert.ok(/physically/i.test(sLateFail.controlError || ''));
+      assert.strictEqual(sLateFail.controlErrorNotice?.key, 'irrigation.ackLateFailed');
+
+      // Fresh telemetry strictly after sentAt clears UNKNOWN
+      const sLateTel = onTelemetryPumpStatus(s2, false, 2500);
+      assert.strictEqual(sLateTel.pumpStateUnknown, false);
+      assert.strictEqual(sLateTel.pumpActive, false);
+      assert.ok(/Late telemetry update/i.test(sLateTel.lateAckNotice || ''));
+      assert.strictEqual(sLateTel.lateAckNoticeMeta?.key, 'irrigation.ackLateTelemetry');
 
       results.push({
-        name: 'Behaviour 4: Pump ACK timeout reports UNKNOWN + check physically, and late ACKs reconcile state',
+        name: 'Behaviour 4: Pump ACK timeout -> UNKNOWN, old telemetry/stale ACK ignored, STOP awaits confirm, late ACK reconciles',
         passed: true,
       });
     } catch (e: any) {
       results.push({
-        name: 'Behaviour 4: Pump ACK timeout reports UNKNOWN + check physically, and late ACKs reconcile state',
+        name: 'Behaviour 4: Pump ACK timeout -> UNKNOWN, old telemetry/stale ACK ignored, STOP awaits confirm, late ACK reconciles',
         passed: false,
         error: e.message,
       });
