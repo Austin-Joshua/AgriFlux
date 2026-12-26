@@ -334,7 +334,7 @@ export async function queryMarketPrices(params: {
     limit,
   });
 
-  if (params.refresh === false) {
+  if (params.refresh !== true) {
     const cached = queryCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
       return cached.payload;
@@ -388,7 +388,8 @@ export async function queryMarketPrices(params: {
           upsert: true,
         },
       }));
-      await MarketPrice.bulkWrite(ops as any, { ordered: false }).catch(() => {});
+      // Persist asynchronously so reads return immediately without blocking on 150-200 upserts
+      void MarketPrice.bulkWrite(ops as any, { ordered: false }).catch(() => {});
     }
     const sortedDates = liveRecords.map((r) => r.date).sort();
     const latestDate = sortedDates[sortedDates.length - 1];
@@ -405,6 +406,10 @@ export async function queryMarketPrices(params: {
       latestObservationDate: latestDate,
       providers,
     };
+    if (queryCache.size >= 100) {
+      const oldestKey = queryCache.keys().next().value;
+      if (oldestKey) queryCache.delete(oldestKey);
+    }
     queryCache.set(cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, payload: result });
     return result;
   }

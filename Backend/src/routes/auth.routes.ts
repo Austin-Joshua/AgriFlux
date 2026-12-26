@@ -50,6 +50,11 @@ router.post('/social-login', socialLimiter, authController.socialLogin);
 router.post('/forgot-password', authLimiter, authController.forgotPassword);
 router.post('/logout', authController.logout);
 
+// Authenticated User Profile & Security Endpoints
+router.get('/me', auth, authController.getMe);
+router.patch('/profile', auth, authController.updateProfile);
+router.post('/change-password', auth, authController.changePassword);
+
 // Administrative role elevation: strictly requires valid admin token
 router.patch('/users/:userId/role', auth, requireRole('admin'), authController.updateUserRole);
 

@@ -2,6 +2,9 @@
  * Automated Test Suite: Sprint H — Real-World Data Validation & Readiness Gates (Suite 27)
  */
 import assert from 'assert';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import mongoose from 'mongoose';
 import Field from '../../../Database/Models/Field';
 import { verifyField } from '../controllers/farm.controller';
@@ -17,26 +20,48 @@ export async function runSprintHValidationReadinessTests(): Promise<
 > {
   const results: { name: string; passed: boolean; error?: string }[] = [];
 
-  // 1. Weather cache count excludes progress_manifest.json (16 valid districts, 22 missing)
-  try {
-    const r = getModelAndDataReadiness();
-    assert.strictEqual(
-      r.weatherCacheCount,
-      16,
-      `Expected 16 cached district files (excluding progress_manifest.json), got ${r.weatherCacheCount}`
-    );
-    assert.strictEqual(r.yieldTrainingReady, false);
-    assert.strictEqual(r.missingDistricts.length, 22);
-    results.push({
-      name: 'Weather audit: Counts 16 valid district caches (excludes manifest) and tracks 22 missing',
-      passed: true,
-    });
-  } catch (e: any) {
-    results.push({
-      name: 'Weather audit: Counts 16 valid district caches (excludes manifest) and tracks 22 missing',
-      passed: false,
-      error: e.message,
-    });
+  // 1. Weather cache audit uses an isolated temp dir (does not couple to local developer dataset)
+  {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agriflux-weather-cache-test-'));
+    try {
+      // Filename-only fixtures (no fabricated weather observations)
+      fs.writeFileSync(path.join(tmpDir, 'ariyalur_1997_2023.json'), '{}', 'utf-8');
+      fs.writeFileSync(path.join(tmpDir, 'thanjavur_1997_2023.json'), '{}', 'utf-8');
+      fs.writeFileSync(path.join(tmpDir, 'partial.json.tmp'), '', 'utf-8');
+      fs.writeFileSync(path.join(tmpDir, 'notes.txt'), '', 'utf-8');
+      fs.writeFileSync(
+        path.join(tmpDir, 'progress_manifest.json'),
+        JSON.stringify({
+          districts: [
+            { district: 'Ariyalur', status: 'valid' },
+            { district: 'Thanjavur', status: 'valid' },
+            { district: 'Thiruvarur', status: 'missing' },
+          ],
+        }),
+        'utf-8'
+      );
+
+      const r = getModelAndDataReadiness({ weatherCacheDir: tmpDir });
+      assert.strictEqual(
+        r.weatherCacheCount,
+        2,
+        `Expected 2 district cache files (excluding progress_manifest.json and non-json files), got ${r.weatherCacheCount}`
+      );
+      assert.strictEqual(r.yieldTrainingReady, false);
+      assert.deepStrictEqual(r.missingDistricts, ['Thiruvarur']);
+      results.push({
+        name: 'Weather audit: Counts valid district cache files in isolated dir (excludes manifest & non-json) and tracks missing',
+        passed: true,
+      });
+    } catch (e: any) {
+      results.push({
+        name: 'Weather audit: Counts valid district cache files in isolated dir (excludes manifest & non-json) and tracks missing',
+        passed: false,
+        error: e.message,
+      });
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   }
 
   // 2. Satellite acquisition plan blocks qa_test, single observation, and detects boundary hash mismatch

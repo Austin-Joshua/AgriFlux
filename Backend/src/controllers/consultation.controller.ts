@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import crypto from 'crypto';
+import User from '../../../Database/Models/User';
 import Consultation from '../../../Database/Models/Consultation';
 import { isDBConnected } from '../config/db';
 import { env } from '../config/env';
@@ -43,6 +44,43 @@ const tempConsultations: MockConsultation[] = [
     createdAt: new Date(Date.now() - 3600000),
   },
 ];
+
+export const listLiveExperts = async (_req: Request, res: Response) => {
+  try {
+    if (!isDBConnected) {
+      return res.status(503).json({
+        success: false,
+        message:
+          'Database unavailable. Live expert directory requires persistent database connection.',
+        data: [],
+      });
+    }
+    const rows = await User.find({ role: 'agronomist' })
+      .select('id name location preferences createdAt')
+      .sort({ createdAt: 1 })
+      .limit(50)
+      .lean();
+
+    const experts = rows.map((u: any) => ({
+      id: String(u.id || u._id),
+      name: String(u.name || 'Agronomist'),
+      specialization: String(u.preferences?.specialization || 'Registered Agronomist'),
+      location: String(u.location || ''),
+      expertise: String(
+        u.preferences?.expertise ||
+          'Verified platform agronomist account available for consultation requests.'
+      ),
+    }));
+
+    return res.status(200).json({
+      success: true,
+      count: experts.length,
+      data: experts,
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message, data: [] });
+  }
+};
 
 export const bookConsultation = async (req: Request, res: Response) => {
   try {

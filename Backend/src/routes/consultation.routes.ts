@@ -4,6 +4,9 @@ import { auth, requireRole } from '../middleware/auth';
 
 const router = Router();
 
+// Authenticated: list real registered agronomists from MongoDB (zero fabricated doctors)
+router.get('/experts', auth, consultationController.listLiveExperts);
+
 // Farmer: book a consultation
 router.post('/book', auth, consultationController.bookConsultation);
 

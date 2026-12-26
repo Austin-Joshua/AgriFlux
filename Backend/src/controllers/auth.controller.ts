@@ -876,6 +876,288 @@ export const updateUserRole = async (req: Request, res: Response) => {
   }
 };
 
+const SUPPORTED_PREF_LANGS = new Set(['en', 'hi', 'ta', 'te', 'kn', 'ml']);
+const SUPPORTED_THEMES = new Set(['light', 'dark']);
+const SUPPORTED_DENSITIES = new Set(['compact', 'default', 'comfortable']);
+
+const sanitizeUserProfile = (u: any) => ({
+  id: u.id,
+  name: u.name,
+  email: u.email || '',
+  phone: u.phone || '',
+  role: u.role,
+  plan: u.plan || 'free',
+  farmName: u.farmName || '',
+  location: u.location || '',
+  preferences: u.preferences && typeof u.preferences === 'object' ? u.preferences : {},
+  emailVerified: Boolean(u.emailVerified),
+  phoneVerified: Boolean(u.phoneVerified),
+  createdAt: u.createdAt,
+  updatedAt: u.updatedAt,
+});
+
+const findAuthenticatedUser = async (req: Request) => {
+  const jwtUser = (req as any).user;
+  if (!jwtUser?.id) return null;
+  const uid = String(jwtUser.id);
+  return User.findOne({
+    $or: [{ id: uid }, ...(mongoose.isValidObjectId(uid) ? [{ _id: uid }] : [])],
+  });
+};
+
+export const getMe = async (req: Request, res: Response) => {
+  try {
+    if (!isDBConnected && mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database unavailable. Profile fetch requires persistent database connection.',
+      });
+    }
+    const targetUser = await findAuthenticatedUser(req);
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'User profile not found.' });
+    }
+    return res.status(200).json({ success: true, user: sanitizeUserProfile(targetUser) });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const updateProfile = async (req: Request, res: Response) => {
+  try {
+    if (!isDBConnected && mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database unavailable. Profile updates require persistent database connection.',
+      });
+    }
+    const targetUser = await findAuthenticatedUser(req);
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'User profile not found.' });
+    }
+
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const errors: Record<string, string> = {};
+
+    if (body.name !== undefined) {
+      const name = String(body.name).trim();
+      if (name.length < 2 || name.length > 100) {
+        errors.name = 'Full name must be between 2 and 100 characters.';
+      } else {
+        targetUser.name = name;
+      }
+    }
+
+    if (body.phone !== undefined) {
+      const rawPhone = String(body.phone).trim();
+      if (rawPhone === '') {
+        targetUser.phone = '';
+      } else {
+        const cleanPhone = normalizePhone(rawPhone);
+        if (!/^\d{10}$/.test(cleanPhone)) {
+          errors.phone = 'Please enter a valid 10-digit mobile number.';
+        } else if (cleanPhone !== normalizePhone(targetUser.phone || '')) {
+          const existing = await User.findOne({
+            phone: cleanPhone,
+            _id: { $ne: targetUser._id },
+          }).lean();
+          if (existing) {
+            return res.status(409).json({
+              success: false,
+              field: 'phone',
+              message: 'This mobile number is already registered to another account.',
+            });
+          }
+          targetUser.phone = cleanPhone;
+        }
+      }
+    }
+
+    if (body.farmName !== undefined) {
+      const farmName = String(body.farmName).trim();
+      if (farmName.length > 150) {
+        errors.farmName = 'Farm name must be 150 characters or fewer.';
+      } else {
+        targetUser.farmName = farmName;
+      }
+    }
+
+    if (body.location !== undefined) {
+      const location = String(body.location).trim();
+      if (location.length > 200) {
+        errors.location = 'Location must be 200 characters or fewer.';
+      } else {
+        targetUser.location = location;
+      }
+    }
+
+    const nextPrefs: Record<string, any> =
+      targetUser.preferences && typeof targetUser.preferences === 'object'
+        ? { ...targetUser.preferences }
+        : {};
+
+    if (body.preferences && typeof body.preferences === 'object') {
+      const p = body.preferences;
+      if (p.preferredLanguage !== undefined) {
+        const lang = String(p.preferredLanguage).toLowerCase();
+        if (!SUPPORTED_PREF_LANGS.has(lang)) {
+          errors.preferredLanguage = 'Unsupported language code.';
+        } else {
+          nextPrefs.preferredLanguage = lang;
+        }
+      }
+      if (p.theme !== undefined) {
+        const theme = String(p.theme).toLowerCase();
+        if (!SUPPORTED_THEMES.has(theme)) {
+          errors.theme = 'Theme must be light or dark.';
+        } else {
+          nextPrefs.theme = theme;
+        }
+      }
+      if (p.density !== undefined) {
+        const density = String(p.density).toLowerCase();
+        if (!SUPPORTED_DENSITIES.has(density)) {
+          errors.density = 'Density must be compact, default, or comfortable.';
+        } else {
+          nextPrefs.density = density;
+        }
+      }
+      if (p.cropTypes !== undefined) {
+        nextPrefs.cropTypes = String(p.cropTypes).trim().slice(0, 200);
+      }
+      if (p.soilType !== undefined) {
+        nextPrefs.soilType = String(p.soilType).trim().slice(0, 80);
+      }
+      if (p.farmSize !== undefined) {
+        if (p.farmSize === '' || p.farmSize === null) {
+          delete nextPrefs.farmSize;
+        } else {
+          const sizeNum = Number(p.farmSize);
+          if (!Number.isFinite(sizeNum) || sizeNum < 0 || sizeNum > 100000) {
+            errors.farmSize = 'Farm size must be a valid number between 0 and 100000 ha.';
+          } else {
+            nextPrefs.farmSize = sizeNum;
+          }
+        }
+      }
+      if (p.notifications && typeof p.notifications === 'object') {
+        const allowedNotifs = [
+          'yieldAlerts',
+          'irrigationReminders',
+          'climateRiskAlerts',
+          'soilHealthReports',
+          'marketPriceUpdates',
+          'consultationReminders',
+          'weeklyDigest',
+          'pushNotifications',
+        ];
+        const prevNotif =
+          nextPrefs.notifications && typeof nextPrefs.notifications === 'object'
+            ? { ...nextPrefs.notifications }
+            : {};
+        for (const k of allowedNotifs) {
+          if (typeof p.notifications[k] === 'boolean') prevNotif[k] = p.notifications[k];
+        }
+        nextPrefs.notifications = prevNotif;
+      }
+      if (p.privacy && typeof p.privacy === 'object') {
+        const allowedPrivacy = ['shareAnonymized', 'locationAccess', 'marketingComm'];
+        const prevPriv =
+          nextPrefs.privacy && typeof nextPrefs.privacy === 'object'
+            ? { ...nextPrefs.privacy }
+            : {};
+        for (const k of allowedPrivacy) {
+          if (typeof p.privacy[k] === 'boolean') prevPriv[k] = p.privacy[k];
+        }
+        nextPrefs.privacy = prevPriv;
+      }
+      targetUser.preferences = nextPrefs;
+      targetUser.markModified('preferences');
+    }
+
+    if (Object.keys(errors).length > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Validation failed. Please review the highlighted fields.',
+        errors,
+      });
+    }
+
+    await targetUser.save();
+    return res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully.',
+      user: sanitizeUserProfile(targetUser),
+    });
+  } catch (error: any) {
+    if (error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'An account with this phone number already exists.',
+      });
+    }
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const changePassword = async (req: Request, res: Response) => {
+  try {
+    if (!isDBConnected && mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database unavailable. Password changes require persistent database connection.',
+      });
+    }
+    const { currentPassword, newPassword } = req.body || {};
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current password and new password are required.',
+      });
+    }
+    if (
+      typeof newPassword !== 'string' ||
+      newPassword.length < 8 ||
+      !/[A-Za-z]/.test(newPassword) ||
+      !/\d/.test(newPassword)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be at least 8 characters and include both letters and numbers.',
+      });
+    }
+    if (currentPassword === newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be different from your current password.',
+      });
+    }
+
+    const targetUser = await findAuthenticatedUser(req);
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'User profile not found.' });
+    }
+
+    const isMatch = await bcrypt.compare(String(currentPassword), targetUser.password);
+    if (!isMatch) {
+      return res.status(401).json({
+        success: false,
+        message: 'Current password is incorrect.',
+      });
+    }
+
+    targetUser.password = await bcrypt.hash(newPassword, 12);
+    await targetUser.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password updated successfully.',
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export const logout = async (_req: Request, res: Response) => {
   return res.json({
     success: true,

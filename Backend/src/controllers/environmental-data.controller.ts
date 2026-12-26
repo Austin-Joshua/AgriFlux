@@ -126,6 +126,7 @@ export const getMarketPrices = async (req: Request, res: Response) => {
       district: typeof req.query.district === 'string' ? req.query.district : undefined,
       market: typeof req.query.market === 'string' ? req.query.market : undefined,
       limit: req.query.limit ? Number(req.query.limit) : 50,
+      refresh: req.query.refresh === 'true',
     });
     return res.status(200).json({ success: true, ...result });
   } catch (error: any) {

@@ -308,6 +308,7 @@ export async function syncOwnerSmartAlerts(ownerId: string): Promise<SyncAlertsS
 
 export async function getOwnerDashboardOverview(ownerId: string, selectedFieldId?: string) {
   const ownerOid = new mongoose.Types.ObjectId(ownerId);
+  const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   const [
     farms,
@@ -317,7 +318,6 @@ export async function getOwnerDashboardOverview(ownerId: string, selectedFieldId
     assessmentsCount,
     satelliteObs,
     satelliteCount,
-    marketPrices,
     marketCount,
     unreadAlertsCount,
     cultivationCycles,
@@ -341,7 +341,6 @@ export async function getOwnerDashboardOverview(ownerId: string, selectedFieldId
       .limit(10)
       .lean(),
     SatelliteObservation.countDocuments({ ownerId: ownerOid }),
-    MarketPrice.find({}).sort({ date: -1 }).limit(6).lean(),
     MarketPrice.countDocuments({}),
     SmartAlert.countDocuments({ ownerId: ownerOid, dismissed: false, read: false }),
     CultivationCycle.find({
@@ -363,6 +362,40 @@ export async function getOwnerDashboardOverview(ownerId: string, selectedFieldId
       .limit(20)
       .lean(),
   ]);
+
+  // Prioritize market prices matching the farmer's own district, then state, before national fallback
+  const ownerDistricts = Array.from(
+    new Set((farms as any[]).map((f) => String(f.metadata?.district || '').trim()).filter(Boolean))
+  );
+  const ownerStates = Array.from(
+    new Set(
+      (farms as any[])
+        .map((f) => String(f.metadata?.state || f.region || '').trim())
+        .filter(Boolean)
+    )
+  );
+  let marketPrices: any[] = [];
+  let marketScope: 'district' | 'state' | 'national' = 'national';
+  if (ownerDistricts.length > 0) {
+    const distRegexes = ownerDistricts.map((d) => new RegExp(`^${escapeRegExp(d)}$`, 'i'));
+    marketPrices = await MarketPrice.find({ district: { $in: distRegexes } })
+      .sort({ date: -1 })
+      .limit(6)
+      .lean();
+    if (marketPrices.length > 0) marketScope = 'district';
+  }
+  if (marketPrices.length === 0 && ownerStates.length > 0) {
+    const stateRegexes = ownerStates.map((s) => new RegExp(`^${escapeRegExp(s)}$`, 'i'));
+    marketPrices = await MarketPrice.find({ state: { $in: stateRegexes } })
+      .sort({ date: -1 })
+      .limit(6)
+      .lean();
+    if (marketPrices.length > 0) marketScope = 'state';
+  }
+  if (marketPrices.length === 0) {
+    marketPrices = await MarketPrice.find({}).sort({ date: -1 }).limit(6).lean();
+    marketScope = 'national';
+  }
 
   // Batch latest real (non-simulator) IoT readings for registered devices
   const deviceIds = devices.map((d: any) => d.deviceId);
@@ -521,6 +554,13 @@ export async function getOwnerDashboardOverview(ownerId: string, selectedFieldId
     market: {
       available: marketPrices.length > 0,
       count: marketCount,
+      scope: marketScope,
+      regionLabel:
+        marketScope === 'district'
+          ? ownerDistricts[0]
+          : marketScope === 'state'
+            ? ownerStates[0]
+            : null,
       isStale: ageDays !== null ? ageDays > STALE_MARKET_DAYS : false,
       latestDate: latestMarketDate ? latestMarketDate.toISOString().slice(0, 10) : null,
       prices: marketPrices,

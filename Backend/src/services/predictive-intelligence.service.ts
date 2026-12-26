@@ -68,7 +68,7 @@ const readJsonSafe = (p: string | null): any | null => {
   }
 };
 
-export function getModelAndDataReadiness() {
+export function getModelAndDataReadiness(options?: { weatherCacheDir?: string }) {
   const modelMetaPath = resolveExistingPath([
     path.resolve(process.cwd(), 'ml/artifacts/model_metadata.json'),
     path.resolve(process.cwd(), 'Backend/ml/artifacts/model_metadata.json'),
@@ -77,10 +77,12 @@ export function getModelAndDataReadiness() {
     path.resolve(process.cwd(), '../Data/datasets/yield/processed/preprocessing_metadata.json'),
     path.resolve(process.cwd(), 'Data/datasets/yield/processed/preprocessing_metadata.json'),
   ]);
-  const weatherCacheDir = resolveExistingPath([
-    path.resolve(process.cwd(), '../Data/datasets/yield/weather_cache'),
-    path.resolve(process.cwd(), 'Data/datasets/yield/weather_cache'),
-  ]);
+  const weatherCacheDir =
+    options?.weatherCacheDir ??
+    resolveExistingPath([
+      path.resolve(process.cwd(), '../Data/datasets/yield/weather_cache'),
+      path.resolve(process.cwd(), 'Data/datasets/yield/weather_cache'),
+    ]);
 
   const modelMeta = readJsonSafe(modelMetaPath);
   const yieldMeta = readJsonSafe(yieldMetaPath);
