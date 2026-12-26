@@ -90,6 +90,60 @@ const Settings: React.FC = () => {
   const [devices, setDevices] = useState<FarmDeviceRow[]>([]);
   const [loadingDevices, setLoadingDevices] = useState(false);
 
+  const isAdmin = user?.role === 'admin';
+  const [adminUsers, setAdminUsers] = useState<
+    { id: string; name: string; email: string; role: 'farmer' | 'agronomist' | 'admin' }[]
+  >([]);
+  const [loadingAdminUsers, setLoadingAdminUsers] = useState(false);
+  const [updatingRoleId, setUpdatingRoleId] = useState<string | null>(null);
+
+  const fetchAdminUsers = useCallback(async () => {
+    if (!isAdmin) return;
+    setLoadingAdminUsers(true);
+    try {
+      const res = await axios.get(`${API_URL}/auth/users`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem('agriflux-token') || ''}` },
+        timeout: 10000,
+      });
+      if (Array.isArray(res.data?.users)) {
+        setAdminUsers(res.data.users);
+      }
+    } catch {
+      // Quietly keep previous list when offline
+    } finally {
+      setLoadingAdminUsers(false);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    void fetchAdminUsers();
+  }, [fetchAdminUsers]);
+
+  const handleAdminRoleChange = async (
+    targetId: string,
+    nextRole: 'farmer' | 'agronomist' | 'admin'
+  ) => {
+    setUpdatingRoleId(targetId);
+    try {
+      const res = await axios.patch(
+        `${API_URL}/auth/users/${targetId}/role`,
+        { role: nextRole },
+        {
+          headers: { Authorization: `Bearer ${localStorage.getItem('agriflux-token') || ''}` },
+          timeout: 10000,
+        }
+      );
+      if (res.data?.success) {
+        setAdminUsers((prev) => prev.map((u) => (u.id === targetId ? { ...u, role: nextRole } : u)));
+        toast.success(`Access updated to ${nextRole}.`);
+      }
+    } catch {
+      toast.error('Failed to update user access.');
+    } finally {
+      setUpdatingRoleId(null);
+    }
+  };
+
   const [profile, setProfile] = useState<ProfileForm>({
     name: user?.name || '',
     email: user?.email || '',
@@ -711,19 +765,23 @@ const Settings: React.FC = () => {
                   )}
                 </div>
 
-                <div>
-                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
-                    {t('settings.farmName', 'Farm Name')}
-                  </label>
-                  <input
-                    value={profile.farmName}
-                    onChange={(e) => {
-                      setProfile((p) => ({ ...p, farmName: e.target.value }));
-                      setFieldErrors((fe) => ({ ...fe, farmName: '' }));
-                    }}
-                    className="af-input w-full h-9 px-3"
-                  />
-                </div>
+                {!isAdmin && (
+                  <>
+                    <div>
+                      <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                        {t('settings.farmName', 'Farm Name')}
+                      </label>
+                      <input
+                        value={profile.farmName}
+                        onChange={(e) => {
+                          setProfile((p) => ({ ...p, farmName: e.target.value }));
+                          setFieldErrors((fe) => ({ ...fe, farmName: '' }));
+                        }}
+                        className="af-input w-full h-9 px-3"
+                      />
+                    </div>
+                  </>
+                )}
 
                 <div>
                   <label className="block font-semibold mb-1 text-[var(--af-text)]">
@@ -739,49 +797,53 @@ const Settings: React.FC = () => {
                   />
                 </div>
 
-                <div>
-                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
-                    {t('settings.farmSize', 'Farm Size (ha)')}
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={profile.farmSize}
-                    onChange={(e) => {
-                      setProfile((p) => ({ ...p, farmSize: e.target.value }));
-                      setFieldErrors((fe) => ({ ...fe, farmSize: '' }));
-                    }}
-                    className="af-input af-mono w-full h-9 px-3"
-                  />
-                  {fieldErrors.farmSize && (
-                    <p className="mt-1 text-[10.5px]" style={{ color: 'var(--af-burgundy-highlight)' }}>
-                      {fieldErrors.farmSize}
-                    </p>
-                  )}
-                </div>
+                {!isAdmin && (
+                  <>
+                    <div>
+                      <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                        {t('settings.farmSize', 'Farm Size (ha)')}
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={profile.farmSize}
+                        onChange={(e) => {
+                          setProfile((p) => ({ ...p, farmSize: e.target.value }));
+                          setFieldErrors((fe) => ({ ...fe, farmSize: '' }));
+                        }}
+                        className="af-input af-mono w-full h-9 px-3"
+                      />
+                      {fieldErrors.farmSize && (
+                        <p className="mt-1 text-[10.5px]" style={{ color: 'var(--af-burgundy-highlight)' }}>
+                          {fieldErrors.farmSize}
+                        </p>
+                      )}
+                    </div>
 
-                <div className="sm:col-span-2 lg:col-span-2">
-                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
-                    {t('settings.cropTypes', 'Primary Crops')}
-                  </label>
-                  <input
-                    value={profile.cropTypes}
-                    onChange={(e) => setProfile((p) => ({ ...p, cropTypes: e.target.value }))}
-                    className="af-input w-full h-9 px-3"
-                  />
-                </div>
+                    <div className="sm:col-span-2 lg:col-span-2">
+                      <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                        {t('settings.cropTypes', 'Primary Crops')}
+                      </label>
+                      <input
+                        value={profile.cropTypes}
+                        onChange={(e) => setProfile((p) => ({ ...p, cropTypes: e.target.value }))}
+                        className="af-input w-full h-9 px-3"
+                      />
+                    </div>
 
-                <div>
-                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
-                    {t('settings.soilType', 'Primary Soil Type')}
-                  </label>
-                  <input
-                    value={profile.soilType}
+                    <div>
+                      <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                        {t('settings.soilType', 'Primary Soil Type')}
+                      </label>
+                      <input
+                        value={profile.soilType}
                     onChange={(e) => setProfile((p) => ({ ...p, soilType: e.target.value }))}
                     className="af-input w-full h-9 px-3"
                   />
                 </div>
+                  </>
+                )}
               </div>
 
               {/* Integrated Privacy Switches + Save Row */}
@@ -1032,7 +1094,82 @@ const Settings: React.FC = () => {
             </form>
           </section>
 
-          {/* 4. CONNECTED IOT DEVICES */}
+          {/* 4. ADMIN ACCESS & ROLE MANAGEMENT (Admin-only) */}
+          {isAdmin ? (
+            <section className="af-panel p-5 sm:p-6 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="section-header text-base text-[var(--af-heading-primary)] flex items-center gap-2">
+                  <Shield size={17} style={{ color: 'var(--af-gold)' }} />
+                  <span>Admin Access & Role Management ({adminUsers.length})</span>
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => void fetchAdminUsers()}
+                  disabled={loadingAdminUsers}
+                  className="af-btn-ghost px-3 py-1.5 rounded-lg text-xs inline-flex items-center gap-1.5"
+                >
+                  <RefreshCw size={13} className={loadingAdminUsers ? 'animate-spin' : ''} />
+                  <span>Refresh</span>
+                </button>
+              </div>
+              <p className="text-xs text-[var(--af-text-secondary)]">
+                Grant or revoke platform administrator privileges for registered accounts.
+              </p>
+              {loadingAdminUsers ? (
+                <p className="text-xs text-[var(--af-text-muted)]">Loading accounts…</p>
+              ) : adminUsers.length === 0 ? (
+                <p className="text-xs text-[var(--af-text-muted)]">No registered users returned.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b border-[var(--af-border)] text-[var(--af-text-muted)] text-[10px] uppercase tracking-wider">
+                        <th className="text-left py-2 px-2">Name</th>
+                        <th className="text-left py-2 px-2">Email</th>
+                        <th className="text-left py-2 px-2">Current Role</th>
+                        <th className="text-right py-2 px-2">Access Level</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {adminUsers.map((au) => (
+                        <tr key={au.id} className="border-b border-[var(--af-border)]/60">
+                          <td className="py-2 px-2 font-semibold text-[var(--af-text)] whitespace-nowrap">
+                            {au.name}
+                          </td>
+                          <td className="py-2 px-2 af-mono text-[var(--af-text-secondary)] whitespace-nowrap">
+                            {au.email || '—'}
+                          </td>
+                          <td className="py-2 px-2 whitespace-nowrap">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-[var(--af-gold-soft)] text-[var(--af-heading-primary)]">
+                              {au.role}
+                            </span>
+                          </td>
+                          <td className="py-2 px-2 text-right whitespace-nowrap">
+                            <select
+                              value={au.role}
+                              disabled={updatingRoleId === au.id}
+                              onChange={(e) =>
+                                void handleAdminRoleChange(
+                                  au.id,
+                                  e.target.value as 'farmer' | 'agronomist' | 'admin'
+                                )
+                              }
+                              className="af-input h-8 px-2 text-xs rounded-lg"
+                            >
+                              <option value="farmer">Farmer</option>
+                              <option value="agronomist">Agronomist</option>
+                              <option value="admin">Admin</option>
+                            </select>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          ) : (
+          /* 4. CONNECTED IOT DEVICES (Farmer / Agronomist) */
           <section className="af-panel p-5 sm:p-6 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="section-header text-base text-[var(--af-heading-primary)] flex items-center gap-2">
@@ -1086,6 +1223,7 @@ const Settings: React.FC = () => {
               </div>
             )}
           </section>
+          )}
 
           {/* 5. SIGN OUT FOOTER (Moved cleanly to bottom of scrollable page) */}
           <footer className="af-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

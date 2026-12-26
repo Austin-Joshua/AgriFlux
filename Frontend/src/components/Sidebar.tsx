@@ -12,7 +12,6 @@ import {
   Settings,
   Info,
   X,
-  LogOut,
   Landmark,
   BarChart3,
   Map,
@@ -31,7 +30,6 @@ import {
   LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { toast } from 'react-toastify';
 import logo from '../assets/logo-icon.png';
 
 interface SidebarProps {
@@ -157,8 +155,6 @@ const adminNavItems: NavItemData[] = [
     icon: ShieldCheck,
     labelKey: 'nav.adminBlockchain',
     fallback: 'Cryptographic Audit Ledger',
-    badge: 'SHA-256 Merkle',
-    badgeColor: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
   },
   {
     to: '/admin?tab=system',
@@ -330,7 +326,7 @@ NavItem.displayName = 'NavItem';
 
 const Sidebar: React.FC<SidebarProps> = ({ isOpen, collapsed = false, onClose }) => {
   const { t } = useTranslation();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const navRef = useRef<HTMLElement>(null);
@@ -360,23 +356,6 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, collapsed = false, onClose })
     }
   };
 
-  const handleLogout = (e?: React.MouseEvent) => {
-    if (e) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-    if (window.innerWidth < 1024) {
-      onClose();
-    }
-    try {
-      logout();
-    } catch (err) {
-      console.warn('Logout fallback:', err);
-    }
-    toast.info(t('auth.signedOutSuccess', 'Signed out successfully.'));
-    navigate('/login', { replace: true, state: null });
-  };
-
   const w = 'w-72 sm:w-80 lg:w-64 max-w-[85vw]';
 
   // Role-specific navigation items selection
@@ -388,25 +367,6 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, collapsed = false, onClose })
       : userRole === 'agronomist'
         ? agronomistNavItems
         : [];
-
-  const roleBadge =
-    userRole === 'admin'
-      ? {
-          label: '🛡️ ADMIN',
-          color:
-            'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 border border-red-200/50',
-        }
-      : userRole === 'agronomist'
-        ? {
-            label: '🔬 AGRONOMIST',
-            color:
-              'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border border-blue-200/50',
-          }
-        : {
-            label: '🌾 FARMER',
-            color:
-              'bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400 border border-primary-200/50',
-          };
 
   return (
     <>
@@ -558,40 +518,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, collapsed = false, onClose })
             />
           ))}
 
-          {/* Compact profile + logout retained only for admin role; Farmer & Agronomist share the unified sidebar */}
-          {userRole === 'admin' &&
-            (!collapsed ? (
-              <div className="mt-2.5 flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/10 border border-white/10">
-                <div className="w-8 h-8 bg-[#e9c66e] rounded-full flex items-center justify-center text-[#171d2b] text-xs font-bold flex-shrink-0">
-                  {user?.name?.charAt(0).toUpperCase() || 'U'}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold text-[#f6f1e8] truncate">
-                    {user?.name || 'AgriFlux User'}
-                  </p>
-                  <span className="text-[9px] font-mono uppercase tracking-wider text-[#e9c66e]">
-                    {roleBadge.label.replace(/^[^\w]+/, '').trim()}
-                  </span>
-                </div>
-                <button
-                  onClick={handleLogout}
-                  className="p-1.5 rounded-lg text-[#f3ebdd]/70 hover:text-red-300 hover:bg-red-500/20 transition-colors flex-shrink-0"
-                  title={t('auth.logout', 'Logout')}
-                  aria-label={t('auth.logout', 'Logout')}
-                >
-                  <LogOut size={16} />
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={handleLogout}
-                title={t('auth.logout', 'Logout')}
-                aria-label={t('auth.logout', 'Logout')}
-                className="w-full flex justify-center p-2 rounded-xl text-[#f3ebdd]/70 hover:text-red-300 hover:bg-red-500/20 transition-colors"
-              >
-                <LogOut size={18} />
-              </button>
-            ))}
+          {/* Unified sidebar across all roles — logout lives in Settings */}
         </div>
       </aside>
     </>

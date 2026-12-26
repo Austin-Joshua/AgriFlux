@@ -1158,6 +1158,48 @@ export const changePassword = async (req: Request, res: Response) => {
   }
 };
 
+export const listUsers = async (_req: Request, res: Response) => {
+  try {
+    if (!isDBConnected && mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database unavailable. User directory requires persistent database connection.',
+        users: [],
+      });
+    }
+    const rows = await User.find({})
+      .select(
+        'id name email phone role plan farmName location emailVerified phoneVerified createdAt updatedAt'
+      )
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .lean();
+
+    const users = rows.map((u: any) => ({
+      id: String(u.id || u._id),
+      name: String(u.name || ''),
+      email: String(u.email || ''),
+      phone: String(u.phone || ''),
+      role: String(u.role || 'farmer'),
+      plan: String(u.plan || 'free'),
+      farmName: String(u.farmName || ''),
+      location: String(u.location || ''),
+      emailVerified: Boolean(u.emailVerified),
+      phoneVerified: Boolean(u.phoneVerified),
+      createdAt: u.createdAt,
+      updatedAt: u.updatedAt,
+    }));
+
+    return res.status(200).json({
+      success: true,
+      count: users.length,
+      users,
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message, users: [] });
+  }
+};
+
 export const logout = async (_req: Request, res: Response) => {
   return res.json({
     success: true,

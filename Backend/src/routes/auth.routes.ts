@@ -55,7 +55,8 @@ router.get('/me', auth, authController.getMe);
 router.patch('/profile', auth, authController.updateProfile);
 router.post('/change-password', auth, authController.changePassword);
 
-// Administrative role elevation: strictly requires valid admin token
+// Administrative user directory & role elevation: strictly requires valid admin token
+router.get('/users', auth, requireRole('admin'), authController.listUsers);
 router.patch('/users/:userId/role', auth, requireRole('admin'), authController.updateUserRole);
 
 export default router;
