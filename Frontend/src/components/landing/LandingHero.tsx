@@ -11,7 +11,7 @@ const LandingHero: React.FC = () => {
     <section className="relative overflow-hidden flex items-start">
       {/* Vivid full-bleed aerial rice paddy photograph */}
       <img
-        src="/hero-fields.jpg"
+        src="/hero-fields.webp"
         alt="Aerial view of terraced green rice fields"
         className="absolute inset-0 w-full h-full object-cover object-center"
       />

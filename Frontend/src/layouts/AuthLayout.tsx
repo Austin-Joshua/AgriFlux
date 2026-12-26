@@ -139,7 +139,7 @@ const AuthLayout: React.FC = () => {
         className="hidden lg:flex lg:fixed lg:inset-y-0 lg:left-0 lg:w-1/2 z-20 flex-col justify-between p-10 xl:p-14 overflow-hidden bg-[#173322] dark:bg-[#171b19] text-[#f3ebdd] border-r border-transparent dark:border-[rgba(243,235,221,0.08)]"
       >
         <img
-          src="/hero-fields.jpg"
+          src="/hero-fields.webp"
           alt=""
           aria-hidden="true"
           className="absolute inset-0 w-full h-full object-cover object-center opacity-55 dark:opacity-45"
