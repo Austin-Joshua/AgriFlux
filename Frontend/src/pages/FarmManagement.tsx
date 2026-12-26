@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { API_URL } from '../config';
 import { getFriendlyApiError } from '../utils/apiError';
-import type { FarmSummary, FieldSummary } from '../components/FieldSelector';
+import { invalidateFieldSelectorCache, type FarmSummary, type FieldSummary } from '../components/FieldSelector';
 import {
   getAllStateNames,
   getDistrictsForState,
@@ -410,6 +410,7 @@ const FarmManagement: React.FC = () => {
           : `Farm "${farmName.trim()}" saved successfully.`
       );
       resetWizardFields();
+      invalidateFieldSelectorCache();
       await loadFarms();
       await loadFarmResources(newFarmId);
     } catch (err: unknown) {
@@ -431,6 +432,7 @@ const FarmManagement: React.FC = () => {
       });
       setEditingFarm(null);
       setNotice('Farm details updated.');
+      invalidateFieldSelectorCache();
       await loadFarms();
     } catch (err: unknown) {
       setError(getFriendlyApiError(err, 'Could not update farm.'));
@@ -471,6 +473,7 @@ const FarmManagement: React.FC = () => {
       }
       setFieldPanelOpen(false);
       setEditingField(null);
+      invalidateFieldSelectorCache();
       await loadFarmResources(selectedFarmId);
     } catch (err: unknown) {
       setError(getFriendlyApiError(err, 'Could not save field.'));

@@ -49,6 +49,8 @@ const CropHealthMonitoring: React.FC = () => {
     coordinates: null,
   });
   const [stacLoading, setStacLoading] = useState(false);
+  const [processingNdvi, setProcessingNdvi] = useState(false);
+  const [ndviNotice, setNdviNotice] = useState<string | null>(null);
   const [stacError, setStacError] = useState<string | null>(null);
   const [stacScenes, setStacScenes] = useState<StacScene[]>([]);
   const [assetStatus, setAssetStatus] = useState<string | null>(null);
@@ -127,6 +129,45 @@ const CropHealthMonitoring: React.FC = () => {
     }
   };
 
+  const processFieldNdvi = async () => {
+    if (!selectedCtx.field || selectedCtx.field.boundary?.type !== 'Polygon') {
+      setStacError('Select a field with a saved GeoJSON Polygon boundary to process NDVI.');
+      return;
+    }
+    const token = localStorage.getItem('agriflux-token');
+    if (!token) {
+      setStacError('Please sign in to process satellite NDVI.');
+      return;
+    }
+    setProcessingNdvi(true);
+    setStacError(null);
+    setNdviNotice(null);
+    const end = new Date();
+    const start = new Date(end.getTime() - 90 * 24 * 60 * 60 * 1000);
+    try {
+      const res = await axios.post(
+        `${API_URL}/environmental/satellite/ndvi/process`,
+        {
+          fieldId: selectedCtx.field._id,
+          fromDate: start.toISOString().slice(0, 10),
+          toDate: end.toISOString().slice(0, 10),
+          maxCloudCoverage: maxCloud,
+        },
+        { headers: { Authorization: `Bearer ${token}` }, timeout: 45000 }
+      );
+      if (res.data?.persistedCount > 0) {
+        setNdviNotice(`Processed and saved ${res.data.persistedCount} Sentinel-2 NDVI observation(s).`);
+        await loadSatelliteData();
+      } else {
+        setNdviNotice('No cloud-free Sentinel-2 imagery found for this field in the last 90 days.');
+      }
+    } catch (err: unknown) {
+      setStacError(getFriendlyApiError(err, 'Satellite NDVI processing failed.'));
+    } finally {
+      setProcessingNdvi(false);
+    }
+  };
+
   return (
     <div className="af-dash space-y-5">
       {/* Compact Two-Region Header */}
@@ -189,17 +230,39 @@ const CropHealthMonitoring: React.FC = () => {
             <button
               type="button"
               onClick={() => void searchSentinelScenes()}
-              disabled={stacLoading || !selectedCtx.field}
-              className="af-btn-primary h-9 px-3.5 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap shrink-0"
+              disabled={stacLoading || processingNdvi || !selectedCtx.field}
+              className="af-btn-ghost border border-[var(--af-border)] h-9 px-3.5 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <Satellite size={14} className={stacLoading ? 'animate-pulse' : ''} />
               {stacLoading
                 ? t('cropHealthMonitor.searching', 'Searching…')
                 : t('cropHealthMonitor.searchScenes', 'Search Satellite Scenes')}
             </button>
+            <button
+              type="button"
+              onClick={() => void processFieldNdvi()}
+              disabled={
+                processingNdvi ||
+                stacLoading ||
+                !selectedCtx.field ||
+                selectedCtx.field.boundary?.type !== 'Polygon'
+              }
+              className="af-btn-primary h-9 px-3.5 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              <Activity size={14} className={processingNdvi ? 'animate-spin' : ''} />
+              {processingNdvi
+                ? t('cropHealthMonitor.processingNdvi', 'Processing NDVI…')
+                : t('cropHealthMonitor.processNdvi', 'Calculate Field NDVI')}
+            </button>
           </div>
         </div>
       </div>
+
+      {ndviNotice && (
+        <div className="p-3 rounded-xl bg-[var(--af-sage-soft)] border border-[var(--af-primary)]/30 text-xs font-medium text-[var(--af-text)]">
+          {ndviNotice}
+        </div>
+      )}
 
       {/* Contextual Scene Results / Notices (shown only when relevant) */}
       {(selectedCtx.field?.boundary?.type !== 'Polygon' && selectedCtx.field) ||

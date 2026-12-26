@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import axios from 'axios';
+import { invalidateFieldSelectorCache } from '../components/FieldSelector';
 import { API_URL } from '../config';
 import { auth, googleProvider } from '../lib/firebase';
 import { signInWithPopup, getAdditionalUserInfo, signOut } from 'firebase/auth';
@@ -113,6 +114,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.removeItem('agriflux-token');
         localStorage.removeItem('agriflux-user');
         localStorage.removeItem('agriflux-login-time');
+        invalidateFieldSelectorCache();
         setUser(null);
         setToken(null);
       } else {
@@ -267,7 +269,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const register = async (data: RegisterData) => {
     setIsLoading(true);
     try {
-      const response = await axios.post(`${API_URL}/auth/register`, data, { timeout: 5000 });
+      const response = await axios.post(`${API_URL}/auth/register`, data, { timeout: 25000 });
       handleAuthResponse(response.data);
     } catch (error) {
       if (axios.isAxiosError(error)) {
@@ -282,6 +284,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // ── Logout ────────────────────────────────────────────────────────────────
   const logout = () => {
     // 1. Synchronously reset user state and purge storage immediately to prevent redirect race conditions
+    invalidateFieldSelectorCache();
     setUser(null);
     setToken(null);
     setRequiresOnboarding(false);

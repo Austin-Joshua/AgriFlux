@@ -5,8 +5,12 @@ import mongoose from 'mongoose';
 import HistoricalWeather, { IHistoricalWeather } from '../../../Database/Models/HistoricalWeather';
 import { isDBConnected } from '../config/db';
 
-const LIVE_FORECAST_CACHE_TTL_MS = 10 * 60 * 1000;
-const liveForecastCache = new Map<string, { expiresAt: number; payload: LiveWeatherResult }>();
+const LIVE_FORECAST_CACHE_TTL_MS = 30 * 60 * 1000;
+const STALE_FORECAST_TTL_MS = 24 * 60 * 60 * 1000;
+const liveForecastCache = new Map<
+  string,
+  { expiresAt: number; staleUntil: number; payload: LiveWeatherResult }
+>();
 
 export interface LiveWeatherResult {
   success: boolean;
@@ -16,6 +20,7 @@ export interface LiveWeatherResult {
   timezone: string;
   issueTime: string;
   cached: boolean;
+  stale?: boolean;
   current?: {
     time: string;
     temperatureC: number;
@@ -476,10 +481,11 @@ export class WeatherIngestionService {
       throw new Error('Valid numeric latitude [-90, 90] and longitude [-180, 180] are required.');
     }
 
-    const cacheKey = `${latitude.toFixed(3)},${longitude.toFixed(3)}`;
+    const cacheKey = `${latitude.toFixed(2)},${longitude.toFixed(2)}`;
+    const now = Date.now();
     const cached = liveForecastCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
-      return { ...cached.payload, cached: true };
+    if (cached && cached.expiresAt > now) {
+      return { ...cached.payload, cached: true, stale: false };
     }
 
     try {
@@ -530,11 +536,20 @@ export class WeatherIngestionService {
       };
 
       liveForecastCache.set(cacheKey, {
-        expiresAt: Date.now() + LIVE_FORECAST_CACHE_TTL_MS,
+        expiresAt: now + LIVE_FORECAST_CACHE_TTL_MS,
+        staleUntil: now + STALE_FORECAST_TTL_MS,
         payload,
       });
       return payload;
     } catch (err: any) {
+      if (cached && cached.staleUntil > now) {
+        return {
+          ...cached.payload,
+          cached: true,
+          stale: true,
+          error: `Serving last retrieved forecast (${cached.payload.issueTime}); provider temporarily unavailable.`,
+        };
+      }
       return {
         success: false,
         provider: 'Open-Meteo Forecast API (https://api.open-meteo.com)',

@@ -362,6 +362,11 @@ export const createField = async (req: Request, res: Response) => {
       season,
       metadata,
     });
+    if (field.boundary?.type === 'Polygon') {
+      void import('./environmental-data.controller')
+        .then((m) => m.scheduleBackgroundFieldNdvi(field))
+        .catch(() => {});
+    }
     return res.status(201).json({ success: true, data: field });
   } catch (err: any) {
     const code = err.code === 11000 ? 409 : 400;
@@ -454,6 +459,11 @@ export const updateField = async (req: Request, res: Response) => {
     }
     if (metadata !== undefined && typeof metadata === 'object') field.metadata = metadata;
     await field.save();
+    if (boundary && field.boundary?.type === 'Polygon') {
+      void import('./environmental-data.controller')
+        .then((m) => m.scheduleBackgroundFieldNdvi(field))
+        .catch(() => {});
+    }
     return res.json({ success: true, data: field });
   } catch (err: any) {
     const code = err.code === 11000 ? 409 : 400;

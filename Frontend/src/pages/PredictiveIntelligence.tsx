@@ -18,6 +18,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { API_URL } from '../config';
 import SEO from '../components/SEO';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
+import { useAuth } from '../context/AuthContext';
 import CropSwitchingAdvisor from './CropSwitchingAdvisor';
 
 type IntelTab = 'overview' | 'risks' | 'crop-switching';
@@ -144,22 +145,38 @@ const riskLevelPill = (level: RiskItem['riskLevel']) => {
   return 'bg-[var(--af-emerald-soft)] text-[var(--af-text)] border border-[var(--af-emerald)]/40';
 };
 
-const formatStatus = (s: string) =>
-  s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+const formatStatus = (s: string, isAdmin = false) => {
+  if (!isAdmin) {
+    if (s === 'blocked') return 'Collecting History';
+    if (s === 'insufficient_data') return 'Needs Field Data';
+    if (s === 'assessed') return 'Available';
+  }
+  return s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+};
 
-const makeStatusDist = (items: Array<{ status: string }>) => {
+const makeStatusDist = (items: Array<{ status: string }>, isAdmin = false) => {
   const m = new Map<string, number>();
   items.forEach((it) => m.set(it.status, (m.get(it.status) || 0) + 1));
   return Array.from(m.entries()).map(([raw, value]) => ({
     raw,
-    name: formatStatus(raw),
+    name: formatStatus(raw, isAdmin),
     value,
     fill: STATUS_COLORS[raw] || 'var(--af-chart-5)',
   }));
 };
 
+const sanitizeFarmerText = (text: string, isAdmin: boolean): string => {
+  if (isAdmin) return text;
+  if (/blocked pending|weather enrichment|0\/38|not-trained|cache incomplete/i.test(text)) {
+    return 'Seasonal outlook is being calibrated as more field and historical records are verified.';
+  }
+  return text;
+};
+
 const PredictiveIntelligence: React.FC = () => {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
   const activeTab: IntelTab =
@@ -252,8 +269,14 @@ const PredictiveIntelligence: React.FC = () => {
     () => (data ? data.dataReadiness.filter((d) => d.status === 'ready').length : 0),
     [data]
   );
-  const readinessDist = useMemo(() => (data ? makeStatusDist(data.dataReadiness) : []), [data]);
-  const riskDist = useMemo(() => (data ? makeStatusDist(data.risks) : []), [data]);
+  const readinessDist = useMemo(
+    () => (data ? makeStatusDist(data.dataReadiness, isAdmin) : []),
+    [data, isAdmin]
+  );
+  const riskDist = useMemo(
+    () => (data ? makeStatusDist(data.risks, isAdmin) : []),
+    [data, isAdmin]
+  );
 
   return (
     <div className="af-dash space-y-4">
@@ -373,53 +396,84 @@ const PredictiveIntelligence: React.FC = () => {
         ) : (
           data && (
             <div className="space-y-4">
-              {/* B. 4 Real-Data Dark Jewel-Tone KPI Cards (Matched to Dashboard/LiveMarket/Operations/Finance) */}
+              {/* B. 4 Real-Data Dark Jewel-Tone KPI Cards (Farmer-friendly vs Admin technical) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
-                <div className="af-jewel-blue p-4 space-y-1.5">
-                  <p className="af-jewel-title text-xs">
-                    {t('intelPage.kpiModelsAvailable', 'Models Available')}
-                  </p>
-                  <p className="af-jewel-value af-mono text-2xl leading-none">{data.models.length}</p>
-                  <p className="af-jewel-desc text-[11px]">
-                    {t('intelPage.kpiModelsAvailableDesc', 'Registered in intelligence engine')}
-                  </p>
-                </div>
-                <div className="af-jewel-forest p-4 space-y-1.5">
-                  <p className="af-jewel-title text-xs">
-                    {t('intelPage.kpiModelsReady', 'Models Ready')}
-                  </p>
-                  <p className="af-jewel-value af-mono text-2xl leading-none">
-                    {modelsReady}/{data.models.length}
-                  </p>
-                  <p className="af-jewel-desc text-[11px]">
-                    {t('intelPage.kpiModelsReadyDesc', 'Operational or ready status')}
-                  </p>
-                </div>
+                {isAdmin ? (
+                  <>
+                    <div className="af-jewel-blue p-4 space-y-1.5">
+                      <p className="af-jewel-title text-xs">
+                        {t('intelPage.kpiModelsAvailable', 'Models Available')}
+                      </p>
+                      <p className="af-jewel-value af-mono text-2xl leading-none">{data.models.length}</p>
+                      <p className="af-jewel-desc text-[11px]">
+                        {t('intelPage.kpiModelsAvailableDesc', 'Registered in intelligence engine')}
+                      </p>
+                    </div>
+                    <div className="af-jewel-forest p-4 space-y-1.5">
+                      <p className="af-jewel-title text-xs">
+                        {t('intelPage.kpiModelsReady', 'Models Ready')}
+                      </p>
+                      <p className="af-jewel-value af-mono text-2xl leading-none">
+                        {modelsReady}/{data.models.length}
+                      </p>
+                      <p className="af-jewel-desc text-[11px]">
+                        {t('intelPage.kpiModelsReadyDesc', 'Operational or ready status')}
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="af-jewel-blue p-4 space-y-1.5">
+                      <p className="af-jewel-title text-xs">
+                        {t('intelPage.kpiFieldChecks', 'Field Checks')}
+                      </p>
+                      <p className="af-jewel-value af-mono text-2xl leading-none">{data.risks.length}</p>
+                      <p className="af-jewel-desc text-[11px]">
+                        {t('intelPage.kpiFieldChecksDesc', 'Active crop & weather checks')}
+                      </p>
+                    </div>
+                    <div className="af-jewel-forest p-4 space-y-1.5">
+                      <p className="af-jewel-title text-xs">
+                        {t('intelPage.kpiSatObs', 'Satellite Passes')}
+                      </p>
+                      <p className="af-jewel-value af-mono text-2xl leading-none">
+                        {data.satelliteTrend.observationCount}
+                      </p>
+                      <p className="af-jewel-desc text-[11px]">
+                        {t('intelPage.kpiSatObsDesc', 'Saved field vegetation scans')}
+                      </p>
+                    </div>
+                  </>
+                )}
                 <div className="af-jewel-plum p-4 space-y-1.5">
                   <p className="af-jewel-title text-xs">
-                    {t('intelPage.kpiRisksAssessed', 'Risk Checks Assessed')}
+                    {t('intelPage.kpiRisksAssessed', 'Checks Available')}
                   </p>
                   <p className="af-jewel-value af-mono text-2xl leading-none">
                     {risksAssessed}/{data.risks.length}
                   </p>
                   <p className="af-jewel-desc text-[11px]">
-                    {t('intelPage.kpiRisksAssessedDesc', 'Backed by real available evidence')}
+                    {t('intelPage.kpiRisksAssessedDesc', 'Backed by real field evidence')}
                   </p>
                 </div>
                 <div className="af-jewel-burgundy p-4 space-y-1.5">
                   <p className="af-jewel-title text-xs">
-                    {t('intelPage.kpiDatasetsReady', 'Dataset Readiness')}
+                    {isAdmin
+                      ? t('intelPage.kpiDatasetsReady', 'Dataset Readiness')
+                      : t('intelPage.kpiDataNeeded', 'Data Needed')}
                   </p>
                   <p className="af-jewel-value af-mono text-2xl leading-none">
-                    {datasetsReady}/{data.dataReadiness.length}
+                    {isAdmin
+                      ? `${datasetsReady}/${data.dataReadiness.length}`
+                      : data.risks.length - risksAssessed}
                   </p>
                   <p className="af-jewel-desc text-[11px]">
-                    {data.readinessSummary?.weather
+                    {isAdmin && data.readinessSummary?.weather
                       ? t('intelPage.weatherCacheStatus', 'Weather cache {{cached}}/{{total}}', {
                           cached: data.readinessSummary.weather.cachedDistricts,
                           total: data.readinessSummary.weather.totalDistricts,
                         })
-                      : t('intelPage.sourceGates', 'Source readiness gates')}
+                      : t('intelPage.sourceGatesFarmer', 'Checks awaiting field or image data')}
                   </p>
                 </div>
               </div>
@@ -482,11 +536,13 @@ const PredictiveIntelligence: React.FC = () => {
                                 </span>
                               )}
                               <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${statusPill(r.status)}`}>
-                                {formatStatus(r.status)}
+                                {formatStatus(r.status, isAdmin)}
                               </span>
                             </div>
                           </div>
-                          <p className="text-xs font-normal text-[var(--af-text-secondary)] leading-relaxed">{r.summary}</p>
+                          <p className="text-xs font-normal text-[var(--af-text-secondary)] leading-relaxed">
+                            {sanitizeFarmerText(r.summary, isAdmin)}
+                          </p>
                         </div>
                         <div className="space-y-1">
                           {r.evidence.length > 0 && (
@@ -498,7 +554,12 @@ const PredictiveIntelligence: React.FC = () => {
                           {r.missingInformation.length > 0 && (
                             <p className="text-[11px] text-[var(--af-copper)] flex items-start gap-1">
                               <AlertCircle size={12} className="shrink-0 mt-0.5" />
-                              <span>Missing: {r.missingInformation.join(', ')}</span>
+                              <span>
+                                {isAdmin ? 'Missing: ' : 'Needed: '}
+                                {r.missingInformation
+                                  .filter((m) => isAdmin || !/weather cache|model artifact|0\/38|tamil nadu district/i.test(m))
+                                  .join(', ') || 'Additional field observations and seasonal history.'}
+                              </span>
                             </p>
                           )}
                           {r.recommendedAction && (
@@ -513,7 +574,7 @@ const PredictiveIntelligence: React.FC = () => {
                 </div>
               </section>
 
-              {activeTab === 'overview' && (
+              {activeTab === 'overview' && isAdmin && (
                 <>
                   {/* D. Compact Model Readiness Table */}
                   <section className="af-panel p-4 space-y-3">

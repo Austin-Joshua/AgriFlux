@@ -46,6 +46,21 @@ interface FieldSelectorProps {
   className?: string;
 }
 
+interface FieldCacheEntry {
+  expiresAt: number;
+  farms: FarmSummary[];
+  fieldsByFarm: Record<string, FieldSummary[]>;
+}
+
+const FIELD_CACHE_TTL_MS = 60 * 1000;
+const fieldCacheByToken = new Map<string, FieldCacheEntry>();
+const inflightFieldLoadByToken = new Map<string, Promise<FieldCacheEntry>>();
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function invalidateFieldSelectorCache(): void {
+  fieldCacheByToken.clear();
+}
+
 const FieldSelector: React.FC<FieldSelectorProps> = ({
   value,
   onChange,
@@ -68,29 +83,56 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
         if (active) setLoading(false);
         return;
       }
+      const cacheKey = token.slice(-24);
+      const cached = fieldCacheByToken.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        if (active) {
+          setFarms(cached.farms);
+          setFieldsByFarm(cached.fieldsByFarm);
+          setError(null);
+          setLoading(false);
+        }
+        return;
+      }
       const headers = { Authorization: `Bearer ${token}` };
       try {
-        const farmsRes = await axios.get(`${API_URL}/farms`, { headers, timeout: 8000 });
-        const farmList: FarmSummary[] = Array.isArray(farmsRes.data?.data)
-          ? farmsRes.data.data
-          : [];
-        const fieldMap: Record<string, FieldSummary[]> = {};
-        await Promise.all(
-          farmList.map(async (f) => {
-            try {
-              const fRes = await axios.get(`${API_URL}/farms/${f._id}/fields`, {
-                headers,
-                timeout: 8000,
-              });
-              fieldMap[f._id] = Array.isArray(fRes.data?.data) ? fRes.data.data : [];
-            } catch {
-              fieldMap[f._id] = [];
-            }
-          })
-        );
+        let pending = inflightFieldLoadByToken.get(cacheKey);
+        if (!pending) {
+          pending = (async () => {
+            const farmsRes = await axios.get(`${API_URL}/farms`, { headers, timeout: 8000 });
+            const farmList: FarmSummary[] = Array.isArray(farmsRes.data?.data)
+              ? farmsRes.data.data
+              : [];
+            const fieldMap: Record<string, FieldSummary[]> = {};
+            await Promise.all(
+              farmList.map(async (f) => {
+                try {
+                  const fRes = await axios.get(`${API_URL}/farms/${f._id}/fields`, {
+                    headers,
+                    timeout: 8000,
+                  });
+                  fieldMap[f._id] = Array.isArray(fRes.data?.data) ? fRes.data.data : [];
+                } catch {
+                  fieldMap[f._id] = [];
+                }
+              })
+            );
+            const entry: FieldCacheEntry = {
+              expiresAt: Date.now() + FIELD_CACHE_TTL_MS,
+              farms: farmList,
+              fieldsByFarm: fieldMap,
+            };
+            fieldCacheByToken.set(cacheKey, entry);
+            return entry;
+          })().finally(() => {
+            inflightFieldLoadByToken.delete(cacheKey);
+          });
+          inflightFieldLoadByToken.set(cacheKey, pending);
+        }
+        const entry = await pending;
         if (!active) return;
-        setFarms(farmList);
-        setFieldsByFarm(fieldMap);
+        setFarms(entry.farms);
+        setFieldsByFarm(entry.fieldsByFarm);
         setError(null);
       } catch {
         if (active) setError('Could not load farms and fields.');

@@ -539,6 +539,126 @@ export const searchCopernicusScenes = async (req: Request, res: Response) => {
  * Runs CDSE Sentinel Hub Statistical API (OAuth2) for an owner-verified field Polygon
  * and idempotently persists real NDVI intervals into SatelliteObservation.
  */
+export async function processAndPersistFieldNdvi(opts: {
+  field: any;
+  fromDate: string;
+  toDate: string;
+  maxCloudCoverage?: number;
+  tileId?: string | null;
+  cloudCoveragePercentage?: number | null;
+}) {
+  const { field, fromDate, toDate, maxCloudCoverage = 40 } = opts;
+  const statResult = await fetchFieldNdviStatistics({
+    geometry: field.boundary,
+    fromDate,
+    toDate,
+    maxCloudCoverage,
+  });
+
+  if (statResult.intervals.length === 0) {
+    return {
+      status: 'no_valid_imagery' as const,
+      persistedCount: 0,
+      processingVersion: statResult.processingVersion,
+      fieldBoundaryHash: statResult.fieldBoundaryHash,
+      resolutionMeters: statResult.resolutionMeters,
+      intervals: [] as any[],
+    };
+  }
+
+  const ring = field.boundary.coordinates[0];
+  const pts = ring.slice(0, -1);
+  const centroidLon = pts.reduce((s: number, p: number[]) => s + p[0], 0) / pts.length;
+  const centroidLat = pts.reduce((s: number, p: number[]) => s + p[1], 0) / pts.length;
+
+  const farm: any = field.farmId ? await Farm.findById(field.farmId).lean() : null;
+  const locationParts = [farm?.location, farm?.region].filter(
+    (v): v is string => typeof v === 'string' && v.trim().length > 0
+  );
+  const regionName =
+    locationParts.length > 0 ? locationParts.map((s) => s.trim()).join(', ') : field.name;
+
+  let persistedCount = 0;
+  for (const iv of statResult.intervals) {
+    const productId = `cdse_stat_${statResult.fieldBoundaryHash}_${iv.fromDate.slice(0, 10)}`;
+    await SatelliteObservation.updateOne(
+      { fieldId: field._id, productIdentifier: productId },
+      {
+        $setOnInsert: {
+          fieldId: field._id,
+          ownerId: field.ownerId,
+          fieldBoundaryHash: statResult.fieldBoundaryHash,
+          sourceProvider: statResult.provider,
+          processingVersion: statResult.processingVersion,
+          regionName,
+          tileId: opts.tileId ?? null,
+          cloudCoveragePercentage: opts.cloudCoveragePercentage ?? null,
+          coordinates: {
+            latitude: Number(centroidLat.toFixed(6)),
+            longitude: Number(centroidLon.toFixed(6)),
+          },
+          spatialResolutionMeters: statResult.resolutionMeters,
+          satellite: 'Copernicus Sentinel-2',
+          processingLevel: 'Level-2A',
+          productIdentifier: productId,
+          acquisitionDate: new Date(iv.fromDate),
+          ndvi: {
+            mean: iv.mean,
+            median: iv.median,
+            min: iv.min,
+            max: iv.max,
+            stdDev: iv.stdDev,
+            ...(iv.p10 !== null ? { p10: iv.p10 } : {}),
+            ...(iv.p90 !== null ? { p90: iv.p90 } : {}),
+          },
+          validPixelPercentage: iv.validPixelPercentage ?? 0,
+          sampleCount: iv.sampleCount,
+          noDataCount: iv.noDataCount,
+          vegetationHealth: iv.vegetationHealth,
+          status: 'observed',
+          dataType: 'satellite_derived_spectral_index',
+        },
+      },
+      { upsert: true }
+    );
+    persistedCount++;
+  }
+
+  return {
+    status: 'processed_and_persisted' as const,
+    persistedCount,
+    processingVersion: statResult.processingVersion,
+    fieldBoundaryHash: statResult.fieldBoundaryHash,
+    resolutionMeters: statResult.resolutionMeters,
+    intervals: statResult.intervals,
+  };
+}
+
+/**
+ * Fires a non-blocking, idempotent Sentinel-2 NDVI discovery/processing pass
+ * after a valid Polygon field is saved. Safe no-op in tests or without CDSE credentials.
+ */
+export function scheduleBackgroundFieldNdvi(field: any): void {
+  if (process.env.NODE_ENV === 'test') return;
+  if (!field?._id || field?.boundary?.type !== 'Polygon') return;
+  if (!process.env.CDSE_CLIENT_ID || !process.env.CDSE_CLIENT_SECRET) return;
+
+  const end = new Date();
+  const start = new Date(end.getTime() - 90 * 24 * 60 * 60 * 1000);
+  setImmediate(() => {
+    void processAndPersistFieldNdvi({
+      field,
+      fromDate: start.toISOString().slice(0, 10),
+      toDate: end.toISOString().slice(0, 10),
+      maxCloudCoverage: 40,
+    }).catch((err: any) => {
+      console.warn(
+        `[satellite-bg] Auto NDVI skipped for field ${String(field._id)}: ${err?.message || 'unknown'}`
+      );
+    });
+  });
+}
+
 export const processFieldSatelliteNdvi = async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
@@ -571,36 +691,6 @@ export const processFieldSatelliteNdvi = async (req: Request, res: Response) => 
       });
     }
 
-    const statResult = await fetchFieldNdviStatistics({
-      geometry: field.boundary,
-      fromDate: String(fromDate),
-      toDate: String(toDate),
-      maxCloudCoverage: maxCloudCoverage !== undefined ? Number(maxCloudCoverage) : 40,
-    });
-
-    if (statResult.intervals.length === 0) {
-      return res.status(200).json({
-        success: true,
-        status: 'no_valid_imagery',
-        persistedCount: 0,
-        processingVersion: statResult.processingVersion,
-        fieldBoundaryHash: statResult.fieldBoundaryHash,
-        intervals: [],
-      });
-    }
-
-    const ring = field.boundary.coordinates[0];
-    const pts = ring.slice(0, -1);
-    const centroidLon = pts.reduce((s: number, p: number[]) => s + p[0], 0) / pts.length;
-    const centroidLat = pts.reduce((s: number, p: number[]) => s + p[1], 0) / pts.length;
-
-    const farm: any = field.farmId ? await Farm.findById(field.farmId).lean() : null;
-    const locationParts = [farm?.location, farm?.region].filter(
-      (v): v is string => typeof v === 'string' && v.trim().length > 0
-    );
-    const regionName =
-      locationParts.length > 0 ? locationParts.map((s) => s.trim()).join(', ') : field.name;
-
     const requestedTileId =
       typeof req.body?.tileId === 'string' && req.body.tileId.trim().length > 0
         ? req.body.tileId.trim()
@@ -614,60 +704,18 @@ export const processFieldSatelliteNdvi = async (req: Request, res: Response) => 
         ? Number(req.body.cloudCoveragePercentage)
         : null;
 
-    let persistedCount = 0;
-    for (const iv of statResult.intervals) {
-      const productId = `cdse_stat_${statResult.fieldBoundaryHash}_${iv.fromDate.slice(0, 10)}`;
-      await SatelliteObservation.updateOne(
-        { fieldId: field._id, productIdentifier: productId },
-        {
-          $setOnInsert: {
-            fieldId: field._id,
-            ownerId: field.ownerId,
-            fieldBoundaryHash: statResult.fieldBoundaryHash,
-            sourceProvider: statResult.provider,
-            processingVersion: statResult.processingVersion,
-            regionName,
-            tileId: requestedTileId,
-            cloudCoveragePercentage: requestedCloudPct,
-            coordinates: {
-              latitude: Number(centroidLat.toFixed(6)),
-              longitude: Number(centroidLon.toFixed(6)),
-            },
-            spatialResolutionMeters: statResult.resolutionMeters,
-            satellite: 'Copernicus Sentinel-2',
-            processingLevel: 'Level-2A',
-            productIdentifier: productId,
-            acquisitionDate: new Date(iv.fromDate),
-            ndvi: {
-              mean: iv.mean,
-              median: iv.median,
-              min: iv.min,
-              max: iv.max,
-              stdDev: iv.stdDev,
-              ...(iv.p10 !== null ? { p10: iv.p10 } : {}),
-              ...(iv.p90 !== null ? { p90: iv.p90 } : {}),
-            },
-            validPixelPercentage: iv.validPixelPercentage ?? 0,
-            sampleCount: iv.sampleCount,
-            noDataCount: iv.noDataCount,
-            vegetationHealth: iv.vegetationHealth,
-            status: 'observed',
-            dataType: 'satellite_derived_spectral_index',
-          },
-        },
-        { upsert: true }
-      );
-      persistedCount++;
-    }
+    const result = await processAndPersistFieldNdvi({
+      field,
+      fromDate: String(fromDate),
+      toDate: String(toDate),
+      maxCloudCoverage: maxCloudCoverage !== undefined ? Number(maxCloudCoverage) : 40,
+      tileId: requestedTileId,
+      cloudCoveragePercentage: requestedCloudPct,
+    });
 
     return res.status(200).json({
       success: true,
-      status: 'processed_and_persisted',
-      persistedCount,
-      processingVersion: statResult.processingVersion,
-      fieldBoundaryHash: statResult.fieldBoundaryHash,
-      resolutionMeters: statResult.resolutionMeters,
-      intervals: statResult.intervals,
+      ...result,
     });
   } catch (error: any) {
     const code = error.statusCode || (error.response?.status === 401 ? 401 : 502);

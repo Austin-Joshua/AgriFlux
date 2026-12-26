@@ -126,9 +126,9 @@ export function getModelAndDataReadiness(options?: { weatherCacheDir?: string })
     {
       id: 'rice_yield_predictor',
       name: 'District-Level Rice Yield Predictor (Tamil Nadu)',
-      version: 'not-trained',
+      version: 'tn-rice-yield-v1 (research_candidate)',
       status: 'blocked',
-      task: 'Seasonal district yield estimation (blocked pending complete 38-district weather cache)',
+      task: 'Seasonal district yield estimation (research candidate held pending season-specific DES APY provenance)',
       metrics: null,
       leakageCheck: { note: 'Same-year area/production excluded from apy_feature_dataset.csv' },
       calibration: null,
@@ -166,9 +166,14 @@ export function getModelAndDataReadiness(options?: { weatherCacheDir?: string })
       status: weatherCacheCount >= 38 ? 'ready' : 'blocked',
       coverage: `${weatherCacheCount} / 38 Tamil Nadu districts cached`,
       rowOrFileCount: `${weatherCacheCount} district JSON file(s)`,
-      timeRange: '1997-06-01 to 2023-05-31 (incomplete)',
+      timeRange:
+        weatherCacheCount >= 38
+          ? '1997-06-01 to 2023-05-31 (complete)'
+          : '1997-06-01 to 2023-05-31 (not mounted in this container / incomplete)',
       knownLimitations:
-        'Bulk ingestion paused to respect Open-Meteo free-tier quota limits. Yield model training remains blocked.',
+        weatherCacheCount >= 38
+          ? 'Complete historical cache verified offline (38/38 districts).'
+          : 'Git-ignored research cache is not mounted in this deployment container; live field forecasts use Open-Meteo Forecast API.',
       modelsAllowed: [],
     },
   ];
