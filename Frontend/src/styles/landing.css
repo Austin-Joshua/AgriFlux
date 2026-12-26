@@ -1,0 +1,165 @@
+/* Scoped strictly to .af-landing — zero bleed into auth or authenticated routes. */
+
+.af-landing {
+  --af-bg: #f3ebdd;
+  --af-surface: #e8decb;
+  --af-surface-strong: #d9cbb5;
+  --af-elevated: #faf6ee;
+  --af-text: #183a2a;
+  --af-muted: #465749;
+  --af-primary: #183a2a;
+  --af-primary-hover: #315b3e;
+  --af-secondary: #315b3e;
+  --af-olive: #71845a;
+  --af-accent: #c87952;
+  --af-border: rgba(24, 58, 42, 0.12);
+  --af-border-strong: rgba(24, 58, 42, 0.22);
+  --af-glass-bg: rgba(250, 246, 238, 0.72);
+  --af-glass-nav-bg: rgba(243, 235, 221, 0.78);
+  --af-glass-highlight: rgba(255, 255, 255, 0.55);
+  --af-shadow: 0 20px 50px -24px rgba(24, 58, 42, 0.2);
+  --af-shadow-sm: 0 10px 30px -18px rgba(24, 58, 42, 0.18);
+  --af-focus: #c87952;
+
+  background-color: var(--af-bg);
+  color: var(--af-text);
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  min-height: 100vh;
+  overflow-x: clip;
+  transition: background-color 280ms ease, color 280ms ease;
+}
+
+.dark .af-landing {
+  --af-bg: #0f1e16;
+  --af-surface: #142b20;
+  --af-surface-strong: #1e3a2a;
+  --af-elevated: #1e3a2a;
+  --af-text: #f3ebdd;
+  --af-muted: #b9c2b2;
+  --af-primary: #a6d83e;
+  --af-primary-hover: #b8e45a;
+  --af-secondary: #718e62;
+  --af-olive: #718e62;
+  --af-accent: #c87952;
+  --af-border: rgba(243, 235, 221, 0.12);
+  --af-border-strong: rgba(243, 235, 221, 0.22);
+  --af-glass-bg: rgba(20, 43, 32, 0.68);
+  --af-glass-nav-bg: rgba(15, 30, 22, 0.78);
+  --af-glass-highlight: rgba(166, 216, 62, 0.08);
+  --af-shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.55);
+  --af-shadow-sm: 0 12px 32px -18px rgba(0, 0, 0, 0.45);
+  --af-focus: #a6d83e;
+}
+
+.af-landing h1,
+.af-landing h2,
+.af-landing h3,
+.af-landing .af-display {
+  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.af-landing :is(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--af-focus);
+  outline-offset: 2px;
+}
+
+/* Refined Liquid Glass surfaces — preserves -webkit-backdrop-filter + fallback */
+.af-landing .af-glass-nav {
+  background: var(--af-glass-nav-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  backdrop-filter: blur(22px) saturate(165%);
+  border-bottom: 1px solid var(--af-border);
+}
+
+.af-landing .af-glass-card {
+  background: var(--af-glass-bg);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid var(--af-border);
+  box-shadow: var(--af-shadow), inset 0 1px 0 var(--af-glass-highlight);
+}
+
+.af-landing .af-glass-pill {
+  background: var(--af-glass-bg);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid var(--af-border);
+  box-shadow: var(--af-shadow-sm), inset 0 1px 0 var(--af-glass-highlight);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .af-landing .af-glass-nav,
+  .af-landing .af-glass-card,
+  .af-landing .af-glass-pill {
+    background: var(--af-elevated);
+  }
+}
+
+.af-landing .af-btn-primary {
+  background-color: var(--af-primary);
+  color: #f3ebdd;
+  border: 1px solid transparent;
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.dark .af-landing .af-btn-primary {
+  color: #0f1e16;
+}
+
+.af-landing .af-btn-primary:hover {
+  background-color: var(--af-primary-hover);
+  transform: translateY(-1px);
+  box-shadow: var(--af-shadow-sm);
+}
+
+.af-landing .af-btn-secondary {
+  background-color: transparent;
+  color: var(--af-text);
+  border: 1px solid var(--af-border-strong);
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+
+.af-landing .af-btn-secondary:hover {
+  background-color: var(--af-surface);
+  transform: translateY(-1px);
+}
+
+.af-landing .af-hero-glow {
+  background:
+    radial-gradient(60% 50% at 80% 15%, rgba(113, 132, 90, 0.2), transparent 70%),
+    radial-gradient(50% 45% at 15% 80%, rgba(200, 121, 82, 0.14), transparent 70%);
+}
+
+.dark .af-landing .af-hero-glow {
+  background:
+    radial-gradient(55% 48% at 78% 18%, rgba(166, 216, 62, 0.1), transparent 70%),
+    radial-gradient(48% 42% at 14% 82%, rgba(200, 121, 82, 0.12), transparent 70%);
+}
+
+.af-landing .af-gallery-track {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scroll-snap-type: x mandatory;
+}
+
+.af-landing .af-gallery-track::-webkit-scrollbar {
+  display: none;
+}
+
+.af-landing .af-gallery-card {
+  scroll-snap-align: start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-landing,
+  .af-landing *,
+  .af-landing *::before,
+  .af-landing *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
