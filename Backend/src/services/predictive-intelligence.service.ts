@@ -68,11 +68,16 @@ const readJsonSafe = (p: string | null): any | null => {
   }
 };
 
-export function getModelAndDataReadiness(options?: { weatherCacheDir?: string }) {
-  const modelMetaPath = resolveExistingPath([
-    path.resolve(process.cwd(), 'ml/artifacts/model_metadata.json'),
-    path.resolve(process.cwd(), 'Backend/ml/artifacts/model_metadata.json'),
-  ]);
+export function getModelAndDataReadiness(options?: {
+  weatherCacheDir?: string;
+  modelMetaPath?: string;
+}) {
+  const modelMetaPath =
+    options?.modelMetaPath ??
+    resolveExistingPath([
+      path.resolve(process.cwd(), 'ml/artifacts/model_metadata.json'),
+      path.resolve(process.cwd(), 'Backend/ml/artifacts/model_metadata.json'),
+    ]);
   const yieldMetaPath = resolveExistingPath([
     path.resolve(process.cwd(), '../Data/datasets/yield/processed/preprocessing_metadata.json'),
     path.resolve(process.cwd(), 'Data/datasets/yield/processed/preprocessing_metadata.json'),

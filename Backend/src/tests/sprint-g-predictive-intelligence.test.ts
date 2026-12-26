@@ -23,19 +23,30 @@ export async function runSprintGPredictiveIntelligenceTests(): Promise<
 > {
   const results: { name: string; passed: boolean; error?: string }[] = [];
 
-  // 1. Model registry & data readiness accurately report real EfficientNet-B0 metrics,
-  //    keep yield model blocked, and reflect both incomplete and complete weather cache states
+  // 1. Model registry & data readiness accurately report real EfficientNet-B0 metrics when
+  //    metadata is present, report unavailable when absent (clean checkout/CI), keep yield
+  //    model blocked, and reflect both incomplete and complete weather cache states
   let tmpIncomplete: string | null = null;
   let tmpComplete: string | null = null;
+  let tmpMetaDir: string | null = null;
   try {
+    const localMetaExists =
+      fs.existsSync(path.resolve(process.cwd(), 'ml/artifacts/model_metadata.json')) ||
+      fs.existsSync(path.resolve(process.cwd(), 'Backend/ml/artifacts/model_metadata.json'));
     const readiness = getModelAndDataReadiness();
     const diseaseModel = readiness.models.find((m) => m.id === 'paddy_disease_classifier');
     const yieldModel = readiness.models.find((m) => m.id === 'rice_yield_predictor');
     const weatherItem = readiness.dataReadiness.find((d) => d.id === 'open_meteo_cache');
     assert.ok(diseaseModel);
-    assert.strictEqual(diseaseModel.status, 'operational');
-    assert.strictEqual(diseaseModel.metrics?.accuracy, 0.9484);
-    assert.strictEqual(diseaseModel.metrics?.macro_f1, 0.9437);
+    if (localMetaExists) {
+      assert.strictEqual(diseaseModel.status, 'operational');
+      assert.strictEqual(diseaseModel.metrics?.accuracy, 0.9484);
+      assert.strictEqual(diseaseModel.metrics?.macro_f1, 0.9437);
+    } else {
+      // Git-ignored model_metadata.json is absent on clean checkouts/CI; service must report unavailable honestly.
+      assert.strictEqual(diseaseModel.status, 'unavailable');
+      assert.strictEqual(diseaseModel.metrics, null);
+    }
     assert.ok(yieldModel);
     assert.strictEqual(yieldModel.status, 'blocked');
     assert.ok(Number.isInteger(readiness.weatherCacheCount) && readiness.weatherCacheCount >= 0);
@@ -48,6 +59,47 @@ export async function runSprintGPredictiveIntelligenceTests(): Promise<
     if (readiness.weatherCacheCount < 38) {
       assert.strictEqual(readiness.yieldTrainingReady, false);
     }
+
+    // Isolated model metadata states: missing vs present (runs identically on clean CI checkout)
+    tmpMetaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agriflux-s26-meta-'));
+    const missingMetaPath = path.join(tmpMetaDir, 'absent_metadata.json');
+    const missingMetaReadiness = getModelAndDataReadiness({ modelMetaPath: missingMetaPath });
+    const missingDisease = missingMetaReadiness.models.find(
+      (m) => m.id === 'paddy_disease_classifier'
+    );
+    const missingPaddyData = missingMetaReadiness.dataReadiness.find(
+      (d) => d.id === 'paddy_doctor'
+    );
+    assert.strictEqual(missingDisease?.status, 'unavailable');
+    assert.strictEqual(missingDisease?.metrics, null);
+    assert.strictEqual(missingPaddyData?.status, 'blocked');
+
+    const presentMetaPath = path.join(tmpMetaDir, 'model_metadata.json');
+    fs.writeFileSync(
+      presentMetaPath,
+      JSON.stringify({
+        model_version: 'efficientnet_b0-paddy-v1',
+        held_out_test_metrics: { accuracy: 0.9484, macro_f1: 0.9437 },
+        dataset: {
+          total_unique: 10333,
+          splits: { train: 7233, val: 1550, test: 1550 },
+          leakage_check: { train_val_overlap: 0, train_test_overlap: 0, val_test_overlap: 0 },
+        },
+      })
+    );
+    const presentMetaReadiness = getModelAndDataReadiness({ modelMetaPath: presentMetaPath });
+    const presentDisease = presentMetaReadiness.models.find(
+      (m) => m.id === 'paddy_disease_classifier'
+    );
+    const presentPaddyData = presentMetaReadiness.dataReadiness.find(
+      (d) => d.id === 'paddy_doctor'
+    );
+    const presentYield = presentMetaReadiness.models.find((m) => m.id === 'rice_yield_predictor');
+    assert.strictEqual(presentDisease?.status, 'operational');
+    assert.strictEqual(presentDisease?.metrics?.accuracy, 0.9484);
+    assert.strictEqual(presentDisease?.metrics?.macro_f1, 0.9437);
+    assert.strictEqual(presentPaddyData?.status, 'ready');
+    assert.strictEqual(presentYield?.status, 'blocked');
 
     // Isolated incomplete cache state (< 38 districts)
     tmpIncomplete = fs.mkdtempSync(path.join(os.tmpdir(), 'agriflux-s26-inc-'));
@@ -102,6 +154,7 @@ export async function runSprintGPredictiveIntelligenceTests(): Promise<
   } finally {
     if (tmpIncomplete) fs.rmSync(tmpIncomplete, { recursive: true, force: true });
     if (tmpComplete) fs.rmSync(tmpComplete, { recursive: true, force: true });
+    if (tmpMetaDir) fs.rmSync(tmpMetaDir, { recursive: true, force: true });
   }
 
   // 2. Satellite trend refuses to compute trend from 0 or 1 observation; computes delta from >= 2
