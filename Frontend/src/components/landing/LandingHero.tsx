@@ -27,7 +27,7 @@ const LandingHero: React.FC = () => {
           >
             {t('landing.heroTitle1', 'Smarter Farming Decisions.')}
             <span className="block text-[#b8d0a5] mt-1">
-              {t('landing.heroTitle2', 'Maximized Harvest Yield.')}
+              {t('landing.heroTitle2', 'Informed Field Decisions.')}
             </span>
           </motion.h1>
 
