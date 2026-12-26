@@ -1,6 +1,6 @@
 # 🌾 AgriFlux: Agricultural Intelligence & Autonomous Irrigation Platform
 
-[![Build & Verification Status](https://img.shields.io/badge/tests-130%2F130%20passing%20(100%25)-brightgreen.svg)](reports/README_SECURITY_TELEMETRY_TEST_RESULTS.md)
+[![Build & Verification Status](https://img.shields.io/badge/backend%20tests-254%2F254%20passing%20(100%25)-brightgreen.svg)](Backend/src/tests/runAllTests.ts)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9.3-blue.svg)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-18.3.1-61dafb.svg)](https://react.dev/)
 [![Node.js](https://img.shields.io/badge/Node.js-Express%204.18-green.svg)](https://nodejs.org/)
@@ -313,35 +313,57 @@ AgriFlux strictly separates verified real-world baselines from speculative claim
 
 ---
 
-## 🧪 Automated Verification Suite (16 Suites, 130 Tests — 100% Passing)
+## 🧪 Automated Verification Suite (38 Suites, 254 Tests — 254/254 Passing)
 
-AgriFlux includes a comprehensive automated test suite validating security, decision reliability, and safety interlocks:
+AgriFlux includes a comprehensive automated backend test suite validating security, isolation, decision reliability, and safety interlocks (last verified on Node v24.22.1 via `npm test`):
 
 ```bash
-cd Backend && npm test
+npm ci && cd Backend && npm ci && npm test
 ```
 
 | Suite | Focus Area | Tests | Result |
 | :---: | :--- | :---: | :---: |
-| **Suite 1** | Authentication, Token Integrity, RBAC Middleware & Post-Login Voice Regression | 6 | **PASS** |
-| **Suite 2** | IoT Telemetry Ingestion, Ring Buffer, Validation & Device IDs | 6 | **PASS** |
-| **Suite 3** | Field Intelligence Engine, Closed-Loop Decisions & Moisture Depletion | 6 | **PASS** |
-| **Suite 4** | AI & Agronomic Prediction Services (Yield, Schedule, Risk) | 5 | **PASS** |
+| **Suite 1** | Authentication, Token Integrity & RBAC Middleware | 11 | **PASS** |
+| **Suite 2** | IoT Telemetry Ingestion, Validation & Buffering | 6 | **PASS** |
+| **Suite 3** | Field Intelligence Engine & Closed-Loop Decisions | 20 | **PASS** |
+| **Suite 4** | AI & Agronomic Prediction Services | 5 | **PASS** |
 | **Suite 5** | Historical Weather CSV Ingestion & Idempotency | 3 | **PASS** |
-| **Suite 6** | Sentinel-2 L2A Satellite NDVI Processing & Quality Filters | 5 | **PASS** |
+| **Suite 6** | Sentinel-2 L2A Satellite NDVI Processing & Quality Filters | 6 | **PASS** |
 | **Suite 7** | Soil Health Card & Laboratory Chemistry Ingestion | 3 | **PASS** |
 | **Suite 8** | Directorate of Economics & Statistics (DES) APY Ingestion | 2 | **PASS** |
-| **Suite 9** | IoT Actuator State Machine & Two-Phase Acknowledgement Protocol | 6 | **PASS** |
-| **Suite 10**| Field Intelligence Multi-Source Environmental Integration | 3 | **PASS** |
-| **Suite 11**| Blockchain Ledger Persistence, Concurrency & Security | 18 | **PASS** |
-| **Suite 12**| Decision Engine Defect Remediation & Verification Suite | 12 | **PASS** |
-| **Suite 13**| Quantex Master Audit & Defect Remediation Verification | 5 | **PASS** |
-| **Suite 14**| Quantex Closed-Loop End-to-End Workflow Verification | 7 | **PASS** |
-| **Suite 15**| Demo Account Seeding Security & Secret Validation | 7 | **PASS** |
-| **Suite 16**| Stale Telemetry Gating, Actuator Safety Interlock & Tenant Isolation | 18 | **PASS** |
-| **TOTAL** | **Comprehensive Regression & Security Gate** | **130** | **100% PASS** |
+| **Suite 9** | IoT Actuator State Machine & Acknowledgement Protocol | 6 | **PASS** |
+| **Suite 10** | Field Intelligence Multi-Source Environmental Integration | 3 | **PASS** |
+| **Suite 11** | Cryptographic Audit Ledger & Chain Integrity Verification | 18 | **PASS** |
+| **Suite 12** | Decision Engine Defect Remediation & Verification Suite | 12 | **PASS** |
+| **Suite 13** | Quantex Master Audit & Defect Remediation Verification | 5 | **PASS** |
+| **Suite 14** | Quantex Closed-Loop End-to-End Workflow Verification | 7 | **PASS** |
+| **Suite 15** | Demo Account Seeding Security & Secret Validation | 7 | **PASS** |
+| **Suite 16** | Stale Telemetry Gating, Actuator Safety Interlock & Tenant Isolation | 18 | **PASS** |
+| **Suite 17** | Milestone 2 — Farm/Field/Device Persistence, Per-Device Auth & Retention | 7 | **PASS** |
+| **Suite 18** | Milestone 3 — Multilingual AI Assistant, RAG, Tools & Safety | 7 | **PASS** |
+| **Suite 19** | Phase 6–8 Credibility — Live Open-Meteo Validation & Honest Market Data | 4 | **PASS** |
+| **Suite 20** | Phase 4 Disease Intelligence — Upload Limit, Field Auth, Persistence & Timeout | 6 | **PASS** |
+| **Suite 21** | Copernicus STAC — GeoJSON Validation, Sentinel-2C, Caching & Ownership | 4 | **PASS** |
+| **Suite 22** | Sprint C — Market Providers (AGMARKNET/CEDA) & RAG Keyword Precision | 3 | **PASS** |
+| **Suite 23** | Sprint D — CDSE OAuth2 & Sentinel Hub Statistical API NDVI | 10 | **PASS** |
+| **Suite 24** | Sprint E — India Locations, Field Geometry & Sprint D Compatibility | 6 | **PASS** |
+| **Suite 25** | Sprint F — Unified Dashboard & Evidence-Backed Smart Alerts | 6 | **PASS** |
+| **Suite 26** | Sprint G — Predictive Agricultural Intelligence & Readiness Gates | 6 | **PASS** |
+| **Suite 27** | Sprint H — Real-World Data Validation & Readiness Gates | 3 | **PASS** |
+| **Suite 28** | Sprint I — Crop Disease Diagnosis & Farmer Advisory | 4 | **PASS** |
+| **Suite 29** | Sprint I.2 — QA Assessment Isolation & Data Integrity | 4 | **PASS** |
+| **Suite 30** | Sprint J — Farmer Advisory Reports & PDF Generation | 3 | **PASS** |
+| **Suite 31** | Sprint K — Farm Operations & Cultivation Management | 4 | **PASS** |
+| **Suite 32** | Sprint L & M — Finance, Inventory & Knowledge Centre | 6 | **PASS** |
+| **Suite 33** | Sprint N — Real Marketplace & Equipment Rental Platform | 11 | **PASS** |
+| **Suite 34** | Sprint O — Automated Scheduler & Smart Notification System | 7 | **PASS** |
+| **Suite 35** | Security Item 1 — Pump Ownership & Device-Field Binding | 6 | **PASS** |
+| **Suite 36** | Security Item 2 — IoT Data Isolation & Assigned Agronomist Access | 5 | **PASS** |
+| **Suite 37** | Security Item 3 — Complete OTP Removal | 4 | **PASS** |
+| **Suite 38** | Security Item 4 — Server-Side Demo Account Restrictions | 6 | **PASS** |
+| **TOTAL** | **Comprehensive Regression & Security Gate** | **254** | **254/254 PASS** |
 
-Detailed execution evidence is documented in [reports/README_SECURITY_TELEMETRY_TEST_RESULTS.md](reports/README_SECURITY_TELEMETRY_TEST_RESULTS.md).
+Note: `Frontend` currently runs `npm run lint` and `npm run build` in CI (no standalone frontend unit-test runner is configured). Historical security/telemetry execution notes are archived in [reports/README_SECURITY_TELEMETRY_TEST_RESULTS.md](reports/README_SECURITY_TELEMETRY_TEST_RESULTS.md).
 
 ---
 
