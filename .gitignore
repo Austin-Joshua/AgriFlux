@@ -44,11 +44,20 @@ coverage/
 # Docker
 .docker/
 
-# Python ML Virtual Environment & Trained Weights
+# Python caches & bytecode
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Python ML Virtual Environment & Trained Weights / Generated Artifacts
 Backend/ml/.venv/
+Backend/ml/artifacts/
 Backend/ml/artifacts/*.pt
 Backend/ml/artifacts/*.pth
 Backend/ml/artifacts/*.onnx
+*.safetensors
+*.joblib
 Data/datasets/
 
 # Others
