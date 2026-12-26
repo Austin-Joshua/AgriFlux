@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ResponsiveContainer, RadarChart, Radar, PolarGrid, PolarAngleAxis } from 'recharts';
-import { TrendingUp, CheckCircle, Lightbulb, ChevronDown } from 'lucide-react';
+import {
+  ResponsiveContainer,
+  RadarChart,
+  Radar,
+  PolarGrid,
+  PolarAngleAxis,
+} from 'recharts';
+import { TrendingUp, CheckCircle, Lightbulb, Loader2 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import ReportModal from '../components/ReportModal';
@@ -37,11 +43,11 @@ const predictYield = (inputs: Record<string, number | string>) => {
   };
   const crop = inputs.cropType as string;
   const base = baseYields[crop] || 3000;
-  const n = Number(inputs.nitrogen),
-    p = Number(inputs.phosphorus),
-    k = Number(inputs.potassium);
-  const rain = Number(inputs.rainfall),
-    temp = Number(inputs.temperature);
+  const n = Number(inputs.nitrogen);
+  const p = Number(inputs.phosphorus);
+  const k = Number(inputs.potassium);
+  const rain = Number(inputs.rainfall);
+  const temp = Number(inputs.temperature);
   const fert = Number(inputs.fertilizerUsed);
   const hum = Number(inputs.humidity);
 
@@ -49,7 +55,6 @@ const predictYield = (inputs: Record<string, number | string>) => {
   const weatherScore = rain > 600 && rain < 1200 ? 1.2 : rain < 300 ? 0.7 : 1.0;
   const tempScore = temp >= 20 && temp <= 30 ? 1.1 : temp < 15 || temp > 38 ? 0.7 : 1.0;
   const fertScore = fert > 200 ? 1.15 : fert < 50 ? 0.85 : 1.0;
-  // Humidity: high humidity (>85%) increases disease pressure; low (<40%) increases drought stress
   const humidityScore = hum > 85 ? 0.88 : hum < 40 ? 0.92 : 1.0;
 
   const predicted = Math.round(
@@ -66,6 +71,8 @@ const predictYield = (inputs: Record<string, number | string>) => {
 const YieldPrediction: React.FC = () => {
   const { t } = useTranslation();
   const { isDark } = useTheme();
+  const { token } = useAuth();
+
   const [form, setForm] = useState({
     cropType: 'Rice',
     nitrogen: '80',
@@ -99,120 +106,135 @@ const YieldPrediction: React.FC = () => {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
-  const openReport = (label: string) => {
-    let content: React.ReactNode = null;
-    let type: 'success' | 'warning' | 'info' = 'info';
-
-    if (label === 'Predicted Yield') {
-      const val = result ? result.predicted : '---';
-      content = (
-        <div className="space-y-4">
-          <p>
-            Current Predicted Yield: <strong>{val} kg</strong>
-          </p>
-          <p>
-            This prediction uses a multi-factor crop yield model incorporating nutrient availability
-            (NPK), rainfall, temperature, humidity, and fertilizer usage. The model is calibrated
-            against regional baseline yields for each crop type.
-          </p>
-        </div>
+  const defaultSuggestions = () => {
+    const tips: string[] = [];
+    if (Number(form.nitrogen) < 60) {
+      tips.push(
+        t(
+          'yield.suggestionLowN',
+          'Split urea application at vegetative & panicle stages to improve nitrogen uptake.'
+        )
       );
-      type = 'success';
-    } else if (label === 'Improvement') {
-      const val = result ? result.improvement : '---';
-      content = (
-        <div className="space-y-4">
-          <p>
-            Projected Improvement: <strong>{val}%</strong>
-          </p>
-          <p>
-            Improvement is measured against your baseline historical yield. A positive percentage
-            indicates that current management practices and favorable weather are likely to result
-            in a better harvest.
-          </p>
-        </div>
-      );
-      type = 'success';
-    } else if (label === 'Risk Level') {
-      const val = result ? result.risk : '---';
-      content = (
-        <div className="space-y-4">
-          <p>
-            Yield Risk: <strong>{val}</strong>
-          </p>
-          <p>
-            Risk assessment evaluates the probability of yield loss due to biotic or abiotic stress
-            factors.
-          </p>
-        </div>
-      );
-      type = val === 'Low' ? 'success' : val === 'Medium' ? 'warning' : 'info';
-    } else if (label === 'Confidence' || label === 'Yield Methodology') {
-      content = (
-        <div className="space-y-4">
-          <p>
-            {t('yield.methodologyLabel', 'Methodology:')} <strong>{t('yield.calibratedFormula', 'Calibrated Agronomic Formula')}</strong>
-          </p>
-          <p>
-            {t('yield.methodologyExplanation', 'Yield estimates are computed via calibrated agronomic rule-based formulas incorporating base crop potential, NPK stoichiometry, rainfall distribution, and temperature-humidity indices. This deterministic formula provides advisory guidance and is distinct from trained machine-learning empirical models.')}
-          </p>
-        </div>
-      );
-      type = 'info';
     }
-
-    setReportModal({ isOpen: true, title: label, content, type });
+    if (Number(form.humidity) > 80) {
+      tips.push(
+        t(
+          'yield.suggestionHighHum',
+          'High humidity raises fungal blight risk — ensure drainage and canopy airflow.'
+        )
+      );
+    }
+    tips.push(
+      t(
+        'yield.suggestionBalanced',
+        'Parameters are balanced against regional baseline yields. Maintain scheduled irrigation.'
+      )
+    );
+    return tips;
   };
 
-  const { token } = useAuth();
-
-  const handlePredict = async () => {
+  const handlePredict = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setLoading(true);
+    const localCalc = predictYield(form);
     try {
-      const res = await axios.post(`${API_URL}/ai/predict-yield`, form, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (res.data && typeof res.data.predicted === 'number') {
-        const hist = Number(form.historicalYield) || res.data.predicted;
-        const improvement = (((res.data.predicted - hist) / hist) * 100).toFixed(1);
+      const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
+      const res = await axios.post(
+        `${API_URL}/ai/yield-predict`,
+        {
+          cropType: form.cropType,
+          nitrogen: Number(form.nitrogen),
+          phosphorus: Number(form.phosphorus),
+          potassium: Number(form.potassium),
+          rainfall: Number(form.rainfall),
+          temperature: Number(form.temperature),
+          humidity: Number(form.humidity),
+          fertilizerUsed: Number(form.fertilizerUsed),
+          historicalYield: Number(form.historicalYield),
+        },
+        { headers, timeout: 8000 }
+      );
+      if (res.data?.predictedYield) {
         setResult({
-          predicted: res.data.predicted,
-          improvement,
-          risk: res.data.risk,
-          suggestions: res.data.suggestions,
+          predicted: Math.round(res.data.predictedYield),
+          improvement: String(res.data.improvement ?? localCalc.improvement),
+          risk: res.data.risk || localCalc.risk,
+          suggestions:
+            Array.isArray(res.data.suggestions) && res.data.suggestions.length > 0
+              ? res.data.suggestions
+              : defaultSuggestions(),
         });
-        toast.success('Yield predicted using verified agronomic model!');
       } else {
-        setResult(predictYield(form));
+        setResult({ ...localCalc, suggestions: defaultSuggestions() });
       }
+      toast.success(t('yield.predictionComplete', 'Yield projection updated.'));
     } catch {
-      // Graceful fallback to verified offline calculation
-      setResult(predictYield(form));
+      setResult({ ...localCalc, suggestions: defaultSuggestions() });
     } finally {
       setLoading(false);
     }
   };
 
+  const openReport = (kind: 'predicted' | 'baseline' | 'risk') => {
+    const title =
+      kind === 'predicted'
+        ? t('yield.predictedYield', 'Predicted Yield')
+        : kind === 'baseline'
+          ? t('yield.historicalBaseline', 'Historical (kg)')
+          : t('yield.riskLabel', 'Yield Risk');
+    const content = (
+      <div className="space-y-3 text-sm">
+        <p>
+          {t('yield.methodologyShort', 'Multi-factor NPK, rainfall, temperature & humidity baseline estimator.')}
+        </p>
+        <div className="af-tile p-3 space-y-1 text-xs af-mono">
+          <p>
+            {t('yield.predictedYield', 'Predicted Yield')}:{' '}
+            <strong>{result ? `${result.predicted} kg` : '—'}</strong>
+          </p>
+          <p>
+            {t('yield.historicalBaseline', 'Historical (kg)')}:{' '}
+            <strong>{form.historicalYield} kg</strong>
+          </p>
+          <p>
+            {t('yield.riskLabel', 'Yield Risk')}:{' '}
+            <strong>{result ? result.risk : '—'}</strong>
+          </p>
+        </div>
+      </div>
+    );
+    setReportModal({
+      isOpen: true,
+      title,
+      content,
+      type: kind === 'risk' && result?.risk === 'High' ? 'warning' : 'info',
+    });
+  };
+
   const radarData = [
-    { subject: 'Nitrogen', value: Math.min(100, (Number(form.nitrogen) / 120) * 100) },
-    { subject: 'Phosphorus', value: Math.min(100, (Number(form.phosphorus) / 60) * 100) },
-    { subject: 'Potassium', value: Math.min(100, (Number(form.potassium) / 70) * 100) },
-    { subject: 'Moisture', value: Math.min(100, (Number(form.humidity) / 80) * 100) },
-    { subject: 'Rainfall', value: Math.min(100, (Number(form.rainfall) / 1200) * 100) },
+    { subject: t('yield.radarN', 'N'), value: Math.min((Number(form.nitrogen) / 140) * 100, 100) },
+    { subject: t('yield.radarP', 'P'), value: Math.min((Number(form.phosphorus) / 90) * 100, 100) },
+    { subject: t('yield.radarK', 'K'), value: Math.min((Number(form.potassium) / 100) * 100, 100) },
+    { subject: t('yield.radarRain', 'Rain'), value: Math.min((Number(form.rainfall) / 1400) * 100, 100) },
+    { subject: t('yield.radarTemp', 'Temp'), value: Math.min((Number(form.temperature) / 42) * 100, 100) },
   ];
 
-  const defaultSuggestions = [
-    'Apply 20kg/ha more NPK for optimal growth',
-    'Schedule irrigation 3 days before flowering stage',
-    'Monitor for fungal diseases in high humidity conditions',
-    'Consider split fertilizer application for better absorption',
-  ];
+  const activeResult = result;
+  const activeDelta = activeResult ? Number(activeResult.improvement) : 0;
+  const riskLabel =
+    activeResult?.risk === 'High'
+      ? t('agronomist.severityHigh', 'High')
+      : activeResult?.risk === 'Medium'
+        ? t('agronomist.severityMedium', 'Medium')
+        : activeResult?.risk === 'Low'
+          ? t('agronomist.levelLow', 'Low')
+          : '—';
 
-  const suggestions =
-    result?.suggestions && result.suggestions.length > 0 ? result.suggestions : defaultSuggestions;
+  const tickColor = isDark ? 'rgba(241,236,227,0.72)' : 'rgba(30,41,59,0.78)';
+  const gridColor = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.12)';
 
   return (
-    <div className="space-y-6">
+    <div className="af-dash space-y-3.5">
       <ReportModal
         isOpen={reportModal.isOpen}
         onClose={() => setReportModal((prev) => ({ ...prev, isOpen: false }))}
@@ -220,224 +242,284 @@ const YieldPrediction: React.FC = () => {
         content={reportModal.content}
         type={reportModal.type}
       />
-      {/* Header — Standardized */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
+
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h1 className="page-header flex items-center gap-3">
-            <TrendingUp className="text-primary-600 dark:text-primary-400" />
-            {t('yield.title')}
+          <h1 className="page-header flex items-center gap-2">
+            <TrendingUp size={20} className="text-[var(--af-accent)] shrink-0" />
+            <span>{t('yield.title', 'AI Crop Yield Prediction')}</span>
           </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm font-medium">
-            {t('yield.subtitle')}
+          <p className="text-xs text-[var(--af-text-muted)] mt-0.5">
+            {t('yield.methodologyShort', 'Multi-factor NPK, rainfall, temperature & humidity baseline estimator.')}
           </p>
         </div>
-        <div className="flex items-center justify-center md:justify-start gap-2">
-          <span className="badge-gold py-1.5 px-3 shadow-sm border border-gold-200 dark:border-gold-800">
-            📊 Predictive AI Core
-          </span>
+        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[var(--af-accent)]/15 text-[var(--af-accent)] self-start sm:self-auto shrink-0">
+          {t('yield.badgeFormula', 'Calibrated Agronomic Formula')}
+        </span>
+      </div>
+
+      {/* COMPONENT 1: Compact 4-KPI Summary Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => openReport('predicted')}
+          className="af-jewel-forest p-3 text-left transition-transform hover:-translate-y-0.5"
+        >
+          <p className="text-[11px] font-semibold opacity-80 truncate">
+            {t('yield.predictedYield', 'Predicted Yield')}
+          </p>
+          <p className="text-xl font-bold af-display af-mono mt-0.5">
+            {activeResult ? `${activeResult.predicted.toLocaleString()} kg` : '—'}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openReport('baseline')}
+          className="af-jewel-blue p-3 text-left transition-transform hover:-translate-y-0.5"
+        >
+          <p className="text-[11px] font-semibold opacity-80 truncate">
+            {t('yield.historicalBaseline', 'Historical (kg)')}
+          </p>
+          <p className="text-xl font-bold af-display af-mono mt-0.5">
+            {Number(form.historicalYield || 0).toLocaleString()} kg
+          </p>
+        </button>
+
+        <div className="af-jewel-plum p-3">
+          <p className="text-[11px] font-semibold opacity-80 truncate">
+            {t('yield.vsBaseline', 'vs Baseline')}
+          </p>
+          <p className="text-xl font-bold af-display af-mono mt-0.5">
+            {activeResult ? `${activeDelta > 0 ? '+' : ''}${activeResult.improvement}%` : '—'}
+          </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => openReport('risk')}
+          className="af-jewel-burgundy p-3 text-left transition-transform hover:-translate-y-0.5"
+        >
+          <p className="text-[11px] font-semibold opacity-80 truncate">
+            {t('yield.riskLabel', 'Yield Risk')}
+          </p>
+          <p className="text-xl font-bold af-display mt-0.5">{riskLabel}</p>
+        </button>
       </div>
 
-      {/* Summary Cards — Standardized to 3-column */}
-      <div className="standard-grid">
-        {[
-          {
-            label: 'Predicted Yield',
-            value: result ? `${result.predicted} kg` : '---',
-            color: 'text-primary-600',
-            bg: 'bg-primary-50 dark:bg-primary-900/20',
-            icon: '📈',
-          },
-          {
-            label: 'Yield Methodology',
-            value: 'Agronomic Formula',
-            color: 'text-green-600',
-            bg: 'bg-green-50 dark:bg-green-900/20',
-            icon: '📐',
-          },
-          {
-            label: 'Historical Baseline',
-            value: form.historicalYield ? `${form.historicalYield} kg` : '---',
-            color: 'text-blue-600',
-            bg: 'bg-blue-50 dark:bg-blue-900/20',
-            icon: '📜',
-          },
-        ].map((s) => (
-          <div
-            key={s.label}
-            onClick={() => openReport(s.label === 'Field Health' ? 'Healthy Zones' : s.label)}
-            className={`card !p-6 transition-all hover:scale-[1.02] hover:shadow-2xl duration-300 cursor-pointer group active:scale-95 ${s.bg}`}
-          >
-            <div className="flex justify-between items-start">
-              <span className="text-3xl group-hover:rotate-12 transition-transform">{s.icon}</span>
-              <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 group-hover:text-primary-500 transition-colors">
-                Yield Report
-              </span>
-            </div>
-            <p className={`text-3xl font-black mt-4 ${s.color}`}>{s.value}</p>
-            <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-1">
-              {s.label}
-            </p>
-          </div>
-        ))}
-      </div>
+      {/* Main 12-Col Compact Grid: Fits Components 2–5 cleanly inside viewport height */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+        {/* COMPONENT 2: Input Parameters Form (5 cols) */}
+        <form onSubmit={handlePredict} className="lg:col-span-5 af-panel p-4 flex flex-col justify-between gap-3">
+          <div className="space-y-3">
+            <h2 className="text-sm font-bold text-[var(--af-text)] af-display">
+              {t('yield.inputParameters', 'Input Parameters')}
+            </h2>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* Input Form */}
-        <div className="xl:col-span-2 card">
-          <h3 className="section-header mb-4">{t('yield.inputParameters', 'Input Parameters')}</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="sm:col-span-2">
-              <label className="label">{t('yield.cropType')}</label>
-              <div className="relative">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="col-span-2">
+                <label className="label text-[11px] mb-1">{t('yield.cropType', 'Crop Type')}</label>
                 <select
                   name="cropType"
                   value={form.cropType}
                   onChange={handleChange}
-                  className="input-field appearance-none pr-10"
+                  className="input-field py-2 text-xs"
                 >
                   {CROPS.map((c) => (
-                    <option key={c}>{c}</option>
+                    <option key={c} value={c}>
+                      {t(`crops.${c}`, c)}
+                    </option>
                   ))}
                 </select>
-                <ChevronDown
-                  size={16}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
+              </div>
+
+              <div>
+                <label className="label text-[11px] mb-1">{t('agronomist.nitrogen', 'Nitrogen')} (kg/ha)</label>
+                <input
+                  type="number"
+                  name="nitrogen"
+                  value={form.nitrogen}
+                  onChange={handleChange}
+                  className="input-field py-1.5 text-xs af-mono"
+                />
+              </div>
+              <div>
+                <label className="label text-[11px] mb-1">{t('agronomist.phosphorus', 'Phosphorus')} (kg/ha)</label>
+                <input
+                  type="number"
+                  name="phosphorus"
+                  value={form.phosphorus}
+                  onChange={handleChange}
+                  className="input-field py-1.5 text-xs af-mono"
+                />
+              </div>
+              <div>
+                <label className="label text-[11px] mb-1">{t('agronomist.potassium', 'Potassium')} (kg/ha)</label>
+                <input
+                  type="number"
+                  name="potassium"
+                  value={form.potassium}
+                  onChange={handleChange}
+                  className="input-field py-1.5 text-xs af-mono"
+                />
+              </div>
+              <div>
+                <label className="label text-[11px] mb-1">{t('yield.rainfall', 'Rainfall (mm)')}</label>
+                <input
+                  type="number"
+                  name="rainfall"
+                  value={form.rainfall}
+                  onChange={handleChange}
+                  className="input-field py-1.5 text-xs af-mono"
+                />
+              </div>
+              <div>
+                <label className="label text-[11px] mb-1">{t('yield.temperature', 'Temp (°C)')}</label>
+                <input
+                  type="number"
+                  name="temperature"
+                  value={form.temperature}
+                  onChange={handleChange}
+                  className="input-field py-1.5 text-xs af-mono"
+                />
+              </div>
+              <div>
+                <label className="label text-[11px] mb-1">{t('yield.humidity', 'Humidity (%)')}</label>
+                <input
+                  type="number"
+                  name="humidity"
+                  value={form.humidity}
+                  onChange={handleChange}
+                  className="input-field py-1.5 text-xs af-mono"
+                />
+              </div>
+              <div>
+                <label className="label text-[11px] mb-1">{t('yield.fertilizer', 'Fertilizer (kg)')}</label>
+                <input
+                  type="number"
+                  name="fertilizerUsed"
+                  value={form.fertilizerUsed}
+                  onChange={handleChange}
+                  className="input-field py-1.5 text-xs af-mono"
+                />
+              </div>
+              <div>
+                <label className="label text-[11px] mb-1">{t('yield.historicalBaseline', 'Historical (kg)')}</label>
+                <input
+                  type="number"
+                  name="historicalYield"
+                  value={form.historicalYield}
+                  onChange={handleChange}
+                  className="input-field py-1.5 text-xs af-mono"
                 />
               </div>
             </div>
-            {[
-              { name: 'nitrogen', label: t('yield.nitrogen'), unit: 'kg/ha', max: '200' },
-              { name: 'phosphorus', label: t('yield.phosphorus'), unit: 'kg/ha', max: '100' },
-              { name: 'potassium', label: t('yield.potassium'), unit: 'kg/ha', max: '120' },
-              { name: 'rainfall', label: t('yield.rainfall'), unit: 'mm', max: '2000' },
-              { name: 'temperature', label: t('yield.temperature'), unit: '°C', max: '45' },
-              { name: 'humidity', label: t('yield.humidity'), unit: '%', max: '100' },
-              {
-                name: 'fertilizerUsed',
-                label: t('yield.fertilizerUsed'),
-                unit: 'kg/ha',
-                max: '400',
-              },
-              {
-                name: 'historicalYield',
-                label: t('yield.historicalYield'),
-                unit: 'kg/ha',
-                max: '10000',
-              },
-            ].map((field) => (
-              <div key={field.name}>
-                <label className="label">
-                  {field.label} <span className="text-gray-400 font-normal">({field.unit})</span>
-                </label>
-                <input
-                  type="number"
-                  name={field.name}
-                  value={form[field.name as keyof typeof form]}
-                  onChange={handleChange}
-                  max={field.max}
-                  min="0"
-                  className="input-field"
-                />
-              </div>
-            ))}
           </div>
 
           <button
-            onClick={handlePredict}
+            type="submit"
             disabled={loading}
-            className="btn-primary w-full mt-5 py-3 text-base"
+            className="btn-primary w-full py-2.5 text-xs font-bold flex items-center justify-center gap-2"
           >
-            {loading ? (
-              <span className="flex items-center justify-center gap-2">
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                {t('yield.runningModel', 'Running AI Model...')}
-              </span>
-            ) : (
-              <span className="flex items-center justify-center gap-2">
-                <TrendingUp size={18} /> {t('yield.predictYield')}
-              </span>
-            )}
+            {loading ? <Loader2 size={14} className="animate-spin" /> : <TrendingUp size={14} />}
+            <span>{t('yield.predictButton', 'Predict Yield')}</span>
           </button>
-        </div>
+        </form>
 
-        {/* Radar Chart */}
-        <div className="card glass-gold flex flex-col border-gold-200 dark:border-gold-900/40">
-          <h3 className="section-header mb-3 text-gold-700 dark:text-gold-400">{t('yield.nutrientProfile', 'Nutrient Profile')}</h3>
-          <ResponsiveContainer width="100%" height={220}>
-            <RadarChart data={radarData}>
-              <PolarGrid stroke={isDark ? '#4b5563' : '#e5e7eb'} />
-              <PolarAngleAxis
-                dataKey="subject"
-                tick={{ fontSize: 11, fill: isDark ? '#9ca3af' : '#6b7280' }}
-              />
-              <Radar
-                name="Soil"
-                dataKey="value"
-                stroke="#f59e0b"
-                fill="#f59e0b"
-                fillOpacity={0.2}
-                strokeWidth={2.5}
-              />
-            </RadarChart>
-          </ResponsiveContainer>
-
-          {result && (
-            <div
-              className={`mt-4 p-5 rounded-2xl border-b-4 shadow-xl transition-all animate-scale-in ${
-                result.risk === 'Low'
-                  ? 'border-primary-500 bg-white dark:bg-gray-800'
-                  : result.risk === 'Medium'
-                    ? 'border-amber-500 bg-white dark:bg-gray-800'
-                    : 'border-red-500 bg-white dark:bg-gray-800'
-              }`}
-            >
-              <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-1">
-                {t('yield.predictedYield')}
-              </p>
-              <p className="text-4xl font-extrabold text-gray-900 dark:text-white font-display">
-                {result.predicted.toLocaleString()}
-                <span className="text-sm font-normal text-gray-500 ml-1">kg/ha</span>
-              </p>
-              <div className="flex items-center gap-3 mt-3">
-                <span
-                  className={`badge py-1 px-3 ${result.risk === 'Low' ? 'badge-green' : result.risk === 'Medium' ? 'badge-gold' : 'badge-red'}`}
-                >
-                  {result.risk} Risk
-                </span>
-                <span
-                  className={`flex items-center gap-1 text-sm font-bold ${Number(result.improvement) >= 0 ? 'text-primary-600 dark:text-primary-400' : 'text-red-500'}`}
-                >
-                  {Number(result.improvement) >= 0 ? <TrendingUp size={14} /> : null}
-                  {Number(result.improvement) >= 0 ? '+' : ''}
-                  {result.improvement}%
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* AI Suggestions */}
-      {result && (
-        <div className="card animate-slide-up">
-          <h3 className="section-header mb-4 flex items-center gap-2">
-            <Lightbulb size={18} className="text-yellow-500" />
-            {t('yield.suggestions')}
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {suggestions.map((s: string, i: number) => (
-              <div
-                key={i}
-                className="flex items-start gap-3 p-3 bg-gray-50 dark:bg-gray-700/50 rounded-xl"
-              >
-                <CheckCircle size={16} className="text-primary-500 flex-shrink-0 mt-0.5" />
-                <p className="text-sm text-gray-700 dark:text-gray-300">{s}</p>
-              </div>
-            ))}
+        {/* COMPONENT 3: Nutrient & Weather Profile Radar (4 cols) */}
+        <div className="lg:col-span-4 af-panel p-4 flex flex-col">
+          <h2 className="text-sm font-bold text-[var(--af-text)] af-display mb-1">
+            {t('yield.nutrientProfile', 'Nutrient & Weather Profile')}
+          </h2>
+          <div className="flex-1 min-h-[250px] flex items-center justify-center">
+            <ResponsiveContainer width="100%" height={260}>
+              <RadarChart data={radarData} outerRadius="74%">
+                <PolarGrid stroke={gridColor} />
+                <PolarAngleAxis dataKey="subject" tick={{ fontSize: 11, fill: tickColor }} />
+                <Radar
+                  dataKey="value"
+                  stroke="#2ea06b"
+                  fill="#2ea06b"
+                  fillOpacity={0.28}
+                  strokeWidth={2}
+                />
+              </RadarChart>
+            </ResponsiveContainer>
           </div>
         </div>
-      )}
+
+        {/* COMPONENTS 4 & 5: Prediction Result + Actionable Suggestions (3 cols) */}
+        <div className="lg:col-span-3 flex flex-col gap-3.5">
+          {/* Component 4: Result & Risk Card */}
+          <div className="af-panel p-4 flex flex-col justify-between gap-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[var(--af-text)] af-display">
+                {t('yield.predictedYield', 'Predicted Yield')}
+              </h2>
+              {activeResult && <CheckCircle size={15} className="text-emerald-500 shrink-0" />}
+            </div>
+
+            {activeResult ? (
+              <div className="space-y-2">
+                <p className="text-2xl font-bold af-display af-mono text-[var(--af-text)]">
+                  {activeResult.predicted.toLocaleString()}{' '}
+                  <span className="text-xs font-medium text-[var(--af-text-muted)]">kg</span>
+                </p>
+                <div className="flex items-center justify-between text-xs pt-1 border-t border-[var(--af-border)]">
+                  <span className="text-[var(--af-text-muted)]">
+                    {t('yield.vsBaseline', 'vs Baseline')}
+                  </span>
+                  <span
+                    className={`font-bold af-mono ${activeDelta >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}
+                  >
+                    {activeDelta > 0 ? '+' : ''}
+                    {activeResult.improvement}%
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[var(--af-text-muted)]">
+                    {t('yield.riskLabel', 'Yield Risk')}
+                  </span>
+                  <span
+                    className={`font-bold px-2 py-0.5 rounded-full text-[10px] ${
+                      activeResult.risk === 'High'
+                        ? 'bg-rose-500/15 text-rose-500'
+                        : activeResult.risk === 'Medium'
+                          ? 'bg-amber-500/15 text-amber-500'
+                          : 'bg-emerald-500/15 text-emerald-500'
+                    }`}
+                  >
+                    {riskLabel}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-[var(--af-text-muted)] leading-relaxed py-2">
+                {t(
+                  'yield.runPrompt',
+                  'Adjust crop and NPK parameters, then click Predict to see yield projection and risk.'
+                )}
+              </p>
+            )}
+          </div>
+
+          {/* Component 5: Actionable Suggestions Card */}
+          <div className="af-panel p-4 flex-1 flex flex-col gap-2">
+            <h2 className="text-sm font-bold text-[var(--af-text)] af-display flex items-center gap-1.5">
+              <Lightbulb size={14} className="text-amber-500 shrink-0" />
+              <span>{t('yield.suggestions', 'Recommendations')}</span>
+            </h2>
+            <ul className="space-y-2 text-xs text-[var(--af-text-muted)] leading-relaxed">
+              {(activeResult?.suggestions || defaultSuggestions()).slice(0, 3).map((tip, idx) => (
+                <li key={idx} className="af-tile p-2">
+                  {tip}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

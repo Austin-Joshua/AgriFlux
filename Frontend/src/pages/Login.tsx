@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Eye, EyeOff, User, Lock, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, User, Lock, AlertCircle, LogIn } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
 import { useAuth, UserRole } from '../context/AuthContext';
@@ -14,28 +14,24 @@ const DEMO_ACCOUNTS = {
     password: 'password123',
     roleLabelKey: 'auth.roleFarmer',
     roleFallback: 'Farmer',
-    badge: '🌾',
   },
   agronomist: {
     identifier: 'agronomist@agriflux.com',
     password: 'agro123',
     roleLabelKey: 'auth.roleAgronomist',
     roleFallback: 'Agronomist',
-    badge: '🔬',
   },
   admin: {
     identifier: 'admin@agriflux.com',
     password: 'admin123',
     roleLabelKey: 'auth.roleAdmin',
     roleFallback: 'Admin',
-    badge: '🛡️',
   },
 };
 
 const Login: React.FC = () => {
-  const { t } = useTranslation();
-  const { login, loginWithProvider, isLoading, requiresOnboarding, isAuthenticated, user } =
-    useAuth();
+  const { t, i18n } = useTranslation();
+  const { login, loginWithProvider, isLoading, requiresOnboarding } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -46,7 +42,6 @@ const Login: React.FC = () => {
   const [error, setError] = useState('');
   const [socialLoading, setSocialLoading] = useState<string | null>(null);
 
-  // Safe deep link redirect path helper (preserves target while defeating CWE-601 open redirects)
   const getSafeRedirect = useCallback(
     (userRole: string): string => {
       const stateObj = location.state as { from?: { pathname?: string } } | null;
@@ -78,13 +73,10 @@ const Login: React.FC = () => {
     [location.state]
   );
 
-  // Safe identifier pre-fill from redirect params (e.g. following registration)
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const prefillUser = params.get('identifier');
-    if (prefillUser) {
-      setIdentifier(prefillUser);
-    }
+    if (prefillUser) setIdentifier(prefillUser);
   }, [location.search]);
 
   const handleRoleSelect = (role: UserRole) => {
@@ -109,7 +101,6 @@ const Login: React.FC = () => {
       navigate(getSafeRedirect(role));
     } catch {
       setError(t('auth.invalidCredentials', 'Invalid credentials. Please verify your email/phone and password.'));
-      toast.error(t('auth.invalidCredentials', 'Invalid credentials. Please try again.'));
     }
   };
 
@@ -130,63 +121,33 @@ const Login: React.FC = () => {
   };
 
   return (
-    <div className="w-full h-full flex flex-col justify-center">
+    <div className="w-full">
       <SEO title={t('auth.login', 'Sign In')} />
 
-      {/* Mobile Branding Logo */}
-      <Link
-        to="/"
-        id="login-mobile-logo-link"
-        className="lg:hidden inline-flex items-center gap-2.5 mb-5 group cursor-pointer w-fit"
-        title={t('common.backToHome', 'Back to Home')}
-      >
-        <div className="w-9 h-9 rounded-xl overflow-hidden shadow-sm shadow-primary-500/20 group-hover:scale-105 transition-transform flex-shrink-0">
-          <img src={logo} alt="AgriFlux Logo" className="h-full w-full object-cover" />
-        </div>
-        <div className="flex flex-col text-left">
-          <span className="text-base font-black text-gray-900 dark:text-white leading-none tracking-tight">
-            Agri<span className="text-primary-600 dark:text-primary-400">Flux</span>
-          </span>
-          <span className="text-[9px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mt-0.5">
-            {t('common.intelligencePlatform', 'Intelligence Platform')}
-          </span>
-        </div>
+      {/* Mobile Branding */}
+      <Link to="/" className="lg:hidden inline-flex items-center gap-2.5 mb-6">
+        <img
+          src={logo}
+          alt="AgriFlux"
+          className="w-8 h-8 rounded-xl object-cover border border-[var(--af-auth-border)]"
+        />
+        <span className="af-display text-lg font-semibold text-[var(--af-auth-text)]">AgriFlux</span>
       </Link>
 
-      {/* Header */}
       <div className="mb-6">
-        <h2 className="text-3xl font-black text-gray-900 dark:text-white font-display tracking-tight">
-          {t('auth.welcomeBack', 'Welcome Back')} 👋
+        <h2 className="af-display text-3xl font-semibold text-[var(--af-auth-text)]">
+          {t('auth.login', 'Sign In')}
         </h2>
-        <p className="text-gray-500 dark:text-gray-400 mt-1.5 text-xs sm:text-sm">
+        <p className="text-sm text-[var(--af-auth-muted)] mt-1.5">
           {t('auth.loginSubtitle', 'Sign in to access your farm intelligence and advisory')}
         </p>
       </div>
 
-      {/* Existing Session Notice (if user already has an active session, allow 1-click return while keeping login form accessible) */}
-      {isAuthenticated && user && (
-        <div className="mb-4 p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl flex items-center justify-between text-xs animate-fade-in shadow-xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-            <span className="text-emerald-800 dark:text-emerald-200 truncate">
-              {t('auth.signedInAs', 'Active session')}: <strong>{user.name}</strong> ({user.role})
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate(getSafeRedirect(user.role))}
-            className="text-emerald-700 dark:text-emerald-300 font-bold hover:underline shrink-0 ml-2"
-          >
-            {t('auth.continueToWorkspace', 'Go to Workspace →')}
-          </button>
-        </div>
-      )}
-
-      {/* Simple Role Selector Tabs */}
+      {/* Role quick-select tabs */}
       <div
         role="tablist"
         aria-label={t('admin.role', 'User Account Role')}
-        className="flex gap-1.5 bg-gray-100 dark:bg-gray-800/80 rounded-2xl p-1 mb-5 border border-gray-200/60 dark:border-white/5"
+        className="flex gap-1.5 rounded-full p-1 mb-5 bg-[var(--af-auth-surface-muted)] border border-[var(--af-auth-border)]"
       >
         {(['farmer', 'agronomist', 'admin'] as const).map((role) => {
           const acc = DEMO_ACCOUNTS[role];
@@ -199,52 +160,50 @@ const Login: React.FC = () => {
               aria-selected={isSelected}
               type="button"
               onClick={() => handleRoleSelect(role)}
-              className={`flex-1 py-2.5 px-3 min-h-[44px] rounded-xl text-xs font-bold transition-all duration-200 flex items-center justify-center gap-1.5 ${
+              className={`flex-1 py-2 px-3 min-h-[38px] rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
                 isSelected
-                  ? 'bg-primary-600 text-white shadow-md shadow-primary-600/20'
-                  : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                  ? 'bg-[var(--af-auth-tab-active-bg)] text-[var(--af-auth-tab-active-text)] shadow-sm'
+                  : 'text-[var(--af-auth-muted)] hover:text-[var(--af-auth-text)]'
               }`}
             >
-              <span>{acc.badge}</span>
-              <span>{t(acc.roleLabelKey, acc.roleFallback)}</span>
+              {role === 'admin' && i18n.language?.startsWith('en')
+                ? 'Admin'
+                : t(acc.roleLabelKey, acc.roleFallback)}
             </button>
           );
         })}
       </div>
 
-      {/* Error Alert */}
       {error && (
         <div
           role="alert"
           aria-live="polite"
-          className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl flex items-center gap-2 text-red-600 dark:text-red-400 text-xs font-medium"
+          className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/35 border border-red-200 dark:border-red-800/60 flex items-center gap-2 text-red-700 dark:text-red-300 text-xs font-medium"
         >
-          <AlertCircle size={15} className="flex-shrink-0" />
+          <AlertCircle size={15} className="shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Login Form */}
       <form onSubmit={handleSubmit} className="space-y-4" autoComplete="off">
-        {/* Email or Phone Input */}
         <div className="space-y-1.5">
           <label
             htmlFor="identifier-input"
-            className="text-xs font-bold text-gray-700 dark:text-gray-300 ml-1 block cursor-pointer"
+            className="text-xs font-semibold text-[var(--af-auth-text)] block"
           >
             {t('auth.emailOrPhone', 'Email or Phone Number')}
           </label>
-          <div className="relative group">
+          <div className="relative">
             <User
               size={16}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500 transition-colors"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]"
             />
             <input
               id="identifier-input"
               type="text"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              className="input-field pl-10 h-11 bg-white/60 dark:bg-gray-900/40 border-gray-200 dark:border-white/10 hover:border-primary-400 transition-all text-xs sm:text-sm w-full rounded-xl"
+              className="af-auth-input pl-10 pr-3 h-11"
               placeholder={t('auth.emailOrPhonePlaceholder', 'e.g. farmer@agriflux.com or 9876543210')}
               autoComplete="username"
               required
@@ -252,33 +211,32 @@ const Login: React.FC = () => {
           </div>
         </div>
 
-        {/* Password Input */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between px-1">
+          <div className="flex items-center justify-between">
             <label
               htmlFor="password-input"
-              className="text-xs font-bold text-gray-700 dark:text-gray-300 block cursor-pointer"
+              className="text-xs font-semibold text-[var(--af-auth-text)] block"
             >
               {t('auth.password', 'Password')}
             </label>
             <Link
               to="/forgot-password"
-              className="text-xs text-primary-600 dark:text-primary-400 font-semibold hover:underline"
+              className="text-xs font-semibold af-auth-link hover:underline"
             >
               {t('auth.forgotPassword', 'Forgot Password?')}
             </Link>
           </div>
-          <div className="relative group">
+          <div className="relative">
             <Lock
               size={16}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500 transition-colors"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]"
             />
             <input
               id="password-input"
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="input-field pl-10 pr-10 h-11 bg-white/60 dark:bg-gray-900/40 border-gray-200 dark:border-white/10 hover:border-primary-400 transition-all text-xs sm:text-sm w-full rounded-xl"
+              className="af-auth-input pl-10 pr-10 h-11"
               placeholder="••••••••"
               autoComplete="current-password"
               required
@@ -286,7 +244,7 @@ const Login: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)] hover:text-[var(--af-auth-text)] p-1"
               aria-label={showPassword ? t('auth.hidePassword', 'Hide password') : t('auth.showPassword', 'Show password')}
               aria-pressed={showPassword}
             >
@@ -295,41 +253,42 @@ const Login: React.FC = () => {
           </div>
         </div>
 
-        {/* Single Primary Sign In Button */}
         <button
           id="login-submit"
           type="submit"
           disabled={isLoading}
-          className="btn-primary w-full h-11 text-xs sm:text-sm font-bold uppercase tracking-wider shadow-lg shadow-primary-500/15 mt-2 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+          className="af-auth-btn-primary w-full h-11 text-sm flex items-center justify-center gap-2 mt-2 disabled:opacity-60"
         >
           {isLoading ? (
             <>
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
               <span>{t('auth.authenticating', 'Signing in...')}</span>
             </>
           ) : (
-            <span>{t('auth.login', 'Sign In')}</span>
+            <>
+              <LogIn size={16} />
+              <span>{t('auth.login', 'Sign In')}</span>
+            </>
           )}
         </button>
       </form>
 
-      {/* Google Sign In */}
       <div className="mt-6">
-        <div className="relative flex items-center gap-4 mb-4">
-          <div className="flex-1 h-px bg-gray-200 dark:bg-white/10" />
-          <span className="text-[11px] text-gray-400 uppercase tracking-wider font-semibold leading-none">
+        <div className="relative flex items-center gap-3 mb-4">
+          <div className="flex-1 h-px bg-[var(--af-auth-border)]" />
+          <span className="text-[11px] text-[var(--af-auth-muted)] uppercase tracking-wider font-medium">
             {t('auth.orContinueWith', 'or continue with')}
           </span>
-          <div className="flex-1 h-px bg-gray-200 dark:bg-white/10" />
+          <div className="flex-1 h-px bg-[var(--af-auth-border)]" />
         </div>
         <button
           type="button"
           onClick={handleGoogleLogin}
           disabled={!!socialLoading || isLoading}
-          className="w-full flex items-center justify-center gap-2.5 h-11 border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-750 text-gray-700 dark:text-gray-200 font-semibold text-xs sm:text-sm shadow-xs hover:shadow-sm transition-all active:scale-[0.99]"
+          className="af-auth-btn-secondary w-full h-11 text-xs sm:text-sm flex items-center justify-center gap-2.5 disabled:opacity-60"
         >
           {socialLoading === 'google' ? (
-            <div className="w-4 h-4 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+            <div className="w-4 h-4 border-2 border-[#477a46] border-t-transparent rounded-full animate-spin" />
           ) : (
             <GoogleIcon />
           )}
@@ -337,15 +296,14 @@ const Login: React.FC = () => {
         </button>
       </div>
 
-      {/* Footer */}
-      <p className="mt-6 text-center text-xs sm:text-sm text-gray-500 dark:text-gray-400">
+      <p className="mt-6 text-center text-xs sm:text-sm text-[var(--af-auth-muted)]">
         {t('auth.noAccount', "Don't have an account?")}{' '}
         <Link
           id="login-register-link"
           to="/register"
-          className="text-primary-600 dark:text-primary-400 font-bold hover:underline ml-1"
+          className="af-auth-link font-semibold hover:underline ml-1"
         >
-          {t('auth.createAccount', 'Create Account')}
+          {t('auth.createAccount', 'Sign Up')}
         </Link>
       </p>
     </div>

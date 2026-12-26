@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import {
   AreaChart,
   Area,
@@ -25,69 +26,15 @@ import {
   UserCheck,
   Zap,
   Target,
-  ArrowUpRight,
-  ArrowDownRight,
-  ArrowRight,
   Sprout,
-  Leaf,
+  FlaskConical,
+  ArrowRight,
+  ClipboardCheck,
+  Flag,
 } from 'lucide-react';
 import axios from 'axios';
 import { API_URL } from '../config';
 import { toast } from 'react-toastify';
-
-const StatCard: React.FC<{
-  title: string;
-  value: string;
-  change: string;
-  positive?: boolean;
-  icon: React.ReactNode;
-  color: string;
-  bgColor: string;
-  onClick?: () => void;
-  accentColor: string;
-}> = ({ title, value, change, positive = true, icon, color, bgColor, onClick, accentColor }) => {
-  const { t } = useTranslation();
-
-  return (
-    <div
-      className="card-clickable group border-b-2 border-transparent hover:border-primary-500 p-3 sm:p-4 md:p-5"
-      onClick={onClick}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => e.key === 'Enter' && onClick && onClick()}
-    >
-      <div
-        className="absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none shadow-glow-green"
-        style={{ background: `linear-gradient(135deg, ${accentColor}10 0%, transparent 60%)` }}
-      />
-      <div className="flex items-start justify-between gap-1 mb-2">
-        <div
-          className={`w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 ${bgColor} rounded-lg sm:rounded-xl flex items-center justify-center shadow-sm flex-shrink-0 group-hover:scale-110 transition-transform duration-300 [&>svg]:w-4 [&>svg]:h-4 sm:[&>svg]:w-5 sm:[&>svg]:h-5 md:[&>svg]:w-[22px] md:[&>svg]:h-[22px]`}
-        >
-          {icon}
-        </div>
-        <div className="flex flex-col items-end gap-0.5 min-w-0">
-          <span
-            className={`flex items-center justify-end gap-0.5 text-[11px] sm:text-xs md:text-sm font-bold tracking-tight text-right ${positive ? 'text-primary-600 dark:text-primary-400' : 'text-red-500'}`}
-          >
-            {positive ? (
-              <ArrowUpRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 flex-shrink-0" />
-            ) : (
-              <ArrowDownRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 md:w-4 md:h-4 flex-shrink-0" />
-            )}
-            <span className="truncate">{change}</span>
-          </span>
-          <span className="hidden sm:flex text-[9px] md:text-[10px] text-gray-400 group-hover:text-primary-500 items-center gap-0.5 transition-colors duration-200">
-            {t('common.viewDetails', 'View details')}{' '}
-            <ArrowRight size={9} className="group-hover:translate-x-0.5 transition-transform" />
-          </span>
-        </div>
-      </div>
-      <p className="text-gray-500 dark:text-gray-400 text-xs sm:text-sm font-medium mb-0.5 sm:mb-1 truncate">{title}</p>
-      <p className={`text-lg sm:text-xl md:text-2xl font-bold ${color} font-display truncate`}>{value}</p>
-    </div>
-  );
-};
 
 interface FieldReviewItem {
   _id?: string;
@@ -142,43 +89,44 @@ interface Consultation {
   status: 'pending' | 'confirmed' | 'cancelled';
 }
 
+interface SoilReportRow {
+  farm: string;
+  farmer: string;
+  pH: number;
+  N: 'Low' | 'Adequate' | 'High';
+  P: 'Low' | 'Adequate' | 'High';
+  K: 'Low' | 'Adequate' | 'High';
+  salinity: number;
+  status: 'Healthy' | 'Review' | 'Action Required';
+  date: string;
+}
+
 const AgronomistDashboard: React.FC = () => {
   const { t } = useTranslation();
   const { user, token } = useAuth();
+  const { isDark } = useTheme();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const tabParam = searchParams.get('tab');
-  const initialTab =
-    tabParam === 'consultations' || tabParam === 'fieldVisits'
-      ? 'fieldVisits'
-      : tabParam === 'fieldDecisions'
-        ? 'fieldDecisions'
-        : tabParam === 'soilReports'
-          ? 'soilReports'
-          : tabParam === 'advisory'
-            ? 'advisory'
-            : 'overview';
+  const resolveTab = (
+    raw: string | null
+  ): 'overview' | 'soilAdvisory' | 'fieldVisits' | 'fieldDecisions' => {
+    if (raw === 'consultations' || raw === 'fieldVisits') return 'fieldVisits';
+    if (raw === 'fieldDecisions') return 'fieldDecisions';
+    if (raw === 'soilReports' || raw === 'advisory') return 'soilAdvisory';
+    return 'overview';
+  };
 
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'soilReports' | 'fieldVisits' | 'fieldDecisions' | 'advisory'
-  >(initialTab);
+    'overview' | 'soilAdvisory' | 'fieldVisits' | 'fieldDecisions'
+  >(() => resolveTab(tabParam));
 
   useEffect(() => {
-    if (tabParam === 'consultations' || tabParam === 'fieldVisits') {
-      setActiveTab('fieldVisits');
-    } else if (tabParam === 'fieldDecisions') {
-      setActiveTab('fieldDecisions');
-    } else if (tabParam === 'soilReports') {
-      setActiveTab('soilReports');
-    } else if (tabParam === 'advisory') {
-      setActiveTab('advisory');
-    } else if (tabParam === 'overview') {
-      setActiveTab('overview');
-    }
+    setActiveTab(resolveTab(tabParam));
   }, [tabParam]);
 
-  const handleTabSelect = (
-    tab: 'overview' | 'soilReports' | 'fieldVisits' | 'fieldDecisions' | 'advisory'
+  const navigateTab = (
+    tab: 'overview' | 'soilAdvisory' | 'fieldVisits' | 'fieldDecisions'
   ) => {
     setActiveTab(tab);
     setSearchParams(
@@ -188,20 +136,22 @@ const AgronomistDashboard: React.FC = () => {
           ? { tab: 'consultations' }
           : tab === 'fieldDecisions'
             ? { tab: 'fieldDecisions' }
-            : { tab }
+            : { tab: 'soilReports' }
     );
   };
+
+  const [advisoryAudience, setAdvisoryAudience] = useState('all');
   const [advisoryText, setAdvisoryText] = useState('');
-  const [sentAdvisories, setSentAdvisories] = useState<{ to: string; msg: string; time: string }[]>(
-    []
-  );
+  const [sentAdvisories, setSentAdvisories] = useState<
+    { to: string; msg: string; time: string }[]
+  >([]);
   const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [loadingConsultations, setLoadingConsultations] = useState(false);
 
-  // Field Decision Reviews State
   const [reviews, setReviews] = useState<FieldReviewItem[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(false);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [selectedReviewId, setSelectedReviewId] = useState<string | null>(null);
   const [submittingReview, setSubmittingReview] = useState<string | null>(null);
 
   const fetchReviews = useCallback(async () => {
@@ -212,19 +162,21 @@ const AgronomistDashboard: React.FC = () => {
       });
       if (res.data?.success && Array.isArray(res.data.data)) {
         setReviews(res.data.data);
+        const firstPending = res.data.data.find((r: FieldReviewItem) => !r.agronomistReview);
+        setSelectedReviewId((prev) => prev || firstPending?.recommendationId || null);
       }
-    } catch (err) {
-      console.warn('Could not fetch agronomist reviews:', err);
+    } catch {
+      // Quietly keep previous state when review endpoint is unreachable
     } finally {
       setLoadingReviews(false);
     }
   }, [token]);
 
   useEffect(() => {
-    if (activeTab === 'fieldDecisions') {
+    if (token) {
       fetchReviews();
     }
-  }, [activeTab, fetchReviews]);
+  }, [token, fetchReviews]);
 
   const handleReviewDecision = async (
     recommendationId: string,
@@ -239,11 +191,17 @@ const AgronomistDashboard: React.FC = () => {
         { headers: token ? { Authorization: `Bearer ${token}` } : {} }
       );
       if (res.data?.success) {
-        toast.success(`Decision successfully marked as '${status}'!`);
+        toast.success(
+          status === 'endorsed'
+            ? t('agronomist.endorseDecision', 'Decision endorsed')
+            : status === 'revision_requested'
+              ? t('agronomist.requestRevision', 'Revision requested')
+              : t('agronomist.inspectionRequired', 'Field inspection flagged')
+        );
         fetchReviews();
       }
     } catch {
-      toast.error('Failed to submit review.');
+      toast.error(t('common.error', 'Failed to submit review.'));
     } finally {
       setSubmittingReview(null);
     }
@@ -260,8 +218,8 @@ const AgronomistDashboard: React.FC = () => {
         if (res.data.success && Array.isArray(res.data.data)) {
           apiData = res.data.data;
         }
-      } catch (error) {
-        console.warn('API consultations fetch fallback to local store:', error);
+      } catch {
+        // Fallback to locally stored consultations in offline preview
       }
     }
     const local = JSON.parse(localStorage.getItem('agriflux_local_consultations') || '[]');
@@ -278,24 +236,23 @@ const AgronomistDashboard: React.FC = () => {
           .patch(
             `${API_URL}/consultations/${id}/status`,
             { status: newStatus },
-            {
-              headers: { Authorization: `Bearer ${token}` },
-            }
+            { headers: { Authorization: `Bearer ${token}` } }
           )
           .catch(() => {});
       }
-      // Update local storage if present
       const local = JSON.parse(localStorage.getItem('agriflux_local_consultations') || '[]');
       const updatedLocal = local.map((c: Consultation) =>
         c._id === id ? { ...c, status: newStatus } : c
       );
       localStorage.setItem('agriflux_local_consultations', JSON.stringify(updatedLocal));
-
-      // Update state
       setConsultations((prev) => prev.map((c) => (c._id === id ? { ...c, status: newStatus } : c)));
-      toast.success(`Consultation successfully ${newStatus}!`);
+      toast.success(
+        newStatus === 'confirmed'
+          ? t('agronomist.statusConfirmed', 'Confirmed')
+          : t('agronomist.statusCancelled', 'Cancelled')
+      );
     } catch {
-      toast.error('Failed to update consultation status.');
+      toast.error(t('common.error', 'Failed to update consultation status.'));
     }
   };
 
@@ -315,12 +272,12 @@ const AgronomistDashboard: React.FC = () => {
   ];
 
   const caseData = [
-    { name: t('common.resolved'), value: 68, color: '#22c55e' },
-    { name: t('common.active'), value: 24, color: '#3b82f6' },
-    { name: t('common.pending'), value: 8, color: '#f59e0b' },
+    { name: t('common.resolved', 'Resolved'), value: 68, color: '#2ea06b' },
+    { name: t('common.active', 'Active'), value: 24, color: '#3b82f6' },
+    { name: t('common.pending', 'Pending'), value: 8, color: '#e9a93b' },
   ];
 
-  const soilReports = [
+  const soilReports: SoilReportRow[] = [
     {
       farm: 'Green Valley Farm',
       farmer: 'Ravi Kumar',
@@ -367,42 +324,144 @@ const AgronomistDashboard: React.FC = () => {
     },
   ];
 
+  const translateLevel = (lvl: 'Low' | 'Adequate' | 'High') =>
+    lvl === 'Low'
+      ? t('agronomist.levelLow', 'Low')
+      : lvl === 'Adequate'
+        ? t('agronomist.levelAdequate', 'Adequate')
+        : t('agronomist.levelHigh', 'High');
+
+  const translateSoilStatus = (status: SoilReportRow['status']) =>
+    status === 'Healthy'
+      ? t('agronomist.soilHealthy', 'Healthy')
+      : status === 'Review'
+        ? t('agronomist.soilReview', 'Review')
+        : t('agronomist.soilActionRequired', 'Action Required');
+
   const diseaseAlerts = [
-    { crop: 'Tomato', disease: 'Early Blight', farms: 3, severity: 'High', region: 'Karnataka' },
-    { crop: 'Wheat', disease: 'Rust Fungus', farms: 7, severity: 'Medium', region: 'Punjab' },
-    { crop: 'Cotton', disease: 'Bollworm', farms: 2, severity: 'High', region: 'Telangana' },
-    { crop: 'Rice', disease: 'Blast', farms: 5, severity: 'Medium', region: 'West Bengal' },
+    {
+      cropKey: 'crops.Tomato',
+      cropFallback: 'Tomato',
+      diseaseKey: 'agronomist.diseaseEarlyBlight',
+      diseaseFallback: 'Early Blight',
+      farms: 3,
+      severity: 'High' as const,
+      region: 'Karnataka',
+    },
+    {
+      cropKey: 'crops.Wheat',
+      cropFallback: 'Wheat',
+      diseaseKey: 'agronomist.diseaseRustFungus',
+      diseaseFallback: 'Rust Fungus',
+      farms: 7,
+      severity: 'Medium' as const,
+      region: 'Punjab',
+    },
+    {
+      cropKey: 'crops.Cotton',
+      cropFallback: 'Cotton',
+      diseaseKey: 'agronomist.diseaseBollworm',
+      diseaseFallback: 'Bollworm',
+      farms: 2,
+      severity: 'High' as const,
+      region: 'Telangana',
+    },
+    {
+      cropKey: 'crops.Rice',
+      cropFallback: 'Rice',
+      diseaseKey: 'agronomist.diseaseBlast',
+      diseaseFallback: 'Blast',
+      farms: 5,
+      severity: 'Medium' as const,
+      region: 'West Bengal',
+    },
   ];
+
+  const audienceLabel = (key: string) =>
+    key === 'regional'
+      ? t('agronomist.regionalFarmers', 'Regional Farmers')
+      : key === 'crop'
+        ? t('agronomist.cropFarmers', 'Crop-Specific Farmers')
+        : key === 'highRisk'
+          ? t('agronomist.highRiskFarms', 'High-Risk Farms')
+          : `${t('agronomist.allFarmers', 'All Farmers')} (42)`;
 
   const sendAdvisory = () => {
     if (!advisoryText.trim()) return;
     setSentAdvisories((prev) => [
-      { to: t('agronomist.allFarmers'), msg: advisoryText, time: new Date().toLocaleTimeString() },
+      {
+        to: audienceLabel(advisoryAudience),
+        msg: advisoryText.trim(),
+        time: new Date().toLocaleTimeString(),
+      },
       ...prev,
     ]);
-    toast.success('Advisory broadcasted to monitored farmers!');
+    toast.success(
+      t('agronomist.advisorySentToast', 'Advisory broadcasted to monitored farmers!')
+    );
     setAdvisoryText('');
   };
 
+  const prefillAdvisoryFromSoil = (row: SoilReportRow) => {
+    setAdvisoryText(
+      t('agronomist.advisoryPrefill', {
+        defaultValue:
+          'Soil report for {{farm}} ({{farmer}}): pH {{pH}}, N {{N}}, P {{P}}, K {{K}}, salinity {{salinity}} dS/m. Recommended corrective action: ',
+        farm: row.farm,
+        farmer: row.farmer,
+        pH: row.pH,
+        N: translateLevel(row.N),
+        P: translateLevel(row.P),
+        K: translateLevel(row.K),
+        salinity: row.salinity,
+      })
+    );
+    setAdvisoryAudience(row.status === 'Action Required' ? 'highRisk' : 'all');
+  };
+
+  const pendingConsultationsCount = consultations.filter((c) => c.status === 'pending').length;
+  const pendingReviews = reviews.filter((r) => !r.agronomistReview);
+  const pendingReviewsCount = pendingReviews.length;
+  const activeReview =
+    reviews.find((r) => r.recommendationId === selectedReviewId && !r.agronomistReview) ||
+    pendingReviews[0] ||
+    null;
+
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
+  const greetingKey = hour < 12 ? 'goodmorning' : hour < 17 ? 'goodafternoon' : 'goodevening';
+  const greetingFallback =
+    hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
+
+  const chartAxisColor = isDark ? 'rgba(241,236,227,0.65)' : 'rgba(30,41,59,0.72)';
+  const chartGridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
+  const tooltipStyle = {
+    backgroundColor: isDark ? '#1a2234' : '#f8f4ec',
+    border: `1px solid ${isDark ? 'rgba(233,198,110,0.28)' : 'rgba(15,23,42,0.14)'}`,
+    borderRadius: '12px',
+    fontSize: '12px',
+    color: isDark ? '#f1ece3' : '#1e293b',
+  };
 
   return (
-    <div className="space-y-5">
-      {/* Dynamic Contextual Header Based on Selected Agronomist View */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+    <div className="af-dash space-y-4">
+      {/* Compact Contextual Header — No Active Duty / ICAR-TNAU badges & no in-page tabs */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="min-w-0">
           {activeTab === 'overview' && (
             <>
-              <h1 className="page-header">
-                {t(`dashboard.${greeting.toLowerCase().replace(' ', '')}`, greeting)},{' '}
-                <span className="text-gradient font-black">
-                  {user?.name?.split(' ')[0] || user?.name || t('agronomist.specialist', 'Specialist')}
-                </span>{' '}
-                👋
+              <h1 className="page-header truncate">
+                {t(`dashboard.${greetingKey}`, greetingFallback)},{' '}
+                <span className="text-[var(--af-accent)]">
+                  {user?.name?.split(' ')[0] ||
+                    user?.name ||
+                    t('agronomist.specialist', 'Specialist')}
+                </span>
               </h1>
-              <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm font-medium">
-                {t('agronomist.cropDiagnosticsSubtitle', 'Crop diagnostics, consultation triage, and field decision reviews')}
+              <p className="text-xs sm:text-sm text-[var(--af-text-muted)] mt-0.5">
+                {t(
+                  'agronomist.cropDiagnosticsSubtitle',
+                  'Crop diagnostics, consultation triage, and field decision reviews'
+                )}
               </p>
             </>
           )}
@@ -410,11 +469,14 @@ const AgronomistDashboard: React.FC = () => {
           {activeTab === 'fieldDecisions' && (
             <>
               <h1 className="page-header flex items-center gap-2">
-                <span>🎯</span>
-                <span>{t('agronomist.decisionReviewsTitle', 'Field Decisions Review')}</span>
+                <Target size={20} className="text-[var(--af-accent)] shrink-0" />
+                <span>{t('nav.decisionReviews', 'Decision Reviews')}</span>
               </h1>
-              <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm font-medium">
-                {t('agronomist.decisionReviewsSubtitle', 'Agronomic verification, prescription endorsement, and immutable audit gates')}
+              <p className="text-xs sm:text-sm text-[var(--af-text-muted)] mt-0.5">
+                {t(
+                  'agronomist.decisionReviewsSubtitle',
+                  'Agronomic verification, prescription endorsement, and immutable audit gates'
+                )}
               </p>
             </>
           )}
@@ -422,435 +484,381 @@ const AgronomistDashboard: React.FC = () => {
           {activeTab === 'fieldVisits' && (
             <>
               <h1 className="page-header flex items-center gap-2">
-                <span>📅</span>
-                <span>{t('agronomist.consultationsTitle', 'Farmer Consultations')}</span>
+                <Calendar size={20} className="text-[var(--af-accent)] shrink-0" />
+                <span>{t('nav.consultationTriage', 'Consultation & Triage')}</span>
               </h1>
-              <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm font-medium">
-                {t('agronomist.consultationsSubtitle', 'Diagnostic appointment triage, schedule management, and expert video queue')}
+              <p className="text-xs sm:text-sm text-[var(--af-text-muted)] mt-0.5">
+                {t(
+                  'agronomist.consultationsSubtitle',
+                  'Diagnostic appointment triage, schedule management, and expert video queue'
+                )}
               </p>
             </>
           )}
 
-          {activeTab === 'soilReports' && (
+          {activeTab === 'soilAdvisory' && (
             <>
               <h1 className="page-header flex items-center gap-2">
-                <span>🧪</span>
-                <span>{t('agronomist.soilDiagnosticsTitle', 'Soil Diagnostics Review')}</span>
+                <FlaskConical size={20} className="text-[var(--af-accent)] shrink-0" />
+                <span>
+                  {t(
+                    'agronomist.soilAndAdvisoryTitle',
+                    'Soil Diagnostics & Regional Advisory'
+                  )}
+                </span>
               </h1>
-              <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm font-medium">
-                {t('agronomist.soilDiagnosticsSubtitle', 'Laboratory chemistry, Soil Health Card NPK evaluation, and pH balance monitoring')}
-              </p>
-            </>
-          )}
-
-          {activeTab === 'advisory' && (
-            <>
-              <h1 className="page-header flex items-center gap-2">
-                <span>📡</span>
-                <span>{t('agronomist.regionalAdvisoryTitle', 'Regional Advisory Broadcast')}</span>
-              </h1>
-              <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm font-medium">
-                {t('agronomist.regionalAdvisorySubtitle', 'Broadcast verified agronomic advisories, weather warnings, and pest alerts to farmers')}
+              <p className="text-xs sm:text-sm text-[var(--af-text-muted)] mt-0.5">
+                {t(
+                  'agronomist.soilAndAdvisorySubtitle',
+                  'Soil chemistry evaluation linked directly to regional farmer advisories'
+                )}
               </p>
             </>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          {activeTab === 'overview' && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400 text-xs font-bold border border-primary-200 dark:border-primary-700/50">
-              <span className="w-2 h-2 rounded-full bg-primary-500 animate-pulse" />
-              {t('agronomist.activeDuty', 'Active Duty')} · {user?.expertise || 'Field Agronomy'}
-            </span>
-          )}
-          {activeTab === 'fieldDecisions' && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-400 text-xs font-bold border border-purple-200 dark:border-purple-700/50">
-              <span className="w-2 h-2 rounded-full bg-purple-500 animate-pulse" />
-              {reviews.filter((r) => !r.agronomistReview).length || 0} Awaiting Endorsement
-            </span>
-          )}
-          {activeTab === 'fieldVisits' && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 text-xs font-bold border border-blue-200 dark:border-blue-700/50">
-              <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-              {consultations.filter((c) => c.status === 'pending').length || 0} Pending Requests
-            </span>
-          )}
-          {activeTab === 'soilReports' && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-xs font-bold border border-amber-200 dark:border-amber-700/50">
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
-              ICAR-TNAU Standards
-            </span>
-          )}
-          {activeTab === 'advisory' && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 text-xs font-bold border border-emerald-200 dark:border-emerald-700/50">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              Broadcast Channel Live
-            </span>
-          )}
-        </div>
+        {/* Refresh button only on actionable queues */}
+        {activeTab === 'fieldDecisions' && (
+          <button
+            type="button"
+            onClick={fetchReviews}
+            disabled={loadingReviews}
+            className="af-btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 self-start sm:self-auto"
+          >
+            <RotateCw size={14} className={loadingReviews ? 'animate-spin' : ''} />
+            <span>{t('agronomist.refreshQueue', 'Refresh Queue')}</span>
+          </button>
+        )}
+        {activeTab === 'fieldVisits' && (
+          <button
+            type="button"
+            onClick={fetchConsultations}
+            disabled={loadingConsultations}
+            className="af-btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 self-start sm:self-auto"
+          >
+            <RotateCw size={14} className={loadingConsultations ? 'animate-spin' : ''} />
+            <span>{t('common.refresh', 'Refresh')}</span>
+          </button>
+        )}
       </div>
 
-      {/* Tab Navigation Pill Bar */}
-      <div className="overflow-x-auto max-w-full scrollbar-none pb-1">
-        <div
-          role="tablist"
-          aria-label="Management Views"
-          className="flex gap-2 bg-gray-100 dark:bg-gray-800 rounded-xl p-1.5 w-max border border-gray-200/50 dark:border-gray-700/50"
-        >
-          {(
-            ['overview', 'fieldVisits', 'fieldDecisions', 'soilReports', 'advisory'] as const
-          ).map((tab) => (
+      {/* OVERVIEW — 4 Compact Jewel KPI Cards + Split Visits / Alerts / Case Status */}
+      {activeTab === 'overview' && (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <button
-              key={tab}
-              role="tab"
-              aria-selected={activeTab === tab}
-              onClick={() => handleTabSelect(tab)}
-              className={`px-3.5 py-2 min-h-[40px] rounded-lg text-xs sm:text-sm font-bold transition-all ${
-                activeTab === tab
-                  ? 'bg-white dark:bg-gray-700 shadow text-primary-600 dark:text-primary-300'
-                  : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-200'
-              }`}
+              type="button"
+              onClick={() => navigateTab('overview')}
+              className="af-jewel-forest p-3.5 text-left transition-transform hover:-translate-y-0.5"
             >
-              {tab === 'overview'
-                ? `📊 ${t('common.overview', 'Overview')}`
-                : tab === 'fieldVisits'
-                  ? `📅 ${t('agronomist.consultationsTab', 'Consultations')} (${consultations.filter((c) => c.status === 'pending').length || 0})`
-                  : tab === 'fieldDecisions'
-                    ? `🎯 ${t('agronomist.decisionReviewsTab', 'Decision Reviews')} (${reviews.filter((r) => !r.agronomistReview).length || 0})`
-                    : tab === 'soilReports'
-                      ? `🧪 ${t('agronomist.soilDiagnosticsTab', 'Soil Diagnostics')}`
-                      : `📡 ${t('agronomist.regionalAdvisoryTab', 'Regional Advisory')}`}
+              <div className="flex items-center justify-between mb-1.5">
+                <Sprout size={17} className="opacity-90" />
+                <span className="text-[10px] font-semibold opacity-80">
+                  {t('agronomist.thisMonth', '+4 this month')}
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold opacity-80 truncate">
+                {t('agronomist.farmsMonitored', 'Farms Monitored')}
+              </p>
+              <p className="text-xl font-bold af-display af-mono mt-0.5">
+                42{' '}
+                <span className="text-xs font-medium opacity-80">
+                  {t('agronomist.parcels', 'Parcels')}
+                </span>
+              </p>
             </button>
-          ))}
-        </div>
-      </div>
 
-      {/* Stat Cards Grid — Rendered ONLY on Overview Tab */}
-      {activeTab === 'overview' && (
-        <div
-          className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4 animate-slide-up-fade"
-          style={{ animationDelay: '100ms' }}
-        >
-          <StatCard
-            title={t('agronomist.farmsMonitored', 'Farms Monitored')}
-            value={`42 ${t('agronomist.parcels', 'Parcels')}`}
-            change={t('agronomist.thisMonth', '+4 this month')}
-            positive={true}
-            icon={<Sprout size={22} className="text-primary-600" />}
-            color="text-primary-600 dark:text-primary-400"
-            bgColor="bg-primary-100 dark:bg-primary-900/30"
-            accentColor="#22c55e"
-            onClick={() => handleTabSelect('overview')}
-          />
-          <StatCard
-            title={t('nav.consultationsQueue', 'Farmer Consultations')}
-            value={`${consultations.filter((c) => c.status === 'pending').length || 0} ${t('common.pending', 'Pending')}`}
-            change={t('agronomist.triageActive', 'Triage Active')}
-            positive={true}
-            icon={<Calendar size={22} className="text-blue-600" />}
-            color="text-blue-600 dark:text-blue-400"
-            bgColor="bg-blue-100 dark:bg-blue-900/30"
-            accentColor="#3b82f6"
-            onClick={() => handleTabSelect('fieldVisits')}
-          />
-          <StatCard
-            title={t('nav.fieldDecisions', 'Decision Reviews')}
-            value={`${reviews.filter((r) => !r.agronomistReview).length || 0} ${t('agronomist.awaiting', 'Awaiting')}`}
-            change="FAO-56 Gates"
-            positive={true}
-            icon={<Target size={22} className="text-purple-600" />}
-            color="text-purple-600 dark:text-purple-400"
-            bgColor="bg-purple-100 dark:bg-purple-900/30"
-            accentColor="#8b5cf6"
-            onClick={() => handleTabSelect('fieldDecisions')}
-          />
-          <StatCard
-            title={t('agronomist.soilReports', 'Soil Diagnostics')}
-            value={`88/100 ${t('dashboard.optimal', 'Optimal')}`}
-            change={t('agronomist.labCalibrated', 'Lab Calibrated')}
-            positive={true}
-            icon={<Leaf size={22} className="text-earth-600" />}
-            color="text-earth-600 dark:text-earth-400"
-            bgColor="bg-earth-100 dark:bg-earth-900/30"
-            accentColor="#b8823d"
-            onClick={() => handleTabSelect('soilReports')}
-          />
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={() => navigateTab('fieldVisits')}
+              className="af-jewel-blue p-3.5 text-left transition-transform hover:-translate-y-0.5"
+            >
+              <div className="flex items-center justify-between mb-1.5">
+                <Calendar size={17} className="opacity-90" />
+                <span className="text-[10px] font-semibold opacity-80">
+                  {t('agronomist.triageActive', 'Triage Active')}
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold opacity-80 truncate">
+                {t('nav.consultationTriage', 'Consultation & Triage')}
+              </p>
+              <p className="text-xl font-bold af-display af-mono mt-0.5">
+                {pendingConsultationsCount}{' '}
+                <span className="text-xs font-medium opacity-80">
+                  {t('common.pending', 'Pending')}
+                </span>
+              </p>
+            </button>
 
-      {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-2 card">
-            <h3 className="section-header mb-4">{t('agronomist.fieldVisitsTrend')}</h3>
-            <div role="img" aria-label="Weekly field visits trend chart">
-              <ResponsiveContainer width="100%" height={200}>
-                <AreaChart data={visitData}>
-                  <defs>
-                    <linearGradient id="visitGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
-                  <XAxis dataKey="week" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Area
-                    type="monotone"
-                    dataKey="visits"
-                    stroke="#3b82f6"
-                    fill="url(#visitGrad)"
-                    strokeWidth={2}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
+            <button
+              type="button"
+              onClick={() => navigateTab('fieldDecisions')}
+              className="af-jewel-plum p-3.5 text-left transition-transform hover:-translate-y-0.5"
+            >
+              <div className="flex items-center justify-between mb-1.5">
+                <Target size={17} className="opacity-90" />
+                <span className="text-[10px] font-semibold opacity-80">
+                  {t('agronomist.decisionCountLabel', 'Priority Reviews')}
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold opacity-80 truncate">
+                {t('nav.decisionReviews', 'Decision Reviews')}
+              </p>
+              <p className="text-xl font-bold af-display af-mono mt-0.5">
+                {pendingReviewsCount}{' '}
+                <span className="text-xs font-medium opacity-80">
+                  {t('agronomist.awaiting', 'Awaiting')}
+                </span>
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigateTab('soilAdvisory')}
+              className="af-jewel-burgundy p-3.5 text-left transition-transform hover:-translate-y-0.5"
+            >
+              <div className="flex items-center justify-between mb-1.5">
+                <FlaskConical size={17} className="opacity-90" />
+                <span className="text-[10px] font-semibold opacity-80">
+                  {t('agronomist.labCalibrated', 'Lab Calibrated')}
+                </span>
+              </div>
+              <p className="text-[11px] font-semibold opacity-80 truncate">
+                {t('nav.soilAndAdvisory', 'Soil & Regional Advisory')}
+              </p>
+              <p className="text-xl font-bold af-display af-mono mt-0.5">
+                88/100{' '}
+                <span className="text-xs font-medium opacity-80">
+                  {t('dashboard.optimal', 'Optimal')}
+                </span>
+              </p>
+            </button>
+          </div>
+
+          {/* Split Row: Field Visits Trend | Active Disease Alerts | Case Status */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+            {/* Left Half: Field Visits Trend */}
+            <div className="lg:col-span-5 af-panel p-4 flex flex-col">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-bold text-[var(--af-text)] af-display">
+                  {t('agronomist.fieldVisitsTrend', 'Field Visits Trend')}
+                </h3>
+                <span className="text-[11px] font-mono text-[var(--af-text-muted)]">
+                  W1–W6
+                </span>
+              </div>
+              <div
+                className="flex-1 min-h-[195px]"
+                role="img"
+                aria-label={t('agronomist.fieldVisitsTrend', 'Field Visits Trend')}
+              >
+                <ResponsiveContainer width="100%" height={195}>
+                  <AreaChart data={visitData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="agVisitsGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.34} />
+                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.02} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
+                    <XAxis
+                      dataKey="week"
+                      tick={{ fontSize: 11, fill: chartAxisColor }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fontSize: 11, fill: chartAxisColor }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      contentStyle={tooltipStyle}
+                      formatter={(val: number) => [
+                        val,
+                        t('agronomist.visitsShort', 'Visits'),
+                      ]}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="visits"
+                      stroke="#3b82f6"
+                      fill="url(#agVisitsGrad)"
+                      strokeWidth={2.2}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
             </div>
-            <div className="mt-4">
-              <h4 className="text-sm font-bold text-gray-700 dark:text-gray-200 mb-3 flex items-center gap-2">
-                <AlertTriangle size={14} className="text-red-500" /> {t('agronomist.activeAlerts')}
-              </h4>
-              <div className="space-y-2">
+
+            {/* Middle Half: Active Disease Alerts (split out as its own card) */}
+            <div className="lg:col-span-4 af-panel p-4 flex flex-col">
+              <div className="flex items-center justify-between mb-2.5">
+                <h3 className="text-sm font-bold text-[var(--af-text)] af-display flex items-center gap-1.5">
+                  <AlertTriangle size={14} className="text-rose-500 shrink-0" />
+                  <span>{t('agronomist.activeAlerts', 'Active Disease Alerts')}</span>
+                </h3>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500">
+                  {diseaseAlerts.length}
+                </span>
+              </div>
+              <div className="space-y-2 flex-1">
                 {diseaseAlerts.map((a) => (
                   <div
-                    key={a.disease}
-                    className="flex items-center justify-between p-2.5 rounded-xl bg-red-50 dark:bg-red-900/10 border border-red-100 dark:border-red-800/30"
+                    key={a.diseaseKey}
+                    className="af-tile px-3 py-2 flex items-center justify-between gap-2"
                   >
-                    <div className="flex items-center justify-center md:justify-start gap-2">
-                      <span className="text-lg">
-                        {a.crop === 'Tomato'
-                          ? '🍅'
-                          : a.crop === 'Wheat'
-                            ? '🌿'
-                            : a.crop === 'Cotton'
-                              ? '🌱'
-                              : '🌾'}
-                      </span>
-                      <div>
-                        <p className="text-xs font-bold text-gray-800 dark:text-gray-200">
-                          {a.crop} — {a.disease}
-                        </p>
-                        <p className="text-[10px] text-gray-500">
-                          {a.farms} {t('agronomist.farms')} · {a.region}
-                        </p>
-                      </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[var(--af-text)] truncate">
+                        {t(a.cropKey, a.cropFallback)} — {t(a.diseaseKey, a.diseaseFallback)}
+                      </p>
+                      <p className="text-[10px] text-[var(--af-text-muted)] truncate">
+                        {a.farms} {t('agronomist.farms', 'farms')} · {a.region}
+                      </p>
                     </div>
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${a.severity === 'High' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                        a.severity === 'High'
+                          ? 'bg-rose-500/15 text-rose-500'
+                          : 'bg-amber-500/15 text-amber-500'
+                      }`}
                     >
-                      {a.severity}
+                      {a.severity === 'High'
+                        ? t('agronomist.severityHigh', 'High')
+                        : t('agronomist.severityMedium', 'Medium')}
                     </span>
                   </div>
                 ))}
               </div>
             </div>
-          </div>
-          <div className="card">
-            <h3 className="section-header mb-4">{t('agronomist.caseStatus')}</h3>
-            <PieChart width={180} height={180} style={{ margin: '0 auto' }}>
-              <Pie
-                data={caseData}
-                cx={90}
-                cy={90}
-                innerRadius={50}
-                outerRadius={80}
-                dataKey="value"
-              >
-                {caseData.map((c, i) => (
-                  <Cell key={i} fill={c.color} />
-                ))}
-              </Pie>
-            </PieChart>
-            <div className="mt-4 space-y-2">
-              {caseData.map((c) => (
-                <div key={c.name} className="flex items-center justify-between text-sm">
-                  <div className="flex items-center justify-center md:justify-start gap-2">
-                    <div className="w-3 h-3 rounded-full" style={{ background: c.color }} />
-                    <span className="text-gray-600 dark:text-gray-300">{c.name}</span>
+
+            {/* Right: Case Status Donut */}
+            <div className="lg:col-span-3 af-panel p-4 flex flex-col">
+              <h3 className="text-sm font-bold text-[var(--af-text)] af-display mb-1">
+                {t('agronomist.caseStatus', 'Case Status')}
+              </h3>
+              <div className="flex justify-center my-auto">
+                <PieChart width={148} height={148}>
+                  <Pie
+                    data={caseData}
+                    cx={74}
+                    cy={74}
+                    innerRadius={42}
+                    outerRadius={66}
+                    dataKey="value"
+                    stroke="none"
+                  >
+                    {caseData.map((c, i) => (
+                      <Cell key={i} fill={c.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip contentStyle={tooltipStyle} />
+                </PieChart>
+              </div>
+              <div className="space-y-1.5 mt-1">
+                {caseData.map((c) => (
+                  <div key={c.name} className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: c.color }}
+                      />
+                      <span className="text-[var(--af-text-muted)] truncate">{c.name}</span>
+                    </div>
+                    <span className="font-bold af-mono text-[var(--af-text)]">{c.value}</span>
                   </div>
-                  <span className="font-bold text-gray-700 dark:text-gray-200">{c.value}</span>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
-        </div>
+        </>
       )}
 
-      {activeTab === 'soilReports' && (
-        <div className="card">
-          <h3 className="section-header mb-4">🧪 {t('agronomist.soilReportTitle')}</h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 dark:border-gray-700">
-                  {[
-                    t('agronomist.farm'),
-                    t('agronomist.farmer'),
-                    'pH',
-                    t('agronomist.nitrogen'),
-                    t('agronomist.phosphorus'),
-                    t('agronomist.potassium'),
-                    t('agronomist.salinity'),
-                    t('agronomist.status'),
-                    t('common.date'),
-                  ].map((h) => (
-                    <th
-                      key={h}
-                      className="text-left py-2 px-3 text-xs font-bold text-gray-400 uppercase tracking-wide"
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {soilReports.map((r) => (
-                  <tr
-                    key={r.farm}
-                    className="border-b border-gray-50 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/30"
-                  >
-                    <td className="py-2.5 px-3 font-semibold text-gray-900 dark:text-white">
-                      {r.farm}
-                    </td>
-                    <td className="py-2.5 px-3 text-gray-500">{r.farmer}</td>
-                    <td className="py-2.5 px-3">
-                      <span
-                        className={`font-bold ${r.pH < 6 ? 'text-red-600' : r.pH > 8 ? 'text-amber-600' : 'text-primary-600'}`}
-                      >
-                        {r.pH}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <span
-                        className={
-                          r.N === 'Low'
-                            ? 'text-red-600 font-semibold'
-                            : 'text-gray-600 dark:text-gray-300'
-                        }
-                      >
-                        {r.N}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <span
-                        className={
-                          r.P === 'Low'
-                            ? 'text-red-600 font-semibold'
-                            : 'text-gray-600 dark:text-gray-300'
-                        }
-                      >
-                        {r.P}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <span
-                        className={
-                          r.K === 'Low'
-                            ? 'text-red-600 font-semibold'
-                            : 'text-gray-600 dark:text-gray-300'
-                        }
-                      >
-                        {r.K}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 font-semibold">{r.salinity} dS/m</td>
-                    <td className="py-2.5 px-3">
-                      <span
-                        className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${r.status === 'Healthy' ? 'bg-primary-100 text-primary-700' : r.status === 'Review' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}
-                      >
-                        {r.status}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 text-gray-400 text-xs">{r.date}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
+      {/* CONSULTATION & TRIAGE */}
       {activeTab === 'fieldVisits' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="section-header">📅 {t('agronomist.consultationsBookings', 'Expert Consultations & Bookings')}</h3>
-            <button
-              onClick={fetchConsultations}
-              className="text-xs text-primary-600 hover:underline"
-            >
-              {t('common.refresh', 'Refresh')}
-            </button>
-          </div>
+        <div className="space-y-3">
           {loadingConsultations ? (
-            <div className="flex justify-center py-8">
-              <Loader className="animate-spin text-primary-600" />
+            <div className="af-panel flex justify-center py-10">
+              <Loader className="animate-spin text-[var(--af-accent)]" />
             </div>
           ) : consultations.length === 0 ? (
-            <p className="text-sm text-gray-400 text-center py-8">
-              {t('agronomist.noConsultationsYet', 'No consultations requested yet.')}
-            </p>
+            <div className="af-panel text-center py-10">
+              <Calendar size={28} className="mx-auto mb-2 text-[var(--af-text-muted)] opacity-60" />
+              <p className="text-sm text-[var(--af-text-muted)]">
+                {t('agronomist.noConsultationsYet', 'No consultations requested yet.')}
+              </p>
+            </div>
           ) : (
-            <div className="space-y-3">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
               {consultations.map((v) => {
                 const isUserObj = typeof v.userId === 'object' && v.userId !== null;
                 const userProps = isUserObj
                   ? (v.userId as { name?: string; farmName?: string; location?: string })
                   : null;
-                const farmerName = userProps?.name || 'Demo Farmer';
+                const farmerName = userProps?.name || t('agronomist.demoNameHint', 'Farmer');
                 const farmName = userProps?.farmName || 'Green Valley Farm';
-                const location = userProps?.location || 'Mysuru, KA';
+                const location = userProps?.location || 'Tamil Nadu';
+                const statusLabel =
+                  v.status === 'confirmed'
+                    ? t('agronomist.statusConfirmed', 'Confirmed')
+                    : v.status === 'cancelled'
+                      ? t('agronomist.statusCancelled', 'Cancelled')
+                      : t('agronomist.statusPending', 'Pending');
+
                 return (
                   <div
                     key={v._id}
-                    className="card flex items-start justify-between gap-4 flex-col md:flex-row hover:shadow-md transition-all border-l-4 border-l-primary-500"
+                    className="af-panel p-4 flex flex-col justify-between gap-3 border-l-4 border-l-[var(--af-accent)]"
                   >
-                    <div className="flex items-start gap-3">
-                      <div
-                        className={`w-10 h-10 rounded-xl flex items-center justify-center text-lg flex-shrink-0
-                                                ${v.status === 'confirmed' ? 'bg-primary-100 text-primary-700' : v.status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}
-                      >
-                        {v.status === 'confirmed' ? '✅' : v.status === 'cancelled' ? '❌' : '⏳'}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <p className="font-bold text-sm text-[var(--af-text)] af-display">
+                          {farmName}
+                        </p>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
+                            v.status === 'confirmed'
+                              ? 'bg-emerald-500/15 text-emerald-500'
+                              : v.status === 'cancelled'
+                                ? 'bg-rose-500/15 text-rose-500'
+                                : 'bg-amber-500/15 text-amber-500'
+                          }`}
+                        >
+                          {statusLabel}
+                        </span>
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-bold text-gray-900 dark:text-white">{farmName}</p>
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider
-                                                        ${v.status === 'confirmed' ? 'bg-primary-100 text-primary-700' : v.status === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}
-                          >
-                            {v.status}
-                          </span>
-                        </div>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                          {t('agronomist.farmerLabel', 'Farmer')}: <strong>{farmerName}</strong> · {t('common.location', 'Location')}:{' '}
-                          <strong>{location}</strong>
-                        </p>
-                        <p className="text-xs text-primary-700 dark:text-primary-400 mt-1">
-                          {t('agronomist.requestedExpert', 'Requested Expert')}: <strong>{v.expertName}</strong> ({v.specialization})
-                        </p>
-                        <div className="mt-2 p-2.5 bg-gray-50 dark:bg-gray-800/40 rounded-xl text-xs text-gray-600 dark:text-gray-300 font-medium italic border border-gray-100 dark:border-gray-800">
-                          " {v.query} "
-                        </div>
+                      <p className="text-xs text-[var(--af-text-muted)]">
+                        {t('agronomist.farmerLabel', 'Farmer')}:{' '}
+                        <strong className="text-[var(--af-text)]">{farmerName}</strong> ·{' '}
+                        {t('common.location', 'Location')}:{' '}
+                        <strong className="text-[var(--af-text)]">{location}</strong>
+                      </p>
+                      <p className="text-xs text-[var(--af-accent)] font-medium">
+                        {t('agronomist.requestedExpert', 'Requested Expert')}:{' '}
+                        <strong>{v.expertName}</strong> ({v.specialization})
+                      </p>
+                      <div className="af-tile p-2.5 text-xs text-[var(--af-text-muted)] italic">
+                        "{v.query}"
                       </div>
                     </div>
-                    <div className="flex flex-row md:flex-col items-end justify-between w-full md:w-auto gap-3 self-stretch md:self-auto border-t md:border-t-0 pt-3 md:pt-0 border-gray-100 dark:border-gray-800">
-                      <div className="text-right">
-                        <p className="text-xs text-gray-400 flex items-center gap-1">
-                          <Calendar size={12} />
-                          {v.date}
-                        </p>
-                        <p className="text-[11px] text-gray-500 font-bold mt-0.5">{t('agronomist.time', 'Time')}: {v.time}</p>
-                      </div>
+
+                    <div className="flex items-center justify-between gap-3 pt-2 border-t border-[var(--af-border)]">
+                      <p className="text-[11px] af-mono text-[var(--af-text-muted)] flex items-center gap-1.5">
+                        <Calendar size={12} /> {v.date} · {v.time}
+                      </p>
                       {v.status === 'pending' && (
                         <div className="flex gap-2">
                           <button
+                            type="button"
                             onClick={() => handleUpdateStatus(v._id, 'confirmed')}
-                            className="px-3 py-1.5 bg-primary-600 hover:bg-primary-500 text-white rounded-xl text-xs font-bold transition-all shadow-md active:scale-95"
+                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-colors"
                           >
                             {t('common.approve', 'Approve')}
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleUpdateStatus(v._id, 'cancelled')}
-                            className="px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold transition-all shadow-md active:scale-95"
+                            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition-colors"
                           >
                             {t('common.reject', 'Reject')}
                           </button>
@@ -865,231 +873,412 @@ const AgronomistDashboard: React.FC = () => {
         </div>
       )}
 
-      {activeTab === 'advisory' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="card">
-            <h3 className="section-header mb-4 flex items-center gap-2">
-              <Send size={15} /> {t('agronomist.sendAdvisory')}
+      {/* DECISION REVIEWS — 2 Detailed Action Cards with clear CTAs + Queue */}
+      {activeTab === 'fieldDecisions' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {/* Action Card 1: Endorse & Release Directive */}
+            <div className="af-panel p-4 flex flex-col justify-between gap-3 border-t-2 border-t-emerald-500">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                      <ClipboardCheck size={18} />
+                    </div>
+                    <h2 className="text-sm sm:text-base font-bold text-[var(--af-text)] af-display">
+                      {t('agronomist.actionCardEndorseTitle', 'Endorse & Release Directive')}
+                    </h2>
+                  </div>
+                  <span className="text-[10px] font-bold af-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">
+                    {pendingReviewsCount}
+                  </span>
+                </div>
+                <p className="text-xs text-[var(--af-text-muted)] leading-relaxed">
+                  {t(
+                    'agronomist.actionCardEndorseDesc',
+                    'Verify FAO-56 threshold logic, approve the current prescription, and log your agronomic endorsement to the audit trail.'
+                  )}
+                </p>
+                {activeReview && (
+                  <div className="af-tile p-2.5 text-xs space-y-1">
+                    <p className="font-bold text-[var(--af-text)]">
+                      {activeReview.fieldName} · {activeReview.cropType} (
+                      {activeReview.cropStage})
+                    </p>
+                    <p className="text-[var(--af-text-muted)] line-clamp-2">
+                      {activeReview.actionLabel || activeReview.action}
+                    </p>
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                disabled={!activeReview || submittingReview === activeReview.recommendationId}
+                onClick={() =>
+                  activeReview && handleReviewDecision(activeReview.recommendationId, 'endorsed')
+                }
+                className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+              >
+                <CheckCircle2 size={14} />
+                <span>{t('agronomist.endorseDecision', 'Endorse Decision')}</span>
+              </button>
+            </div>
+
+            {/* Action Card 2: Request Revision or Field Inspection */}
+            <div className="af-panel p-4 flex flex-col justify-between gap-3 border-t-2 border-t-amber-500">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                      <Flag size={18} />
+                    </div>
+                    <h2 className="text-sm sm:text-base font-bold text-[var(--af-text)] af-display">
+                      {t(
+                        'agronomist.actionCardInspectTitle',
+                        'Request Revision or Inspection'
+                      )}
+                    </h2>
+                  </div>
+                </div>
+                <p className="text-xs text-[var(--af-text-muted)] leading-relaxed">
+                  {t(
+                    'agronomist.actionCardInspectDesc',
+                    'Flag discrepancies in soil telemetry, sensor drift, or crop symptoms so the farmer receives updated guidance or an on-site visit.'
+                  )}
+                </p>
+                <input
+                  type="text"
+                  disabled={!activeReview}
+                  value={activeReview ? reviewNotes[activeReview.recommendationId] || '' : ''}
+                  onChange={(e) =>
+                    activeReview &&
+                    setReviewNotes((prev) => ({
+                      ...prev,
+                      [activeReview.recommendationId]: e.target.value,
+                    }))
+                  }
+                  placeholder={t(
+                    'agronomist.diagnosticNotesPlaceholder',
+                    'Diagnostic directive or field validation notes...'
+                  )}
+                  className="input-field text-xs py-2"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={!activeReview || submittingReview === activeReview.recommendationId}
+                  onClick={() =>
+                    activeReview &&
+                    handleReviewDecision(activeReview.recommendationId, 'revision_requested')
+                  }
+                  className="py-2.5 px-3 rounded-xl border border-amber-500/50 text-amber-500 hover:bg-amber-500/10 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <AlertTriangle size={13} />
+                  <span>{t('agronomist.requestRevision', 'Request Revision')}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!activeReview || submittingReview === activeReview.recommendationId}
+                  onClick={() =>
+                    activeReview &&
+                    handleReviewDecision(activeReview.recommendationId, 'inspection_required')
+                  }
+                  className="py-2.5 px-3 rounded-xl border border-blue-500/50 text-blue-500 hover:bg-blue-500/10 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <UserCheck size={13} />
+                  <span>{t('agronomist.inspectionRequired', 'Inspection Required')}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Pending / Completed Decision Queue */}
+          <div className="af-panel p-4 space-y-3">
+            <h3 className="text-sm font-bold text-[var(--af-text)] af-display">
+              {t('agronomist.decisionQueue', 'Pending Decision Queue')}
             </h3>
-            <div className="space-y-3">
+            {loadingReviews ? (
+              <div className="text-center py-8">
+                <Loader size={22} className="animate-spin text-[var(--af-accent)] mx-auto mb-2" />
+                <p className="text-xs text-[var(--af-text-muted)]">
+                  {t('agronomist.loadingReviews', 'Loading pending field reviews...')}
+                </p>
+              </div>
+            ) : reviews.length === 0 ? (
+              <div className="text-center py-8">
+                <ShieldCheck size={28} className="text-emerald-500 mx-auto mb-2 opacity-80" />
+                <p className="text-sm font-bold text-[var(--af-text)]">
+                  {t('agronomist.noPendingReviews', 'No Pending Field Decision Reviews')}
+                </p>
+                <p className="text-xs text-[var(--af-text-muted)] mt-1">
+                  {t(
+                    'agronomist.noPendingReviewsDesc',
+                    'All farmer recommendations are endorsed or operating within normal agronomic thresholds.'
+                  )}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {reviews.map((rec) => {
+                  const isSelected = activeReview?.recommendationId === rec.recommendationId;
+                  return (
+                    <div
+                      key={rec.recommendationId}
+                      onClick={() => !rec.agronomistReview && setSelectedReviewId(rec.recommendationId)}
+                      role={!rec.agronomistReview ? 'button' : undefined}
+                      tabIndex={!rec.agronomistReview ? 0 : undefined}
+                      className={`af-tile p-3 space-y-2 transition-colors ${
+                        isSelected ? 'ring-1 ring-[var(--af-accent)]' : ''
+                      } ${!rec.agronomistReview ? 'cursor-pointer' : ''}`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-xs sm:text-sm text-[var(--af-text)]">
+                            {rec.fieldName} · {rec.cropType} ({rec.cropStage})
+                          </span>
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">
+                            {rec.ruleVersion || 'v2.1-FAO56'}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                              rec.urgency === 'critical' || rec.urgency === 'high'
+                                ? 'bg-rose-500/15 text-rose-500'
+                                : 'bg-amber-500/15 text-amber-500'
+                            }`}
+                          >
+                            {rec.urgency}
+                          </span>
+                        </div>
+                        <span className="text-[10px] af-mono text-[var(--af-text-muted)]">
+                          {new Date(rec.createdAt).toLocaleString()}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--af-text-muted)] leading-relaxed">
+                        <strong className="text-[var(--af-text)]">
+                          {rec.actionLabel || rec.action}:
+                        </strong>{' '}
+                        {rec.explanation}
+                      </p>
+                      {rec.decisionRules && rec.decisionRules.length > 0 && (
+                        <p className="text-[11px] text-[var(--af-text-muted)] flex items-center gap-1">
+                          <Zap size={11} className="text-amber-500 shrink-0" />
+                          <span>
+                            {t('agronomist.decisionRulesSummary', 'Rule Trigger')}:{' '}
+                            {rec.decisionRules[0]}
+                          </span>
+                        </p>
+                      )}
+                      {rec.farmerAction && (
+                        <p className="text-[11px] text-blue-500">
+                          <strong>{t('agronomist.farmerResponse', 'Farmer Response')}:</strong>{' '}
+                          {rec.farmerAction.actionTaken}
+                          {rec.farmerAction.notes ? ` (${rec.farmerAction.notes})` : ''}
+                        </p>
+                      )}
+                      {rec.agronomistReview && (
+                        <div className="pt-1.5 border-t border-[var(--af-border)] flex items-center justify-between text-[11px] text-emerald-500">
+                          <span className="flex items-center gap-1 font-semibold">
+                            <ShieldCheck size={13} />{' '}
+                            {t('agronomist.endorsedBy', 'Endorsed by')}{' '}
+                            {rec.agronomistReview.reviewerName}
+                          </span>
+                          <span className="uppercase font-mono">{rec.agronomistReview.status}</span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* COMBINED SOIL DIAGNOSTICS & REGIONAL ADVISORY (Zero ICAR-TNAU badge!) */}
+      {activeTab === 'soilAdvisory' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-start">
+          {/* Soil Diagnostics Table (7 cols) */}
+          <div className="xl:col-span-7 af-panel p-4">
+            <h3 className="text-sm font-bold text-[var(--af-text)] af-display mb-3 flex items-center gap-2">
+              <FlaskConical size={15} className="text-[var(--af-accent)]" />
+              <span>{t('agronomist.soilReportTitle', 'Soil Diagnostics Reports')}</span>
+            </h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--af-border)]">
+                    {[
+                      t('agronomist.farm', 'Farm'),
+                      'pH',
+                      t('agronomist.nitrogen', 'N'),
+                      t('agronomist.phosphorus', 'P'),
+                      t('agronomist.potassium', 'K'),
+                      t('agronomist.salinity', 'Salinity'),
+                      t('agronomist.status', 'Status'),
+                      '',
+                    ].map((h, i) => (
+                      <th
+                        key={i}
+                        className="text-left py-2 px-2 text-[10px] font-bold text-[var(--af-text-muted)] uppercase tracking-wider whitespace-nowrap"
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {soilReports.map((r) => (
+                    <tr
+                      key={r.farm}
+                      className="border-b border-[var(--af-border)]/60 hover:bg-white/5 transition-colors"
+                    >
+                      <td className="py-2.5 px-2">
+                        <p className="font-semibold text-[var(--af-text)] whitespace-nowrap">
+                          {r.farm}
+                        </p>
+                        <p className="text-[10px] text-[var(--af-text-muted)]">{r.farmer}</p>
+                      </td>
+                      <td className="py-2.5 px-2 af-mono font-bold">
+                        <span
+                          className={
+                            r.pH < 6
+                              ? 'text-rose-500'
+                              : r.pH > 8
+                                ? 'text-amber-500'
+                                : 'text-emerald-500'
+                          }
+                        >
+                          {r.pH}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-2">
+                        <span className={r.N === 'Low' ? 'text-rose-500 font-semibold' : 'text-[var(--af-text-muted)]'}>
+                          {translateLevel(r.N)}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-2">
+                        <span className={r.P === 'Low' ? 'text-rose-500 font-semibold' : 'text-[var(--af-text-muted)]'}>
+                          {translateLevel(r.P)}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-2">
+                        <span className={r.K === 'Low' ? 'text-rose-500 font-semibold' : 'text-[var(--af-text-muted)]'}>
+                          {translateLevel(r.K)}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-2 af-mono font-semibold whitespace-nowrap text-[var(--af-text)]">
+                        {r.salinity} dS/m
+                      </td>
+                      <td className="py-2.5 px-2 whitespace-nowrap">
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            r.status === 'Healthy'
+                              ? 'bg-emerald-500/15 text-emerald-500'
+                              : r.status === 'Review'
+                                ? 'bg-amber-500/15 text-amber-500'
+                                : 'bg-rose-500/15 text-rose-500'
+                          }`}
+                        >
+                          {translateSoilStatus(r.status)}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-2 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => prefillAdvisoryFromSoil(r)}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--af-accent)] hover:underline"
+                        >
+                          <span>{t('agronomist.useInAdvisory', 'Draft Advisory')}</span>
+                          <ArrowRight size={11} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Regional Advisory Composer & History (5 cols) */}
+          <div className="xl:col-span-5 space-y-3.5">
+            <div className="af-panel p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[var(--af-text)] af-display flex items-center gap-2">
+                  <Send size={14} className="text-[var(--af-accent)]" />
+                  <span>{t('agronomist.sendAdvisory', 'Send Regional Advisory')}</span>
+                </h3>
+              </div>
               <div>
-                <label className="label">{t('agronomist.targetAudience')}</label>
-                <select className="input-field">
-                  <option>{t('agronomist.allFarmers')} (42)</option>
-                  <option>{t('agronomist.regionalFarmers')}</option>
-                  <option>{t('agronomist.cropFarmers')}</option>
-                  <option>{t('agronomist.highRiskFarms')}</option>
+                <label className="label text-xs">
+                  {t('agronomist.targetAudience', 'Target Audience')}
+                </label>
+                <select
+                  className="input-field text-xs py-2"
+                  value={advisoryAudience}
+                  onChange={(e) => setAdvisoryAudience(e.target.value)}
+                >
+                  <option value="all">{t('agronomist.allFarmers', 'All Farmers')} (42)</option>
+                  <option value="regional">
+                    {t('agronomist.regionalFarmers', 'Regional Farmers')}
+                  </option>
+                  <option value="crop">
+                    {t('agronomist.cropFarmers', 'Crop-Specific Farmers')}
+                  </option>
+                  <option value="highRisk">
+                    {t('agronomist.highRiskFarms', 'High-Risk Farms')}
+                  </option>
                 </select>
               </div>
               <div>
-                <label className="label">{t('agronomist.advisoryMessage')}</label>
+                <label className="label text-xs">
+                  {t('agronomist.advisoryMessage', 'Advisory Message')}
+                </label>
                 <textarea
-                  className="input-field min-h-[120px] resize-none"
-                  placeholder={t('agronomist.advisoryPlaceholder')}
+                  className="input-field min-h-[108px] text-xs resize-none"
+                  placeholder={t(
+                    'agronomist.advisoryPlaceholder',
+                    'Write soil corrective guidance, irrigation notes, or pest alerts...'
+                  )}
                   value={advisoryText}
                   onChange={(e) => setAdvisoryText(e.target.value)}
                 />
               </div>
               <button
+                type="button"
                 onClick={sendAdvisory}
-                className="btn-primary w-full flex items-center justify-center gap-2 py-3"
+                className="btn-primary w-full flex items-center justify-center gap-2 py-2.5 text-xs"
               >
-                <Send size={14} /> {t('agronomist.sendButton')}
+                <Send size={13} />
+                <span>{t('agronomist.sendButton', 'Broadcast Advisory')}</span>
               </button>
             </div>
-          </div>
-          <div className="card">
-            <h3 className="section-header mb-4">📨 {t('agronomist.sentAdvisories')}</h3>
-            {sentAdvisories.length === 0 && (
-              <p className="text-sm text-gray-400 text-center py-8">
-                {t('agronomist.noAdvisories')}
-              </p>
-            )}
-            <div className="space-y-3">
-              {sentAdvisories.map((a, i) => (
-                <div
-                  key={i}
-                  className="p-3 rounded-xl bg-primary-50 dark:bg-primary-900/20 border border-primary-100 dark:border-primary-800/50"
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <p className="text-xs font-bold text-primary-600 dark:text-primary-400">
-                      {t('common.to')}: {a.to}
-                    </p>
-                    <p className="text-[10px] text-gray-400">{a.time}</p>
-                  </div>
-                  <p className="text-xs text-gray-600 dark:text-gray-300">{a.msg}</p>
+
+            <div className="af-panel p-4 space-y-2.5">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--af-text-muted)]">
+                {t('agronomist.sentAdvisories', 'Sent Advisories')}
+              </h4>
+              {sentAdvisories.length === 0 ? (
+                <p className="text-xs text-[var(--af-text-muted)] text-center py-4">
+                  {t('agronomist.noAdvisories', 'No advisories sent in this session yet.')}
+                </p>
+              ) : (
+                <div className="space-y-2 max-h-[200px] overflow-y-auto pr-1">
+                  {sentAdvisories.map((a, i) => (
+                    <div key={i} className="af-tile p-2.5 space-y-1">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="font-bold text-[var(--af-accent)]">
+                          {t('common.to', 'To')}: {a.to}
+                        </span>
+                        <span className="af-mono text-[var(--af-text-muted)]">{a.time}</span>
+                      </div>
+                      <p className="text-xs text-[var(--af-text)] leading-relaxed">{a.msg}</p>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
             </div>
           </div>
-        </div>
-      )}
-
-      {activeTab === 'fieldDecisions' && (
-        <div className="space-y-4">
-          <div className="card p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-base sm:text-lg font-black text-gray-900 dark:text-white font-display flex items-center gap-2">
-                <Target size={20} className="text-emerald-500" /> Agronomic Decision Reviews
-              </h2>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Phase 7 specialist workflow: evaluate deterministic FAO-56 decision rules, review
-                farmer actions, endorse recommendations or mandate field inspection.
-              </p>
-            </div>
-            <button
-              onClick={fetchReviews}
-              disabled={loadingReviews}
-              className="btn-outline flex items-center gap-1.5 text-xs py-2 px-3 self-end sm:self-auto"
-            >
-              <RotateCw size={14} className={loadingReviews ? 'animate-spin' : ''} /> {t('agronomist.refreshQueue', 'Refresh Queue')}
-            </button>
-          </div>
-
-          {loadingReviews ? (
-            <div className="card text-center py-12">
-              <Loader size={24} className="animate-spin text-primary-600 mx-auto mb-2" />
-              <p className="text-xs text-gray-500">{t('agronomist.loadingReviews', 'Loading pending field reviews...')}</p>
-            </div>
-          ) : reviews.length === 0 ? (
-            <div className="card text-center py-12">
-              <ShieldCheck size={32} className="text-emerald-500 mx-auto mb-2 opacity-80" />
-              <p className="text-sm font-bold text-gray-700 dark:text-gray-300">
-                {t('agronomist.noPendingReviews', 'No Pending Field Decision Reviews')}
-              </p>
-              <p className="text-xs text-gray-400 mt-1">
-                {t('agronomist.noPendingReviewsDesc', 'All farmer recommendations are endorsed or operating within normal agronomic thresholds.')}
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4">
-              {reviews.map((rec) => {
-                const isUnderReview = submittingReview === rec.recommendationId;
-                const noteValue = reviewNotes[rec.recommendationId] || '';
-
-                return (
-                  <div
-                    key={rec.recommendationId}
-                    className="card p-4 sm:p-5 border border-gray-200/80 dark:border-gray-700/60 space-y-3"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 dark:border-gray-800 pb-3">
-                      <div className="flex items-center gap-2">
-                        <span className="font-black text-sm text-gray-900 dark:text-white">
-                          {rec.fieldName} · {rec.cropType} ({rec.cropStage})
-                        </span>
-                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                          {rec.ruleVersion || 'v2.1-QUANTEX-FAO56'}
-                        </span>
-                        <span
-                          className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
-                            rec.urgency === 'critical' || rec.urgency === 'high'
-                              ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
-                              : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
-                          }`}
-                        >
-                          {rec.urgency} priority
-                        </span>
-                      </div>
-                      <span className="text-xs text-gray-400">
-                        {new Date(rec.createdAt).toLocaleString()}
-                      </span>
-                    </div>
-
-                    <div>
-                      <h4 className="font-extrabold text-sm text-gray-900 dark:text-white">
-                        {rec.actionLabel || rec.action}
-                      </h4>
-                      <p className="text-xs text-gray-600 dark:text-gray-300 mt-1 leading-relaxed">
-                        {rec.explanation}
-                      </p>
-                      {rec.decisionRules && rec.decisionRules.length > 0 && (
-                        <p className="text-[11px] font-semibold text-gray-500 mt-1 flex items-center gap-1">
-                          <Zap size={12} className="text-amber-500" />
-                          Rule trigger: {rec.decisionRules[0]}
-                        </p>
-                      )}
-                    </div>
-
-                    {rec.farmerAction && (
-                      <div className="p-2.5 rounded-lg bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200/50 dark:border-blue-800/40 text-xs">
-                        <span className="font-bold text-blue-900 dark:text-blue-300">
-                          Farmer Response:{' '}
-                        </span>
-                        <span className="font-extrabold uppercase text-blue-700 dark:text-blue-400">
-                          {rec.farmerAction.actionTaken}
-                        </span>
-                        {rec.farmerAction.notes && (
-                          <span className="text-gray-600 dark:text-gray-400 ml-2">
-                            ({rec.farmerAction.notes})
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {rec.agronomistReview ? (
-                      <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs">
-                        <div className="flex items-center justify-between font-bold text-emerald-800 dark:text-emerald-300 mb-1">
-                          <span className="flex items-center gap-1.5">
-                            <ShieldCheck size={14} /> Endorsed by{' '}
-                            {rec.agronomistReview.reviewerName}
-                          </span>
-                          <span className="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-emerald-200/60 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200">
-                            {rec.agronomistReview.status}
-                          </span>
-                        </div>
-                        <p className="text-gray-700 dark:text-gray-300">
-                          {rec.agronomistReview.notes}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="pt-2 border-t border-gray-100 dark:border-gray-800 space-y-2">
-                        <input
-                          type="text"
-                          value={noteValue}
-                          onChange={(e) =>
-                            setReviewNotes((prev) => ({
-                              ...prev,
-                              [rec.recommendationId]: e.target.value,
-                            }))
-                          }
-                          placeholder={t('agronomist.diagnosticNotesPlaceholder', 'Diagnostic directive or field validation notes...')}
-                          className="w-full text-xs px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-primary-500"
-                        />
-
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            onClick={() => handleReviewDecision(rec.recommendationId, 'endorsed')}
-                            disabled={isUnderReview}
-                            className="btn-primary py-1.5 px-3 text-xs flex items-center gap-1.5"
-                          >
-                            <CheckCircle2 size={13} /> {t('agronomist.endorseDecision', 'Endorse Decision')}
-                          </button>
-                          <button
-                            onClick={() =>
-                              handleReviewDecision(rec.recommendationId, 'revision_requested')
-                            }
-                            disabled={isUnderReview}
-                            className="btn-outline py-1.5 px-3 text-xs flex items-center gap-1.5 text-amber-600 border-amber-300 hover:bg-amber-50"
-                          >
-                            <AlertTriangle size={13} /> {t('agronomist.requestRevision', 'Request Revision')}
-                          </button>
-                          <button
-                            onClick={() =>
-                              handleReviewDecision(rec.recommendationId, 'inspection_required')
-                            }
-                            disabled={isUnderReview}
-                            className="btn-outline py-1.5 px-3 text-xs flex items-center gap-1.5 text-blue-600 border-blue-300 hover:bg-blue-50"
-                          >
-                            <UserCheck size={13} /> {t('agronomist.inspectionRequired', 'Field Inspection Required')}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
         </div>
       )}
     </div>

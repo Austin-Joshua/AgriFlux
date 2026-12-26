@@ -1,145 +1,459 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { signInWithPopup } from 'firebase/auth';
 import {
-  User,
-  Globe,
-  Moon,
-  Sun,
   Bell,
-  Shield,
-  Save,
-  Camera,
   CheckCircle,
-  CreditCard,
-  Database,
-  Activity,
-  Trash2,
-  Download,
-  Lock,
+  Cpu,
   Eye,
   EyeOff,
-  Wifi,
-  WifiOff,
-  AlertTriangle,
-  ChevronRight,
-  Package,
-  RefreshCw,
-  HardDrive,
+  Globe,
+  Loader2,
+  Lock,
   LogOut,
+  Moon,
+  RefreshCw,
+  Save,
+  Shield,
+  SlidersHorizontal,
+  Sun,
+  User,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { auth, googleProvider } from '../lib/firebase';
+import { API_URL } from '../config';
+import {
+  getFriendlyApiError,
+  isTransientGatewayError,
+  retryOnGatewayBlip,
+} from '../utils/apiError';
+import SEO from '../components/SEO';
 
 const LANGUAGES = [
-  { code: 'en', label: 'English', native: 'English', flag: '🇬🇧' },
-  { code: 'hi', label: 'Hindi', native: 'हिंदी', flag: '🇮🇳' },
-  { code: 'ta', label: 'Tamil', native: 'தமிழ்', flag: '🇮🇳' },
-  { code: 'te', label: 'Telugu', native: 'తెలుగు', flag: '🇮🇳' },
-  { code: 'kn', label: 'Kannada', native: 'ಕನ್ನಡ', flag: '🇮🇳' },
-  { code: 'ml', label: 'Malayalam', native: 'മലയാളം', flag: '🇮🇳' },
+  { code: 'en', label: 'English', native: 'English' },
+  { code: 'hi', label: 'Hindi', native: 'हिंदी' },
+  { code: 'ta', label: 'Tamil', native: 'தமிழ்' },
+  { code: 'te', label: 'Telugu', native: 'తెలుగు' },
+  { code: 'kn', label: 'Kannada', native: 'ಕನ್ನಡ' },
+  { code: 'ml', label: 'Malayalam', native: 'മലയാളം' },
 ];
 
-const IOT_DEVICES = [
-  {
-    name: 'Soil Sensor – Plot A',
-    id: 'SS-001',
-    status: 'online',
-    battery: 87,
-    lastSync: '2 min ago',
-    type: '🌱',
-  },
-  {
-    name: 'Weather Station – Main',
-    id: 'WS-002',
-    status: 'online',
-    battery: 64,
-    lastSync: '5 min ago',
-    type: '🌤️',
-  },
-  {
-    name: 'Irrigation Controller',
-    id: 'IC-003',
-    status: 'online',
-    battery: 92,
-    lastSync: '1 min ago',
-    type: '💧',
-  },
-  {
-    name: 'Drone – Agri-X1',
-    id: 'DR-004',
-    status: 'offline',
-    battery: 12,
-    lastSync: '3 hrs ago',
-    type: '🚁',
-  },
-];
+interface FarmDeviceRow {
+  _id: string;
+  deviceId: string;
+  deviceType: string;
+  status: string;
+  fieldName?: string | null;
+}
 
-const ACTIVITY_LOG = [
-  {
-    action: 'Login',
-    detail: 'Successful login from Chrome/Android',
-    time: '2 mins ago',
-    icon: '🔐',
-    color: 'text-green-500',
-  },
-  {
-    action: 'Report Generated',
-    detail: 'Smart Farm Report for Wheat — Yield Estimate',
-    time: '1 hr ago',
-    icon: '📄',
-    color: 'text-blue-500',
-  },
-  {
-    action: 'Climate Simulation',
-    detail: 'Scenario: El Niño Pattern simulated for Rice',
-    time: '3 hrs ago',
-    icon: '🌡️',
-    color: 'text-orange-500',
-  },
-  {
-    action: 'Consultation Booked',
-    detail: 'Dr. Arun Patel — Soil Specialist',
-    time: 'Yesterday',
-    icon: '📅',
-    color: 'text-purple-500',
-  },
-  {
-    action: 'Settings Changed',
-    detail: 'Language preference changed to Tamil',
-    time: '2 days ago',
-    icon: '⚙️',
-    color: 'text-gray-500',
-  },
-  {
-    action: 'Login Attempt Failed',
-    detail: 'Unrecognized device blocked automatically',
-    time: '3 days ago',
-    icon: '🚫',
-    color: 'text-red-500',
-  },
-];
+interface ProfileForm {
+  name: string;
+  email: string;
+  phone: string;
+  farmName: string;
+  location: string;
+  cropTypes: string;
+  farmSize: string;
+  soilType: string;
+}
 
-type Section =
-  | 'profile'
-  | 'appearance'
-  | 'language'
-  | 'notifications'
-  | 'security'
-  | 'subscription'
-  | 'devices'
-  | 'activity'
-  | 'data';
+const stripIndianPhone = (raw: string): string => {
+  const digits = raw.replace(/[^\d]/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
+  return digits.slice(0, 10);
+};
 
 const Settings: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { isDark, toggleTheme } = useTheme();
-  const { user, logout } = useAuth();
+  const { user, logout, updateUserLocal } = useAuth();
   const navigate = useNavigate();
-  const [activeSection, setActiveSection] = useState<Section>('profile');
-  const [saved, setSaved] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
+
+  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [syncingGoogle, setSyncingGoogle] = useState(false);
+
+  const [plan, setPlan] = useState<string>(user?.plan || 'free');
+  const [avatarUrl, setAvatarUrl] = useState<string>(user?.avatar || '');
+  const [googleLinked, setGoogleLinked] = useState<boolean>(false);
+  const [emailVerified, setEmailVerified] = useState<boolean>(Boolean(user?.emailVerified));
+  const [phoneVerified, setPhoneVerified] = useState<boolean>(Boolean(user?.phoneVerified));
+  const [farmsCount, setFarmsCount] = useState<number>(0);
+  const [fieldsCount, setFieldsCount] = useState<number>(0);
+  const [devices, setDevices] = useState<FarmDeviceRow[]>([]);
+  const [loadingDevices, setLoadingDevices] = useState(false);
+
+  const [profile, setProfile] = useState<ProfileForm>({
+    name: user?.name || '',
+    email: user?.email || '',
+    phone: stripIndianPhone(user?.phone || ''),
+    farmName: user?.farmName || '',
+    location: user?.location || '',
+    cropTypes: '',
+    farmSize: '',
+    soilType: '',
+  });
+
+  const [notifications, setNotifications] = useState({
+    yieldAlerts: true,
+    irrigationReminders: true,
+    climateRiskAlerts: true,
+    soilHealthReports: false,
+    marketPriceUpdates: true,
+    consultationReminders: true,
+    weeklyDigest: false,
+    pushNotifications: true,
+  });
+
+  const [privacy, setPrivacy] = useState({
+    shareAnonymized: false,
+    locationAccess: true,
+    marketingComm: false,
+  });
+
+  const [pwForm, setPwForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmNewPassword: '',
+  });
+  const [showPw, setShowPw] = useState(false);
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSuccess, setPwSuccess] = useState<string | null>(null);
+
+  const authHeaders = () => ({
+    Authorization: `Bearer ${localStorage.getItem('agriflux-token') || ''}`,
+  });
+
+  const fetchAccountData = useCallback(async () => {
+    setLoadingProfile(true);
+    setLoadError(null);
+    setLoadingDevices(true);
+    try {
+      const [meRes, overviewRes] = await Promise.allSettled([
+        retryOnGatewayBlip(() =>
+          axios.get(`${API_URL}/auth/me`, { headers: authHeaders(), timeout: 8000 })
+        ),
+        retryOnGatewayBlip(() =>
+          axios.get(`${API_URL}/dashboard/overview`, { headers: authHeaders(), timeout: 8000 })
+        ),
+      ]);
+
+      const fbUser = auth?.currentUser || null;
+      const isFbGoogle = Boolean(
+        fbUser?.providerData?.some((p) => p.providerId === 'google.com')
+      );
+      if (isFbGoogle) setGoogleLinked(true);
+
+      if (meRes.status === 'fulfilled' && meRes.value.data?.user) {
+        const u = meRes.value.data.user;
+        const prefs = u.preferences || {};
+        setProfile({
+          name: u.name || fbUser?.displayName || '',
+          email: u.email || fbUser?.email || '',
+          phone: stripIndianPhone(u.phone || ''),
+          farmName: u.farmName || '',
+          location: u.location || '',
+          cropTypes: typeof prefs.cropTypes === 'string' ? prefs.cropTypes : '',
+          farmSize:
+            prefs.farmSize !== undefined && prefs.farmSize !== null ? String(prefs.farmSize) : '',
+          soilType: typeof prefs.soilType === 'string' ? prefs.soilType : '',
+        });
+        if (fbUser?.photoURL) setAvatarUrl(fbUser.photoURL);
+        setPlan(u.plan || 'free');
+        setEmailVerified(Boolean(u.emailVerified || fbUser?.emailVerified));
+        setPhoneVerified(Boolean(u.phoneVerified));
+        if (prefs.notifications && typeof prefs.notifications === 'object') {
+          setNotifications((prev) => ({ ...prev, ...prefs.notifications }));
+        }
+        if (prefs.privacy && typeof prefs.privacy === 'object') {
+          setPrivacy((prev) => ({ ...prev, ...prefs.privacy }));
+        }
+        updateUserLocal({
+          name: u.name,
+          phone: u.phone || '',
+          farmName: u.farmName || '',
+          location: u.location || '',
+          plan: u.plan || 'free',
+          emailVerified: Boolean(u.emailVerified),
+          phoneVerified: Boolean(u.phoneVerified),
+          avatar: fbUser?.photoURL || user?.avatar || '',
+          preferences: prefs,
+        });
+      } else if (meRes.status === 'rejected') {
+        const err = meRes.reason;
+        setLoadError(
+          getFriendlyApiError(
+            err,
+            t('settingsPage.loadError', 'Could not load your account profile from the server.')
+          )
+        );
+      }
+
+      if (overviewRes.status === 'fulfilled' && overviewRes.value.data?.data) {
+        const d = overviewRes.value.data.data;
+        setFarmsCount(Number(d.summary?.farmsCount || 0));
+        setFieldsCount(Number(d.summary?.fieldsCount || 0));
+        setDevices(Array.isArray(d.devices) ? d.devices : []);
+      }
+    } finally {
+      setLoadingProfile(false);
+      setLoadingDevices(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t]);
+
+  useEffect(() => {
+    void fetchAccountData();
+  }, [fetchAccountData]);
+
+  // Extract real verified details from Google Sign-In (never fabricates anything)
+  const handleSyncFromGoogle = async () => {
+    if (!auth) {
+      toast.error(t('settingsPage.googleUnavailable', 'Google sign-in is not configured in this environment.'));
+      return;
+    }
+    setSyncingGoogle(true);
+    try {
+      let fbUser = auth.currentUser;
+      if (!fbUser || !fbUser.providerData?.some((p) => p.providerId === 'google.com')) {
+        const res = await signInWithPopup(auth, googleProvider);
+        fbUser = res.user;
+      }
+      if (fbUser) {
+        setGoogleLinked(true);
+        if (fbUser.photoURL) setAvatarUrl(fbUser.photoURL);
+        if (fbUser.emailVerified) setEmailVerified(true);
+        setProfile((prev) => ({
+          ...prev,
+          name: prev.name.trim() || fbUser!.displayName || prev.name,
+          email: fbUser!.email || prev.email,
+        }));
+        if (fbUser.photoURL) updateUserLocal({ avatar: fbUser.photoURL });
+        toast.success(
+          t(
+            'settingsPage.googleSynced',
+            'Google details loaded. Click Save Changes to persist updates.'
+          )
+        );
+      }
+    } catch (err) {
+      const e = err as { code?: string };
+      if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
+        toast.error(t('settingsPage.googleSyncErr', 'Could not sync Google profile details.'));
+      }
+    } finally {
+      setSyncingGoogle(false);
+    }
+  };
+
+  const validateProfile = (): Record<string, string> => {
+    const errs: Record<string, string> = {};
+    const name = profile.name.trim();
+    if (name.length < 2 || name.length > 100) {
+      errs.name = t('settingsPage.errName', 'Full name must be between 2 and 100 characters.');
+    }
+    const rawPhone = profile.phone.trim();
+    if (rawPhone) {
+      const clean = stripIndianPhone(rawPhone);
+      if (!/^\d{10}$/.test(clean)) {
+        errs.phone = t('settingsPage.errPhone', 'Enter a valid 10-digit mobile number.');
+      }
+    }
+    if (profile.farmName.trim().length > 150) {
+      errs.farmName = t('settingsPage.errFarmName', 'Farm name must be 150 characters or fewer.');
+    }
+    if (profile.location.trim().length > 200) {
+      errs.location = t('settingsPage.errLocation', 'Location must be 200 characters or fewer.');
+    }
+    if (profile.farmSize.trim()) {
+      const n = Number(profile.farmSize);
+      if (!Number.isFinite(n) || n < 0 || n > 100000) {
+        errs.farmSize = t(
+          'settingsPage.errFarmSize',
+          'Farm size must be a number between 0 and 100,000 ha.'
+        );
+      }
+    }
+    return errs;
+  };
+
+  const persistPreferences = async (
+    patch: Record<string, unknown>,
+    successMsg?: string,
+    options?: { silentOnTransient?: boolean }
+  ) => {
+    setSaving(true);
+    setSavedNotice(null);
+    setLoadError(null);
+    try {
+      const res = await retryOnGatewayBlip(() =>
+        axios.patch(
+          `${API_URL}/auth/profile`,
+          { preferences: patch },
+          { headers: authHeaders(), timeout: 8000 }
+        )
+      );
+      if (res.data?.user) {
+        updateUserLocal({ preferences: res.data.user.preferences });
+      }
+      if (successMsg) {
+        setSavedNotice(successMsg);
+        toast.success(successMsg);
+      }
+    } catch (err: unknown) {
+      if (options?.silentOnTransient && isTransientGatewayError(err)) {
+        // Theme & language are already applied and persisted locally; never alarm the user on a brief gateway blip.
+        return;
+      }
+      const msg = getFriendlyApiError(
+        err,
+        t('settingsPage.saveError', 'Failed to save preferences.')
+      );
+      setLoadError(msg);
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveProfile = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const errs = validateProfile();
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    setSaving(true);
+    setSavedNotice(null);
+    setLoadError(null);
+    try {
+      const cleanPhone = profile.phone.trim() ? stripIndianPhone(profile.phone.trim()) : '';
+      const res = await axios.patch(
+        `${API_URL}/auth/profile`,
+        {
+          name: profile.name.trim(),
+          phone: cleanPhone,
+          farmName: profile.farmName.trim(),
+          location: profile.location.trim(),
+          preferences: {
+            cropTypes: profile.cropTypes.trim(),
+            soilType: profile.soilType.trim(),
+            farmSize: profile.farmSize.trim() === '' ? '' : Number(profile.farmSize),
+          },
+        },
+        { headers: authHeaders(), timeout: 8000 }
+      );
+      const u = res.data?.user;
+      if (u) {
+        setProfile((prev) => ({
+          ...prev,
+          name: u.name || '',
+          phone: stripIndianPhone(u.phone || ''),
+          farmName: u.farmName || '',
+          location: u.location || '',
+        }));
+        updateUserLocal({
+          name: u.name,
+          phone: u.phone || '',
+          farmName: u.farmName || '',
+          location: u.location || '',
+          preferences: u.preferences,
+        });
+      }
+      const msg = t('settingsPage.profileSaved', 'Profile saved and verified on server.');
+      setSavedNotice(msg);
+      toast.success(msg);
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err)) {
+        const srvErrors = err.response?.data?.errors;
+        if (srvErrors && typeof srvErrors === 'object') setFieldErrors(srvErrors);
+        const field = err.response?.data?.field;
+        const msg = getFriendlyApiError(
+          err,
+          t('settingsPage.saveError', 'Failed to save changes.')
+        );
+        if (field) setFieldErrors({ [field]: msg });
+        setLoadError(msg);
+        toast.error(msg);
+      } else {
+        const msg = getFriendlyApiError(
+          err,
+          t('settingsPage.saveError', 'Failed to save changes.')
+        );
+        setLoadError(msg);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwError(null);
+    setPwSuccess(null);
+    if (!pwForm.currentPassword) {
+      return setPwError(t('settingsPage.errCurrentPw', 'Enter your current password.'));
+    }
+    if (
+      pwForm.newPassword.length < 8 ||
+      !/[A-Za-z]/.test(pwForm.newPassword) ||
+      !/\d/.test(pwForm.newPassword)
+    ) {
+      return setPwError(
+        t(
+          'settingsPage.errNewPw',
+          'New password must be at least 8 characters with letters and numbers.'
+        )
+      );
+    }
+    if (pwForm.newPassword !== pwForm.confirmNewPassword) {
+      return setPwError(t('settingsPage.errConfirmPw', 'New passwords do not match.'));
+    }
+    setPwSaving(true);
+    try {
+      await axios.post(
+        `${API_URL}/auth/change-password`,
+        {
+          currentPassword: pwForm.currentPassword,
+          newPassword: pwForm.newPassword,
+        },
+        { headers: authHeaders(), timeout: 8000 }
+      );
+      setPwForm({ currentPassword: '', newPassword: '', confirmNewPassword: '' });
+      const msg = t('settingsPage.pwUpdated', 'Password updated successfully.');
+      setPwSuccess(msg);
+      toast.success(msg);
+    } catch (err: unknown) {
+      const msg = getFriendlyApiError(
+        err,
+        t('settingsPage.pwError', 'Could not update password.')
+      );
+      setPwError(msg);
+    } finally {
+      setPwSaving(false);
+    }
+  };
+
+  const handleLanguageChange = async (code: string) => {
+    await i18n.changeLanguage(code);
+    await persistPreferences(
+      { preferredLanguage: code },
+      t('settingsPage.langSaved', 'Language preference saved.'),
+      { silentOnTransient: true }
+    );
+  };
+
+  const handleThemeSelect = async (target: 'light' | 'dark') => {
+    if ((isDark ? 'dark' : 'light') !== target) toggleTheme();
+    await persistPreferences({ theme: target }, undefined, { silentOnTransient: true });
+  };
 
   const handleLogout = (e?: React.MouseEvent) => {
     if (e) {
@@ -151,745 +465,653 @@ const Settings: React.FC = () => {
     } catch (err) {
       console.warn('Logout fallback:', err);
     }
-    toast.info(t('auth.signedOutSuccess', 'Signed out of AgriFlux account.'));
+    toast.info(t('auth.signedOutSuccess', 'Signed out successfully.'));
     navigate('/login', { replace: true, state: null });
   };
 
-  const [profile, setProfile] = useState({
-    name: user?.name || '',
-    email: user?.email || '',
-    phone: user?.phone || '',
-    farmName: user?.farmName || '',
-    location: user?.location || '',
-    cropTypes: 'Rice, Wheat',
-    farmSize: '4.2',
-    soilType: 'Loamy',
-  });
+  const notifItems: Array<{ key: keyof typeof notifications; label: string }> = [
+    { key: 'yieldAlerts', label: t('settings.yieldAlerts', 'Yield Prediction Alerts') },
+    { key: 'irrigationReminders', label: t('settings.irrigationReminders', 'Irrigation Reminders') },
+    { key: 'climateRiskAlerts', label: t('settings.climateRiskAlerts', 'Climate Risk Alerts') },
+    { key: 'consultationReminders', label: t('settings.consultationReminders', 'Consultation Reminders') },
+    { key: 'marketPriceUpdates', label: t('settings.marketPriceUpdates', 'Market Price Updates') },
+    { key: 'pushNotifications', label: t('settings.pushNotifications', 'In-App Smart Alerts') },
+  ];
 
-  const [notifications, setNotifications] = useState({
-    yieldAlerts: true,
-    irrigationReminders: true,
-    climateRiskAlerts: true,
-    soilHealthReports: false,
-    marketPriceUpdates: false,
-    consultationReminders: true,
-    weeklyDigest: true,
-    pushNotifications: true,
-  });
-
-  const handleSave = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
-
-  const sidebarItems: { key: Section; label: string; icon: React.ElementType; badge?: string }[] = [
-    { key: 'profile', label: t('settings.profile', 'Profile'), icon: User },
-    { key: 'appearance', label: t('settings.theme', 'Appearance'), icon: isDark ? Moon : Sun },
-    { key: 'language', label: t('settings.language', 'Language'), icon: Globe },
-    { key: 'notifications', label: t('settings.notifications', 'Notifications'), icon: Bell },
-    { key: 'security', label: t('settings.security', 'Security'), icon: Shield },
-    { key: 'subscription', label: t('settings.subscription', 'Subscription'), icon: CreditCard, badge: 'PRO' },
-    { key: 'devices', label: t('settings.devices', 'Connected Devices'), icon: Wifi },
-    { key: 'activity', label: t('settings.activity', 'Activity Log'), icon: Activity },
-    { key: 'data', label: t('settings.security', 'Data & Privacy'), icon: Database },
+  const privacyItems: Array<{ key: keyof typeof privacy; label: string }> = [
+    { key: 'shareAnonymized', label: t('settings.shareAnonymized', 'Share anonymized data for AI') },
+    { key: 'locationAccess', label: t('settings.locationAccess', 'Location for Satellite Mapping') },
+    { key: 'marketingComm', label: t('settings.marketingComm', 'Product updates') },
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col items-center md:flex-row md:items-start justify-between gap-4 text-center md:text-left">
+    <div className="af-dash max-w-5xl mx-auto space-y-5 pb-10">
+      <SEO
+        title={`${t('settings.title', 'Settings')} — AgriFlux`}
+        description="Unified account profile, preferences, security, and device settings."
+      />
+
+      {/* Page Header — icon-only Refresh */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="page-header text-gradient font-extrabold">{t('settings.title')}</h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1 font-medium italic">
-            {t('settings.subtitle', 'Manage your premium AgriFlux farm account preferences')}
+          <h1 className="page-header">{t('settings.title', 'Settings')}</h1>
+          <p className="text-sm text-[var(--af-text-secondary)] mt-0.5">
+            {t(
+              'settingsPage.subtitle',
+              'Verified account details, preferences, and security controls synced with the server.'
+            )}
           </p>
         </div>
-        <div className="flex items-center justify-center md:justify-start gap-2">
-          <span className="badge-gold py-1.5 px-3 shadow-sm border border-gold-200 dark:border-gold-800">
-            ⭐ {t('settings.premiumAccount', 'Premium Account')}
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="af-badge-gold px-3 py-1 rounded-full text-xs font-semibold uppercase af-mono">
+            {plan}
           </span>
+          <button
+            type="button"
+            disabled={loadingProfile}
+            onClick={() => void fetchAccountData()}
+            className="af-btn-ghost h-9 w-9 rounded-full flex items-center justify-center disabled:opacity-50"
+            title={t('common.refresh', 'Refresh')}
+            aria-label={t('common.refresh', 'Refresh')}
+          >
+            <RefreshCw size={15} className={loadingProfile ? 'animate-spin' : ''} />
+          </button>
         </div>
       </div>
 
-      <div className="flex gap-4 flex-col lg:flex-row">
-        {/* Sidebar tabs */}
-        <div className="lg:w-52 flex-shrink-0">
-          <div className="card p-2 space-y-0.5">
-            {sidebarItems.map((item) => (
-              <button
-                key={item.key}
-                id={`settings-${item.key}`}
-                onClick={() => setActiveSection(item.key)}
-                className={
-                  activeSection === item.key
-                    ? 'flex items-center gap-3 px-3 py-2.5 rounded-xl font-bold text-sm transition-all duration-200 cursor-pointer bg-gradient-to-r from-primary-500 to-primary-600 text-white shadow-lg w-full'
-                    : 'flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all duration-200 cursor-pointer text-gray-600 dark:text-gray-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 hover:text-primary-700 w-full'
-                }
-              >
-                <item.icon size={15} />
-                <span className="flex-1 text-left">{item.label}</span>
-                {item.badge && (
-                  <span className="text-[9px] font-black bg-yellow-400 text-yellow-900 px-1.5 py-0.5 rounded-full">
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            ))}
-
-            <div className="pt-2 mt-2 border-t border-gray-100 dark:border-gray-700/60">
-              <button
-                id="settings-logout-btn"
-                onClick={handleLogout}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-xl font-bold text-sm transition-all duration-200 cursor-pointer text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-700 w-full"
-              >
-                <LogOut size={15} />
-                <span className="flex-1 text-left">{t('settings.signOutNow', 'Sign Out')}</span>
-              </button>
-            </div>
-          </div>
+      {loadError && (
+        <div
+          role="alert"
+          className="px-4 py-3 rounded-xl border text-xs font-semibold"
+          style={{
+            backgroundColor: 'var(--af-burgundy-soft)',
+            borderColor: 'var(--af-burgundy-highlight)',
+            color: 'var(--af-text)',
+          }}
+        >
+          {loadError}
         </div>
+      )}
+      {savedNotice && (
+        <div
+          role="status"
+          className="px-4 py-3 rounded-xl border text-xs font-semibold flex items-center gap-2"
+          style={{
+            backgroundColor: 'var(--af-emerald-soft)',
+            borderColor: 'var(--af-emerald)',
+            color: 'var(--af-text)',
+          }}
+        >
+          <CheckCircle size={15} style={{ color: 'var(--af-emerald)' }} />
+          <span>{savedNotice}</span>
+        </div>
+      )}
 
-        {/* Content */}
-        <div className="flex-1 card">
-          {/* Profile */}
-          {activeSection === 'profile' && (
-            <div className="space-y-5">
-              <div className="flex items-center gap-4 pb-5 border-b border-gray-100 dark:border-gray-700">
-                <div className="relative">
-                  <div className="w-20 h-20 bg-gradient-to-br from-primary-400 via-primary-500 to-primary-600 rounded-2xl flex items-center justify-center text-white text-3xl font-black shadow-lg">
-                    {user?.name?.charAt(0) || 'F'}
-                  </div>
-                  <button className="absolute -bottom-1 -right-1 w-7 h-7 bg-primary-600 rounded-full flex items-center justify-center text-white shadow-md hover:bg-primary-700 transition-colors border-2 border-white dark:border-gray-800">
-                    <Camera size={12} />
-                  </button>
-                </div>
-                <div>
-                  <h3 className="font-black text-xl text-gray-900 dark:text-white font-display tracking-tight">
-                    {user?.name}
-                  </h3>
-                  <p className="text-gray-500 dark:text-gray-400 text-sm font-medium">
-                    {user?.email}
-                  </p>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="bg-primary-100 text-primary-700 dark:bg-primary-900/30 dark:text-primary-400 px-2 py-0.5 rounded text-[10px] font-bold">
-                      {t('settings.verifiedFarmer', 'VERIFIED FARMER')}
-                    </span>
-                    <span className="text-[10px] text-green-600 font-bold uppercase tracking-widest">
-                      {t('settings.proPlan', 'PRO PLAN')}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {[
-                  { key: 'name', label: t('settings.fullName', 'Full Name'), placeholder: 'Enter your name' },
-                  { key: 'email', label: t('settings.email', 'Email'), placeholder: 'your@email.com', type: 'email' },
-                  { key: 'phone', label: t('settings.phone', 'Phone'), placeholder: '+91 9876543210', type: 'tel' },
-                  { key: 'farmName', label: t('settings.farmName', 'Farm Name'), placeholder: 'Green Valley Farm' },
-                  { key: 'location', label: t('settings.location', 'Location'), placeholder: 'Karnataka, India' },
-                  { key: 'cropTypes', label: t('settings.cropTypes', 'Primary Crops'), placeholder: 'Rice, Wheat, Corn' },
-                  { key: 'farmSize', label: t('settings.farmSize', 'Farm Size (ha)'), placeholder: '4.2', type: 'number' },
-                  { key: 'soilType', label: t('settings.soilType', 'Primary Soil Type'), placeholder: 'Loamy' },
-                ].map((f) => (
-                  <div key={f.key}>
-                    <label className="label">{f.label}</label>
-                    <input
-                      type={f.type || 'text'}
-                      value={profile[f.key as keyof typeof profile]}
-                      onChange={(e) => setProfile((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                      className="input-field"
-                      placeholder={f.placeholder}
-                    />
-                  </div>
-                ))}
-              </div>
-
-              <button onClick={handleSave} className="btn-primary flex items-center gap-2">
-                {saved ? (
-                  <>
-                    <CheckCircle size={16} /> {t('settings.saved', 'Saved!')}
-                  </>
+      {loadingProfile && !profile.name ? (
+        <div className="af-panel py-14 flex items-center justify-center gap-2 text-xs text-[var(--af-text-muted)]">
+          <Loader2 size={16} className="animate-spin" />
+          <span>{t('settingsPage.loading', 'Loading verified account profile…')}</span>
+        </div>
+      ) : (
+        <>
+          {/* 1. UNIFIED PROFILE + ACCOUNT DATA */}
+          <section className="af-panel p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--af-border)]">
+              <div className="flex items-center gap-3.5 min-w-0">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={profile.name || 'Account avatar'}
+                    className="w-14 h-14 rounded-2xl object-cover border border-[#e9c66e]/40 shrink-0"
+                  />
                 ) : (
-                  <>
-                    <Save size={16} /> {t('settings.saveChanges')}
-                  </>
-                )}
-              </button>
-            </div>
-          )}
-
-          {/* Appearance */}
-          {activeSection === 'appearance' && (
-            <div className="space-y-4">
-              <h3 className="section-header">{t('settings.theme')}</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {[
-                  {
-                    label: t('settings.lightMode', 'Light Mode'),
-                    value: 'light',
-                    icon: Sun,
-                    desc: t('settings.lightModeDesc', 'Clean, bright interface for daytime use'),
-                  },
-                  {
-                    label: t('settings.darkMode', 'Dark Mode'),
-                    value: 'dark',
-                    icon: Moon,
-                    desc: t('settings.darkModeDesc', 'Easy on the eyes for night-time use'),
-                  },
-                ].map((opt) => (
-                  <button
-                    key={opt.value}
-                    id={`theme-${opt.value}`}
-                    onClick={() =>
-                      (isDark ? opt.value === 'light' : opt.value === 'dark') && toggleTheme()
-                    }
-                    className={`flex items-center gap-4 p-4 rounded-xl border-2 text-left transition-all ${
-                      (isDark ? opt.value === 'dark' : opt.value === 'light')
-                        ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                        : 'border-gray-200 dark:border-gray-600 hover:border-gray-300 dark:hover:border-gray-500'
-                    }`}
-                  >
-                    <opt.icon
-                      size={24}
-                      className={
-                        isDark && opt.value === 'dark'
-                          ? 'text-primary-500'
-                          : !isDark && opt.value === 'light'
-                            ? 'text-primary-500'
-                            : 'text-gray-400'
-                      }
-                    />
-                    <div>
-                      <p className="font-semibold text-gray-800 dark:text-gray-200">{opt.label}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">{opt.desc}</p>
-                    </div>
-                    {((isDark && opt.value === 'dark') || (!isDark && opt.value === 'light')) && (
-                      <CheckCircle size={16} className="text-primary-500 ml-auto" />
-                    )}
-                  </button>
-                ))}
-              </div>
-
-              <div className="pt-4 border-t border-gray-100 dark:border-gray-700">
-                <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-3">
-                  {t('settings.displayDensity', 'Display Density')}
-                </h4>
-                <div className="grid grid-cols-3 gap-3">
-                  {[
-                    { key: 'Compact', label: t('settings.compact', 'Compact') },
-                    { key: 'Default', label: t('settings.default', 'Default') },
-                    { key: 'Comfortable', label: t('settings.comfortable', 'Comfortable') },
-                  ].map((d) => (
-                    <button
-                      key={d.key}
-                      className={`p-3 rounded-xl border-2 text-sm font-semibold transition-all ${d.key === 'Default' ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20 text-primary-700' : 'border-gray-200 dark:border-gray-600 text-gray-500 hover:border-gray-300'}`}
-                    >
-                      {d.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Language */}
-          {activeSection === 'language' && (
-            <div className="space-y-4">
-              <h3 className="section-header">{t('settings.language')}</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {LANGUAGES.map((lang) => (
-                  <button
-                    key={lang.code}
-                    id={`lang-${lang.code}`}
-                    onClick={() => i18n.changeLanguage(lang.code)}
-                    className={`flex items-center gap-3 p-4 rounded-xl border-2 text-left transition-all ${
-                      i18n.language === lang.code
-                        ? 'border-primary-500 bg-primary-50 dark:bg-primary-900/20'
-                        : 'border-gray-200 dark:border-gray-600 hover:border-gray-300'
-                    }`}
-                  >
-                    <span className="text-3xl">{lang.flag}</span>
-                    <div>
-                      <p className="font-semibold text-gray-800 dark:text-gray-200">{lang.label}</p>
-                      <p className="text-sm text-gray-500 dark:text-gray-400">{lang.native}</p>
-                    </div>
-                    {i18n.language === lang.code && (
-                      <CheckCircle size={16} className="text-primary-500 ml-auto" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Notifications */}
-          {activeSection === 'notifications' && (
-            <div className="space-y-4">
-              <h3 className="section-header">{t('settings.notificationPreferences', 'Notification Preferences')}</h3>
-              <div className="space-y-2">
-                {[
-                  {
-                    key: 'yieldAlerts',
-                    label: t('settings.yieldAlerts', 'Yield Prediction Alerts'),
-                    sub: t('settings.yieldAlertsSub', 'Get notified when AI predicts yield changes'),
-                  },
-                  {
-                    key: 'irrigationReminders',
-                    label: t('settings.irrigationReminders', 'Irrigation Reminders'),
-                    sub: t('settings.irrigationRemindersSub', 'Scheduled irrigation notifications'),
-                  },
-                  {
-                    key: 'climateRiskAlerts',
-                    label: t('settings.climateRiskAlerts', 'Climate Risk Alerts'),
-                    sub: t('settings.climateRiskAlertsSub', 'Severe weather and drought warnings'),
-                  },
-                  {
-                    key: 'consultationReminders',
-                    label: t('settings.consultationReminders', 'Consultation Reminders'),
-                    sub: t('settings.consultationRemindersSub', 'Upcoming expert session reminders'),
-                  },
-                  {
-                    key: 'soilHealthReports',
-                    label: t('settings.soilHealthReports', 'Soil Health Reports'),
-                    sub: t('settings.soilHealthReportsSub', 'Weekly soil analysis summaries'),
-                  },
-                  {
-                    key: 'marketPriceUpdates',
-                    label: t('settings.marketPriceUpdates', 'Market Price Updates'),
-                    sub: t('settings.marketPriceUpdatesSub', 'Crop market price notifications'),
-                  },
-                  {
-                    key: 'weeklyDigest',
-                    label: t('settings.weeklyDigest', 'Weekly AI Digest'),
-                    sub: t('settings.weeklyDigestSub', 'Weekly summary of farm performance'),
-                  },
-                  {
-                    key: 'pushNotifications',
-                    label: t('settings.pushNotifications', 'Push Notifications'),
-                    sub: t('settings.pushNotificationsSub', 'Allow push notifications on this device'),
-                  },
-                ].map((n) => (
                   <div
-                    key={n.key}
-                    className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700"
+                    className="w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-bold shrink-0"
+                    style={{
+                      backgroundColor: 'var(--af-jewel-blue)',
+                      color: '#e9c66e',
+                      border: '1px solid rgba(233,198,110,0.4)',
+                    }}
                   >
-                    <div>
-                      <p className="font-medium text-sm text-gray-800 dark:text-gray-200">
-                        {n.label}
-                      </p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400">{n.sub}</p>
-                    </div>
-                    <button
-                      onClick={() =>
-                        setNotifications((prev) => ({
-                          ...prev,
-                          [n.key]: !prev[n.key as keyof typeof prev],
-                        }))
-                      }
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors flex-shrink-0 ${notifications[n.key as keyof typeof notifications] ? 'bg-primary-500' : 'bg-gray-300 dark:bg-gray-600'}`}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow ${notifications[n.key as keyof typeof notifications] ? 'translate-x-6' : 'translate-x-1'}`}
-                      />
-                    </button>
+                    {(profile.name || user?.name || 'U').charAt(0).toUpperCase()}
                   </div>
-                ))}
+                )}
+                <div className="min-w-0">
+                  <h2 className="section-header text-lg text-[var(--af-heading-primary)] flex items-center gap-2">
+                    <User size={17} style={{ color: 'var(--af-gold)' }} />
+                    <span className="truncate">{profile.name || user?.name}</span>
+                  </h2>
+                  <p className="text-xs text-[var(--af-text-secondary)] truncate af-mono">
+                    {profile.email || '—'}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    <span className="af-badge-gold px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase">
+                      {user?.role || 'farmer'}
+                    </span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border border-[var(--af-border)] text-[var(--af-text-secondary)]">
+                      {emailVerified
+                        ? t('settingsPage.emailVerified', 'Email verified')
+                        : t('settingsPage.emailUnverified', 'Email not verified')}
+                    </span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border border-[var(--af-border)] text-[var(--af-text-secondary)]">
+                      {phoneVerified
+                        ? t('settingsPage.phoneVerified', 'Phone verified')
+                        : t('settingsPage.phoneUnverified', 'Phone not verified')}
+                    </span>
+                  </div>
+                </div>
               </div>
-            </div>
-          )}
 
-          {/* Security */}
-          {activeSection === 'security' && (
-            <div className="space-y-5">
-              <h3 className="section-header">{t('settings.securitySettings', 'Security Settings')}</h3>
-              <div className="space-y-4">
-                <div>
-                  <label className="label">{t('settings.currentPassword', 'Current Password')}</label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      className="input-field pr-10"
-                      placeholder="••••••••"
-                    />
-                    <button
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
-                    >
-                      {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <div className="af-tile px-3 py-1.5 text-center">
+                  <p className="text-[10px] text-[var(--af-text-muted)]">
+                    {t('settingsPage.registeredFarms', 'Farms / Fields')}
+                  </p>
+                  <p className="af-mono text-sm font-bold text-[var(--af-text)]">
+                    {farmsCount} / {fieldsCount}
+                  </p>
                 </div>
-                <div>
-                  <label className="label">{t('settings.newPassword', 'New Password')}</label>
-                  <input type="password" className="input-field" placeholder="••••••••" />
-                </div>
-                <div>
-                  <label className="label">{t('settings.confirmNewPassword', 'Confirm New Password')}</label>
-                  <input type="password" className="input-field" placeholder="••••••••" />
-                </div>
-                <button className="btn-primary flex items-center gap-2">
-                  <Lock size={16} />
-                  {t('settings.updatePassword', 'Update Password')}
+                <button
+                  type="button"
+                  disabled={syncingGoogle}
+                  onClick={() => void handleSyncFromGoogle()}
+                  className="af-btn-ghost h-9 px-3 rounded-xl text-xs inline-flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  {syncingGoogle ? (
+                    <Loader2 size={13} className="animate-spin" />
+                  ) : (
+                    <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" aria-hidden="true">
+                      <path
+                        fill="#4285F4"
+                        d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                      />
+                    </svg>
+                  )}
+                  <span>
+                    {googleLinked
+                      ? t('settingsPage.syncGoogle', 'Sync Google')
+                      : t('settingsPage.connectGoogle', 'Import from Google')}
+                  </span>
                 </button>
               </div>
+            </div>
 
-              <div className="pt-4 border-t border-gray-100 dark:border-gray-700 space-y-3">
-                <h4 className="font-semibold text-sm text-gray-700 dark:text-gray-300">
-                  {t('settings.twoFactorAuth', 'Two-Factor Authentication')}
-                </h4>
-                <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700">
-                  <div>
-                    <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                      {t('settings.enable2fa', 'Enable 2FA')}
+            <form onSubmit={handleSaveProfile} className="space-y-4" noValidate>
+              {/* Compact 3-col grid on desktop so the form never feels tall/distended */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 text-xs">
+                <div>
+                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                    {t('settings.fullName', 'Full Name')} *
+                  </label>
+                  <input
+                    required
+                    value={profile.name}
+                    onChange={(e) => {
+                      setProfile((p) => ({ ...p, name: e.target.value }));
+                      setFieldErrors((fe) => ({ ...fe, name: '' }));
+                    }}
+                    className="af-input w-full h-9 px-3"
+                  />
+                  {fieldErrors.name && (
+                    <p className="mt-1 text-[10.5px]" style={{ color: 'var(--af-burgundy-highlight)' }}>
+                      {fieldErrors.name}
                     </p>
-                    <p className="text-xs text-gray-500">
-                      {t('settings.enable2faSub', 'Extra layer of security for your account')}
-                    </p>
-                  </div>
-                  <button className="btn-outline text-sm py-1.5 px-3">{t('settings.enable', 'Enable')}</button>
-                </div>
-                <div className="p-3 bg-green-50 dark:bg-green-900/10 border border-green-100 dark:border-green-800 rounded-xl flex items-center gap-3">
-                  <CheckCircle size={16} className="text-green-500 flex-shrink-0" />
-                  <div>
-                    <p className="text-xs font-bold text-green-700 dark:text-green-400">
-                      {t('settings.encryptionActive', 'AES-256 Encryption Active')}
-                    </p>
-                    <p className="text-xs text-green-600 dark:text-green-500">
-                      {t('settings.encryptionDesc', 'All your farm data is fully encrypted at rest and in transit.')}
-                    </p>
-                  </div>
+                  )}
                 </div>
 
-                {/* Active Session & Logout */}
-                <div className="mt-4 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-bold text-gray-800 dark:text-gray-200">
-                      {t('settings.activeSession', 'Active Device Session')}
-                    </p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                      {t('settings.signedInAs', 'Signed in as')}{' '}
-                      <span className="font-semibold text-gray-700 dark:text-gray-300">
-                        {user?.name || user?.email || 'User'}
-                      </span>{' '}
-                      ({user?.role?.toUpperCase() || 'FARMER'})
-                    </p>
+                <div>
+                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                    {t('settings.email', 'Email')}
+                  </label>
+                  <input
+                    type="email"
+                    value={profile.email}
+                    disabled
+                    className="af-input af-mono w-full h-9 px-3 opacity-75 cursor-not-allowed"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                    {t('settings.phone', 'Phone')}
+                  </label>
+                  <div className="flex items-stretch">
+                    <span className="inline-flex items-center px-2.5 h-9 rounded-l-xl border border-r-0 border-[var(--af-border-strong)] bg-[var(--af-card-elevated)] af-mono text-[11px] font-semibold text-[var(--af-text-secondary)] shrink-0">
+                      +91
+                    </span>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      value={profile.phone}
+                      placeholder="XXXXX XXXXX"
+                      onChange={(e) => {
+                        setProfile((p) => ({ ...p, phone: stripIndianPhone(e.target.value) }));
+                        setFieldErrors((fe) => ({ ...fe, phone: '' }));
+                      }}
+                      className="af-input af-mono w-full h-9 px-3 rounded-l-none"
+                    />
                   </div>
-                  <button
-                    id="settings-security-logout-btn"
-                    onClick={handleLogout}
-                    className="flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-900/40 rounded-xl transition-all border border-red-200 dark:border-red-800 cursor-pointer flex-shrink-0"
-                  >
-                    <LogOut size={14} />
-                    {t('settings.signOutNow', 'Sign Out Now')}
-                  </button>
+                  {fieldErrors.phone && (
+                    <p className="mt-1 text-[10.5px]" style={{ color: 'var(--af-burgundy-highlight)' }}>
+                      {fieldErrors.phone}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                    {t('settings.farmName', 'Farm Name')}
+                  </label>
+                  <input
+                    value={profile.farmName}
+                    onChange={(e) => {
+                      setProfile((p) => ({ ...p, farmName: e.target.value }));
+                      setFieldErrors((fe) => ({ ...fe, farmName: '' }));
+                    }}
+                    className="af-input w-full h-9 px-3"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                    {t('settings.location', 'Location')}
+                  </label>
+                  <input
+                    value={profile.location}
+                    onChange={(e) => {
+                      setProfile((p) => ({ ...p, location: e.target.value }));
+                      setFieldErrors((fe) => ({ ...fe, location: '' }));
+                    }}
+                    className="af-input w-full h-9 px-3"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                    {t('settings.farmSize', 'Farm Size (ha)')}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={profile.farmSize}
+                    onChange={(e) => {
+                      setProfile((p) => ({ ...p, farmSize: e.target.value }));
+                      setFieldErrors((fe) => ({ ...fe, farmSize: '' }));
+                    }}
+                    className="af-input af-mono w-full h-9 px-3"
+                  />
+                  {fieldErrors.farmSize && (
+                    <p className="mt-1 text-[10.5px]" style={{ color: 'var(--af-burgundy-highlight)' }}>
+                      {fieldErrors.farmSize}
+                    </p>
+                  )}
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-2">
+                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                    {t('settings.cropTypes', 'Primary Crops')}
+                  </label>
+                  <input
+                    value={profile.cropTypes}
+                    onChange={(e) => setProfile((p) => ({ ...p, cropTypes: e.target.value }))}
+                    className="af-input w-full h-9 px-3"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                    {t('settings.soilType', 'Primary Soil Type')}
+                  </label>
+                  <input
+                    value={profile.soilType}
+                    onChange={(e) => setProfile((p) => ({ ...p, soilType: e.target.value }))}
+                    className="af-input w-full h-9 px-3"
+                  />
+                </div>
+              </div>
+
+              {/* Integrated Privacy Switches + Save Row */}
+              <div className="pt-3 border-t border-[var(--af-border)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px]">
+                  {privacyItems.map((item) => {
+                    const on = privacy[item.key];
+                    return (
+                      <label key={item.key} className="inline-flex items-center gap-2 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={on}
+                          onChange={() => {
+                            const next = { ...privacy, [item.key]: !on };
+                            setPrivacy(next);
+                            void persistPreferences({ privacy: next });
+                          }}
+                          className="accent-[var(--af-gold)] rounded"
+                        />
+                        <span className="text-[var(--af-text-secondary)]">{item.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="af-btn-primary px-5 py-2 rounded-xl text-xs inline-flex items-center justify-center gap-2 shrink-0 disabled:opacity-50"
+                >
+                  {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                  <span>
+                    {saving
+                      ? t('settingsPage.saving', 'Saving…')
+                      : t('settings.saveChanges', 'Save Changes')}
+                  </span>
+                </button>
+              </div>
+            </form>
+
+            <p className="text-[11px] text-[var(--af-text-muted)]">
+              {t(
+                'settingsPage.honestBillingNote',
+                'Account billing history and automated self-service account deletion are not configured in this free-tier deployment. Contact an administrator for data erasure requests.'
+              )}
+            </p>
+          </section>
+
+          {/* 2. UNIFIED PREFERENCES — Appearance + Language + Notifications in ONE card */}
+          <section className="af-panel p-5 sm:p-6 space-y-5">
+            <h2 className="section-header text-base text-[var(--af-heading-primary)] flex items-center gap-2">
+              <SlidersHorizontal size={17} style={{ color: 'var(--af-gold)' }} />
+              <span>{t('settingsPage.preferencesHeading', 'Appearance, Language & Notifications')}</span>
+            </h2>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Appearance */}
+              <div className="lg:col-span-4 space-y-2.5">
+                <p className="text-xs font-semibold text-[var(--af-text-secondary)] flex items-center gap-1.5">
+                  {isDark ? <Moon size={13} /> : <Sun size={13} />}
+                  {t('settings.theme', 'Appearance')}
+                </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      { value: 'light', icon: Sun, label: t('settings.lightMode', 'Light') },
+                      { value: 'dark', icon: Moon, label: t('settings.darkMode', 'Dark') },
+                    ] as const
+                  ).map((opt) => {
+                    const selected = isDark ? opt.value === 'dark' : opt.value === 'light';
+                    const Icon = opt.icon;
+                    return (
+                      <button
+                        key={opt.value}
+                        id={`theme-${opt.value}`}
+                        type="button"
+                        onClick={() => void handleThemeSelect(opt.value)}
+                        className={`p-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-colors ${
+                          selected ? 'af-selectable-active' : 'af-selectable'
+                        }`}
+                      >
+                        <Icon size={15} style={{ color: selected ? 'var(--af-gold)' : 'var(--af-text-muted)' }} />
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Language */}
+              <div className="lg:col-span-8 space-y-2.5">
+                <p className="text-xs font-semibold text-[var(--af-text-secondary)] flex items-center gap-1.5">
+                  <Globe size={13} />
+                  {t('settings.language', 'Language')}
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {LANGUAGES.map((lang) => {
+                    const selected = i18n.language?.startsWith(lang.code);
+                    return (
+                      <button
+                        key={lang.code}
+                        id={`lang-${lang.code}`}
+                        type="button"
+                        onClick={() => void handleLanguageChange(lang.code)}
+                        className={`px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors ${
+                          selected ? 'af-selectable-active' : 'af-selectable'
+                        }`}
+                      >
+                        <span className="min-w-0">
+                          <span className="block text-xs font-bold text-[var(--af-text)] truncate">
+                            {lang.native}
+                          </span>
+                          <span className="block text-[10px] text-[var(--af-text-muted)]">
+                            {lang.label}
+                          </span>
+                        </span>
+                        {selected && <CheckCircle size={14} style={{ color: 'var(--af-gold)' }} className="shrink-0" />}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
-          )}
 
-          {/* Subscription */}
-          {activeSection === 'subscription' && (
-            <div className="space-y-5">
-              <h3 className="section-header">{t('settings.subscriptionBilling', 'Subscription & Billing')}</h3>
-              <div className="p-4 rounded-2xl bg-gradient-to-br from-primary-600 to-primary-700 text-white">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-widest opacity-70">
-                      {t('settings.currentPlan', 'Current Plan')}
-                    </p>
-                    <p className="text-2xl font-black mt-1">{t('settings.planPro', 'AgriFlux Pro')} ⭐</p>
-                    <p className="text-sm opacity-80 mt-1">{t('settings.annualPlanDesc', '₹2,499 / year · Renews Jan 2027')}</p>
-                  </div>
-                  <Package size={40} className="opacity-20" />
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {[
-                    t('settings.unlimitedAiReports', 'Unlimited AI Reports'),
-                    t('settings.iotDeviceSync', 'IoT Device Sync'),
-                    t('settings.prioritySupport', 'Priority Support'),
-                    t('settings.marketAnalytics', 'Market Analytics'),
-                    t('settings.expertConsultation', 'Expert Consultation'),
-                  ].map((f) => (
-                    <span
-                      key={f}
-                      className="text-[10px] font-bold bg-white/20 px-2 py-1 rounded-full"
+            {/* Notifications (combined in the same card) */}
+            <div className="pt-4 border-t border-[var(--af-border)] space-y-2.5">
+              <p className="text-xs font-semibold text-[var(--af-text-secondary)] flex items-center gap-1.5">
+                <Bell size={13} />
+                {t('settings.notificationPreferences', 'Notification Preferences')}
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {notifItems.map((n) => {
+                  const on = notifications[n.key];
+                  return (
+                    <div
+                      key={n.key}
+                      className="af-tile px-3.5 py-2.5 flex items-center justify-between gap-2"
                     >
-                      {f}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300">
-                  {t('settings.recentInvoices', 'Recent Invoices')}
-                </h4>
-                {[
-                  { date: 'Jan 15, 2026', amount: '₹2,499', status: t('settings.paid', 'Paid'), plan: 'Annual Pro' },
-                  {
-                    date: 'Jan 15, 2025',
-                    amount: '₹1,999',
-                    status: t('settings.paid', 'Paid'),
-                    plan: 'Annual Standard',
-                  },
-                  { date: 'Jan 15, 2024', amount: '₹1,499', status: t('settings.paid', 'Paid'), plan: 'Annual Basic' },
-                ].map((inv) => (
-                  <div
-                    key={inv.date}
-                    className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700"
-                  >
-                    <div>
-                      <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">
-                        {inv.plan}
-                      </p>
-                      <p className="text-xs text-gray-500">{inv.date}</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="font-bold text-sm">{inv.amount}</span>
-                      <span className="text-[10px] font-bold bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400 px-2 py-0.5 rounded-full">
-                        {inv.status}
+                      <span className="text-xs font-medium text-[var(--af-text)] truncate">
+                        {n.label}
                       </span>
-                      <button className="text-primary-600 hover:text-primary-700">
-                        <Download size={14} />
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={on}
+                        onClick={() => {
+                          const next = { ...notifications, [n.key]: !on };
+                          setNotifications(next);
+                          void persistPreferences({ notifications: next });
+                        }}
+                        className="relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0"
+                        style={{ backgroundColor: on ? 'var(--af-emerald)' : 'var(--af-border-strong)' }}
+                      >
+                        <span
+                          className={`inline-block h-3.5 w-3.5 transform rounded-full bg-[#fffcf6] transition-transform ${
+                            on ? 'translate-x-5' : 'translate-x-0.5'
+                          }`}
+                        />
                       </button>
                     </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex gap-3">
-                <button className="btn-primary flex items-center gap-2 flex-1 justify-center">
-                  <RefreshCw size={16} />
-                  {t('settings.manageSubscription', 'Manage Subscription')}
-                </button>
-                <button className="btn-outline flex items-center gap-2">
-                  <CreditCard size={16} />
-                  {t('settings.updatePayment', 'Update Payment')}
-                </button>
+                  );
+                })}
               </div>
             </div>
-          )}
+          </section>
 
-          {/* IoT Devices */}
-          {activeSection === 'devices' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="section-header">{t('settings.connectedDevices', 'Connected IoT Devices')}</h3>
-                <span className="text-xs font-bold text-primary-600 bg-primary-50 dark:bg-primary-900/20 px-2 py-1 rounded-lg">
-                  {IOT_DEVICES.filter((d) => d.status === 'online').length} {t('settings.online', 'Online')}
-                </span>
-              </div>
-              <div className="space-y-2">
-                {IOT_DEVICES.map((device) => (
-                  <div
-                    key={device.id}
-                    className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700"
-                  >
-                    <span className="text-2xl">{device.type}</span>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 truncate">
-                          {device.name}
-                        </p>
-                        <span
-                          className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full ${device.status === 'online' ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'}`}
-                        >
-                          {device.status === 'online' ? t('settings.online', 'Online') : t('settings.offline', 'Offline')}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3 mt-0.5">
-                        <span className="text-xs text-gray-400">{device.id}</span>
-                        <span className="text-xs text-gray-400">{t('settings.synced', 'Synced')} {device.lastSync}</span>
-                      </div>
-                    </div>
-                    <div className="text-right flex-shrink-0">
-                      <div className="flex items-center gap-1">
-                        {device.status === 'online' ? (
-                          <Wifi size={12} className="text-green-500" />
-                        ) : (
-                          <WifiOff size={12} className="text-red-400" />
-                        )}
-                        <span
-                          className={`text-xs font-bold ${device.battery < 20 ? 'text-red-500' : 'text-gray-600 dark:text-gray-300'}`}
-                        >
-                          {device.battery}%
-                        </span>
-                      </div>
-                      {device.battery < 20 && (
-                        <p className="text-[10px] text-red-500 font-bold">{t('settings.lowBattery', 'Low Battery')}</p>
-                      )}
-                    </div>
-                    <ChevronRight size={14} className="text-gray-400 flex-shrink-0" />
-                  </div>
-                ))}
-              </div>
-              <button className="w-full py-2.5 border-2 border-dashed border-gray-200 dark:border-gray-700 text-gray-500 text-sm font-semibold rounded-xl hover:border-primary-400 hover:text-primary-600 transition-all">
-                {t('settings.pairNewDevice', '+ Pair New Device')}
-              </button>
-            </div>
-          )}
-
-          {/* Activity Log */}
-          {activeSection === 'activity' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="section-header">{t('settings.recentActivity', 'Recent Activity')}</h3>
-                <button className="text-xs text-gray-400 hover:text-gray-600 flex items-center gap-1">
-                  <Download size={12} />
-                  {t('settings.exportLog', 'Export Log')}
-                </button>
-              </div>
-              <div className="space-y-2">
-                {ACTIVITY_LOG.map((log, i) => (
-                  <div
-                    key={i}
-                    className="flex items-start gap-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700"
-                  >
-                    <span className="text-lg flex-shrink-0">{log.icon}</span>
-                    <div className="flex-1 min-w-0">
-                      <p className={`text-sm font-bold ${log.color}`}>{log.action}</p>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                        {log.detail}
-                      </p>
-                    </div>
-                    <span className="text-[10px] text-gray-400 flex-shrink-0 whitespace-nowrap">
-                      {log.time}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <div className="p-3 bg-blue-50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-800 rounded-xl flex items-start gap-2">
-                <Activity size={14} className="text-blue-500 flex-shrink-0 mt-0.5" />
-                <p className="text-xs text-blue-700 dark:text-blue-300">
-                  {t('settings.activityRetentionDesc', 'Activity logs are retained for 90 days. For compliance purposes, export a full log before deletion.')}
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Data & Privacy */}
-          {activeSection === 'data' && (
-            <div className="space-y-5">
-              <h3 className="section-header">{t('settings.dataPrivacy', 'Data & Privacy')}</h3>
-
-              <div className="space-y-3">
-                <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300">{t('settings.dataExport', 'Data Export')}</h4>
-                <div className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700">
-                  <p className="text-sm font-medium text-gray-800 dark:text-gray-200 mb-1">
-                    {t('settings.downloadFarmData', 'Download My Farm Data')}
-                  </p>
-                  <p className="text-xs text-gray-500 mb-3">
-                    {t('settings.downloadFarmDataDesc', 'Export all your farm reports, soil analysis, yield predictions, and consultation history in JSON or PDF format.')}
-                  </p>
-                  <div className="flex gap-2">
-                    <button className="btn-outline text-xs py-1.5 px-3 flex items-center gap-1">
-                      <Download size={12} />
-                      {t('settings.exportJson', 'Export as JSON')}
-                    </button>
-                    <button className="btn-outline text-xs py-1.5 px-3 flex items-center gap-1">
-                      <Download size={12} />
-                      {t('settings.exportPdf', 'Export as PDF')}
-                    </button>
-                  </div>
+          {/* 3. SECURITY — Compact Horizontal Password Form */}
+          <section className="af-panel p-5 sm:p-6 space-y-4">
+            <h2 className="section-header text-base text-[var(--af-heading-primary)] flex items-center gap-2">
+              <Shield size={17} style={{ color: 'var(--af-gold)' }} />
+              <span>{t('settings.securitySettings', 'Security Settings')}</span>
+            </h2>
+            <form onSubmit={handleChangePassword} className="space-y-3 text-xs" noValidate>
+              {pwError && (
+                <div
+                  role="alert"
+                  className="p-2.5 rounded-xl border font-semibold"
+                  style={{
+                    backgroundColor: 'var(--af-burgundy-soft)',
+                    borderColor: 'var(--af-burgundy-highlight)',
+                  }}
+                >
+                  {pwError}
                 </div>
-              </div>
-
-              <div className="space-y-3">
-                <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300">
-                  {t('settings.storageUsage', 'Storage Usage')}
-                </h4>
-                <div className="p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700">
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                      {t('settings.usedStorage', 'Used Storage')}
-                    </span>
-                    <span className="text-sm font-bold text-gray-900 dark:text-white">
-                      2.4 GB / 10 GB
-                    </span>
-                  </div>
-                  <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                    <div className="h-2 bg-primary-500 rounded-full" style={{ width: '24%' }} />
-                  </div>
-                  <div className="flex gap-4 mt-2 text-xs text-gray-500">
-                    <span className="flex items-center gap-1">
-                      <HardDrive size={10} />
-                      {t('settings.reportsStorage', 'Reports')}: 1.2 GB
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <HardDrive size={10} />
-                      {t('settings.imagesStorage', 'Images')}: 0.9 GB
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <HardDrive size={10} />
-                      {t('settings.otherStorage', 'Other')}: 0.3 GB
-                    </span>
-                  </div>
+              )}
+              {pwSuccess && (
+                <div
+                  role="status"
+                  className="p-2.5 rounded-xl border font-semibold"
+                  style={{
+                    backgroundColor: 'var(--af-emerald-soft)',
+                    borderColor: 'var(--af-emerald)',
+                  }}
+                >
+                  {pwSuccess}
                 </div>
-              </div>
-
-              <div className="space-y-3">
-                <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300">
-                  {t('settings.privacyControls', 'Privacy Controls')}
-                </h4>
-                {[
-                  {
-                    label: t('settings.shareAnonymized', 'Share anonymized data for AI training'),
-                    sub: t('settings.shareAnonymizedSub', 'Help improve AgriFlux AI models'),
-                    on: true,
-                  },
-                  {
-                    label: t('settings.locationAccess', 'Location access for Satellite Mapping'),
-                    sub: t('settings.locationAccessSub', 'Required for accurate farm mapping'),
-                    on: true,
-                  },
-                  {
-                    label: t('settings.marketingComm', 'Marketing communications'),
-                    sub: t('settings.marketingCommSub', 'Receive product updates and offers'),
-                    on: false,
-                  },
-                ].map((item, i) => (
-                  <div
-                    key={i}
-                    className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-100 dark:border-gray-700"
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="relative">
+                  <label className="block font-semibold mb-1">
+                    {t('settings.currentPassword', 'Current Password')}
+                  </label>
+                  <input
+                    type={showPw ? 'text' : 'password'}
+                    value={pwForm.currentPassword}
+                    onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+                    className="af-input w-full h-9 px-3 pr-9"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPw((v) => !v)}
+                    aria-label={showPw ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 bottom-2 text-[var(--af-text-muted)]"
                   >
-                    <div>
-                      <p className="text-sm font-medium text-gray-800 dark:text-gray-200">
-                        {item.label}
-                      </p>
-                      <p className="text-xs text-gray-500">{item.sub}</p>
-                    </div>
-                    <button
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors flex-shrink-0 ${item.on ? 'bg-primary-500' : 'bg-gray-300 dark:bg-gray-600'}`}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow ${item.on ? 'translate-x-6' : 'translate-x-1'}`}
-                      />
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <div className="pt-4 border-t border-red-100 dark:border-red-900/30 space-y-3">
-                <h4 className="text-sm font-bold text-red-600 flex items-center gap-2">
-                  <AlertTriangle size={14} />
-                  {t('settings.dangerZone', 'Danger Zone')}
-                </h4>
-                <div className="p-3 border border-red-200 dark:border-red-800 rounded-xl">
-                  <p className="text-sm font-semibold text-gray-800 dark:text-gray-200">
-                    {t('settings.deleteAccount', 'Delete My Account')}
-                  </p>
-                  <p className="text-xs text-gray-500 mt-0.5 mb-3">
-                    {t('settings.deleteAccountDesc', 'Permanently delete your account and all associated farm data. This action cannot be undone.')}
-                  </p>
-                  <button className="flex items-center gap-2 text-xs font-bold text-red-600 border border-red-300 dark:border-red-700 px-3 py-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-all">
-                    <Trash2 size={13} /> {t('settings.deleteAccount', 'Delete Account')}
+                    {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>
                 </div>
+                <div>
+                  <label className="block font-semibold mb-1">
+                    {t('settings.newPassword', 'New Password')}
+                  </label>
+                  <input
+                    type={showPw ? 'text' : 'password'}
+                    value={pwForm.newPassword}
+                    onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+                    className="af-input w-full h-9 px-3"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">
+                    {t('settings.confirmNewPassword', 'Confirm New Password')}
+                  </label>
+                  <input
+                    type={showPw ? 'text' : 'password'}
+                    value={pwForm.confirmNewPassword}
+                    onChange={(e) => setPwForm({ ...pwForm, confirmNewPassword: e.target.value })}
+                    className="af-input w-full h-9 px-3"
+                  />
+                </div>
               </div>
+              <button
+                type="submit"
+                disabled={pwSaving}
+                className="af-btn-primary px-4 py-2 rounded-xl inline-flex items-center gap-2 disabled:opacity-50"
+              >
+                {pwSaving ? <Loader2 size={14} className="animate-spin" /> : <Lock size={14} />}
+                <span>{t('settings.updatePassword', 'Update Password')}</span>
+              </button>
+            </form>
+          </section>
+
+          {/* 4. CONNECTED IOT DEVICES */}
+          <section className="af-panel p-5 sm:p-6 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="section-header text-base text-[var(--af-heading-primary)] flex items-center gap-2">
+                <Cpu size={17} style={{ color: 'var(--af-teal)' }} />
+                <span>{t('settings.connectedDevices', 'Connected IoT Devices')}</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigate('/farms')}
+                className="af-btn-ghost px-3 py-1.5 rounded-lg text-xs"
+              >
+                {t('settingsPage.manageDevices', 'Manage in My Farms')}
+              </button>
             </div>
-          )}
-        </div>
-      </div>
+            {loadingDevices ? (
+              <p className="text-xs text-[var(--af-text-muted)]">
+                {t('settingsPage.loadingDevices', 'Loading registered devices…')}
+              </p>
+            ) : devices.length === 0 ? (
+              <div className="af-tile p-4 text-xs text-[var(--af-text-secondary)]">
+                {t('settingsPage.noDevices', 'No IoT devices registered yet')} —{' '}
+                {t(
+                  'settingsPage.noDevicesDesc',
+                  'Register ESP32 sensors inside My Farms & Devices to monitor live telemetry here.'
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {devices.map((d) => (
+                  <div
+                    key={d._id}
+                    className="af-tile p-3 text-xs flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold af-mono text-[var(--af-text)] truncate">{d.deviceId}</p>
+                      <p className="text-[11px] text-[var(--af-text-secondary)] truncate">
+                        {d.deviceType} · {d.fieldName || t('settingsPage.unassigned', 'Unassigned')}
+                      </p>
+                    </div>
+                    <span
+                      className={
+                        d.status === 'active' || d.status === 'online'
+                          ? 'af-badge-gold px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase shrink-0'
+                          : 'af-badge-burgundy px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase shrink-0'
+                      }
+                    >
+                      {d.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* 5. SIGN OUT FOOTER (Moved cleanly to bottom of scrollable page) */}
+          <footer className="af-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs">
+              <p className="font-bold text-[var(--af-text)]">
+                {t('settings.activeSession', 'Active Session')}
+              </p>
+              <p className="text-[var(--af-text-secondary)]">
+                {t('settings.signedInAs', 'Signed in as')}{' '}
+                <span className="af-mono font-semibold text-[var(--af-text)]">
+                  {profile.email || profile.name}
+                </span>
+              </p>
+            </div>
+            <button
+              id="settings-logout-btn"
+              type="button"
+              onClick={handleLogout}
+              className="af-badge-burgundy px-5 py-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 shrink-0"
+            >
+              <LogOut size={15} />
+              <span>{t('settings.signOutNow', 'Sign Out')}</span>
+            </button>
+          </footer>
+        </>
+      )}
     </div>
   );
 };

@@ -1,8 +1,6 @@
-import React, { useState } from 'react';
-import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { API_URL } from '../config';
 import {
   FlaskConical,
   AlertTriangle,
@@ -10,14 +8,12 @@ import {
   TrendingUp,
   Droplets,
   Sprout,
-  Microscope,
-  Camera,
-  Activity,
   Search,
   FileText,
+  ArrowRight,
+  Leaf,
 } from 'lucide-react';
 import ReportModal from '../components/ReportModal';
-import FieldSelector from '../components/FieldSelector';
 
 interface SoilInput {
   salinity: string;
@@ -44,7 +40,16 @@ interface CropRec {
 const SoilAdvisor: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [mode, setMode] = useState<'soil' | 'plant'>('soil');
+  const [searchParams] = useSearchParams();
+
+  // Safely redirect legacy Plant Scan tab deep links to the canonical workflow
+  useEffect(() => {
+    const requested = searchParams.get('tab') || searchParams.get('mode');
+    if (requested === 'plant' || requested === 'plant-scan' || requested === 'disease') {
+      navigate('/disease-diagnosis', { replace: true });
+    }
+  }, [searchParams, navigate]);
+
   const [input, setInput] = useState<SoilInput>({
     salinity: '',
     ph: '',
@@ -73,187 +78,6 @@ const SoilAdvisor: React.FC = () => {
     salinity: 1.2,
     moisture: 65,
   });
-
-  // Plant Analysis State
-  const [selectedFieldId, setSelectedFieldId] = useState<string>('');
-  const [uploadedImage, setUploadedImage] = useState<string | null>(null);
-  const [lastUploadMeta, setLastUploadMeta] = useState<{
-    dataUrl: string;
-    mimeType: string;
-    filename: string;
-  } | null>(null);
-  const [isScanning, setIsScanning] = useState(false);
-  const [scanProgress, setScanProgress] = useState(0);
-  const [scanResult, setScanResult] = useState<{
-    health: string;
-    issues: string[];
-    nutrition: string;
-    persisted?: boolean;
-    persistenceWarning?: string;
-    isError?: boolean;
-  } | null>(null);
-  const [serviceStatus, setServiceStatus] = useState<{
-    reachable: boolean;
-    modelLoaded: boolean;
-    checked: boolean;
-    threshold?: number;
-  }>({ reachable: false, modelLoaded: false, checked: false });
-  const [assessmentHistory, setAssessmentHistory] = useState<
-    Array<{
-      _id: string;
-      status: string;
-      predictedClass: string | null;
-      confidence: number;
-      modelVersion: string;
-      createdAt: string;
-    }>
-  >([]);
-
-  const fetchDiseaseContext = React.useCallback(async () => {
-    const token = localStorage.getItem('agriflux-token');
-    if (!token) {
-      setServiceStatus({ reachable: false, modelLoaded: false, checked: true });
-      setAssessmentHistory([]);
-      return;
-    }
-    const headers = { Authorization: `Bearer ${token}` };
-    try {
-      const [statusRes, historyRes] = await Promise.allSettled([
-        axios.get(`${API_URL}/disease/status`, { headers, timeout: 5000 }),
-        axios.get(`${API_URL}/disease/history`, { headers, timeout: 6000 }),
-      ]);
-      if (statusRes.status === 'fulfilled') {
-        setServiceStatus({
-          reachable: Boolean(statusRes.value.data?.serviceReachable),
-          modelLoaded: Boolean(statusRes.value.data?.modelLoaded),
-          checked: true,
-          threshold: statusRes.value.data?.inconclusiveThreshold,
-        });
-      } else {
-        setServiceStatus({ reachable: false, modelLoaded: false, checked: true });
-      }
-      if (historyRes.status === 'fulfilled' && Array.isArray(historyRes.value.data?.data)) {
-        setAssessmentHistory(historyRes.value.data.data);
-      }
-    } catch {
-      setServiceStatus({ reachable: false, modelLoaded: false, checked: true });
-    }
-  }, []);
-
-  React.useEffect(() => {
-    if (mode === 'plant') {
-      void fetchDiseaseContext();
-    }
-  }, [mode, fetchDiseaseContext]);
-
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setScanResult({
-        health: 'Unsupported Image Format',
-        issues: ['Please upload a JPEG, PNG, or WebP leaf image.'],
-        nutrition: 'No analysis request was sent.',
-        isError: true,
-      });
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      setScanResult({
-        health: 'Image Too Large',
-        issues: ['Maximum upload size is 10 MB.'],
-        nutrition: 'No analysis request was sent.',
-        isError: true,
-      });
-      return;
-    }
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const dataUrl = String(reader.result || '');
-      setUploadedImage(dataUrl);
-      setLastUploadMeta({ dataUrl, mimeType: file.type, filename: file.name });
-      void startScanning(dataUrl, file.type, file.name);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const startScanning = async (dataUrl: string, mimeType: string, filename: string) => {
-    setIsScanning(true);
-    setScanProgress(35);
-    setScanResult(null);
-    try {
-      const token = localStorage.getItem('agriflux-token');
-      if (!token) {
-        setScanResult({
-          health: 'Sign In Required',
-          issues: ['Please sign in to submit a leaf image for disease analysis.'],
-          nutrition: 'No analysis executed.',
-          isError: true,
-        });
-        return;
-      }
-      const res = await axios.post(
-        `${API_URL}/disease/predict`,
-        {
-          imageBase64: dataUrl,
-          mimeType,
-          filename,
-          ...(selectedFieldId ? { fieldId: selectedFieldId } : {}),
-        },
-        { headers: { Authorization: `Bearer ${token}` }, timeout: 25000 }
-      );
-      setScanProgress(100);
-      const data = res.data;
-      const rawNote =
-        typeof data.rawConfidence === 'number'
-          ? ` (raw softmax: ${(data.rawConfidence * 100).toFixed(1)}%)`
-          : '';
-      if (data.status === 'inconclusive') {
-        setScanResult({
-          health: `Inconclusive (Calibrated score: ${(data.confidence * 100).toFixed(1)}%${rawNote})`,
-          issues: [
-            'Model score is below the provisional safety threshold — no definitive disease diagnosis issued.',
-            ...(Array.isArray(data.limitations) ? data.limitations : []),
-          ],
-          nutrition: `Model: ${data.modelVersion || 'unknown'} • Verify symptoms with a qualified agronomist.`,
-          persisted: Boolean(data.persisted),
-          persistenceWarning: data.persistenceWarning,
-        });
-      } else {
-        const alts = Array.isArray(data.alternatives)
-          ? data.alternatives.map(
-              (a: { class: string; confidence: number }) =>
-                `${a.class}: ${(a.confidence * 100).toFixed(1)}%`
-            )
-          : [];
-        setScanResult({
-          health: `${data.predictedClass} (${(data.confidence * 100).toFixed(1)}% calibrated score${rawNote})`,
-          issues: [...alts, ...(Array.isArray(data.limitations) ? data.limitations : [])],
-          nutrition: `Model version: ${data.modelVersion || 'unknown'} • Score is NOT a guaranteed diagnostic certainty.`,
-          persisted: Boolean(data.persisted),
-          persistenceWarning: data.persistenceWarning,
-        });
-      }
-      if (data.persisted) {
-        void fetchDiseaseContext();
-      }
-    } catch (err: unknown) {
-      const msg = axios.isAxiosError(err)
-        ? err.response?.data?.message || err.message
-        : 'Disease analysis service is temporarily unavailable.';
-      setScanResult({
-        health: 'Analysis Unavailable',
-        issues: [
-          msg,
-          'No diagnosis was generated. Please ensure the photo is clear and well-lit, or try again shortly.',
-        ],
-        nutrition: 'If the problem persists, please contact support or consult a local agronomist.',
-        isError: true,
-      });
-    } finally {
-      setIsScanning(false);
-    }
-  };
 
   const getRecommendations = (data: SoilInput): CropRec[] => {
     const sal = parseFloat(data.salinity);
@@ -491,7 +315,7 @@ const SoilAdvisor: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="af-dash space-y-4">
       {/* Header — Standardized */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
         <div>
@@ -503,26 +327,20 @@ const SoilAdvisor: React.FC = () => {
             {t('soilAdvisor.subtitle')}
           </p>
         </div>
-        <div className="flex items-center justify-center md:justify-start gap-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-xl border border-gray-200 dark:border-gray-700 h-fit">
-          <button
-            onClick={() => setMode('soil')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${mode === 'soil' ? 'bg-white dark:bg-gray-700 shadow-sm text-primary-600' : 'text-gray-500 hover:text-gray-700'}`}
-          >
-            {t('soilAdvisor.soilAnalysis')}
-          </button>
-          <button
-            onClick={() => setMode('plant')}
-            className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${mode === 'plant' ? 'bg-white dark:bg-gray-700 shadow-sm text-primary-600' : 'text-gray-500 hover:text-gray-700'}`}
-          >
-            {t('soilAdvisor.plantHealth')}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/disease-diagnosis')}
+          className="af-btn-ghost h-9 px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 shrink-0"
+        >
+          <Leaf size={14} style={{ color: 'var(--af-primary)' }} />
+          <span>{t('nav.diseaseDiagnosis', 'Crop Disease Diagnosis')}</span>
+          <ArrowRight size={13} />
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          {mode === 'soil' ? (
-            <div className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-8 space-y-4">
+            <div className="space-y-4">
               <div className="card">
                 <div className="flex items-center gap-3 mb-6">
                   <div className="p-3 bg-amber-100 dark:bg-amber-900/30 rounded-2xl text-amber-600">
@@ -541,32 +359,35 @@ const SoilAdvisor: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
                   {[
                     {
-                      label: 'pH Level',
+                      label: t('soilAdvisor.phLevel', 'pH Level'),
                       value: reportStats.ph.toFixed(1),
                       status:
                         reportStats.ph < 5.0
-                          ? 'Highly Acidic'
+                          ? t('soilAdvisor.highlyAcidic', 'Highly Acidic')
                           : reportStats.ph < 6.0
-                            ? 'Acidic'
+                            ? t('soilAdvisor.acidic', 'Acidic')
                             : reportStats.ph > 8.0
-                              ? 'Alkaline'
-                              : 'Optimal',
+                              ? t('soilAdvisor.alkaline', 'Alkaline')
+                              : t('soilAdvisor.optimal', 'Optimal'),
                       color:
                         reportStats.ph < 5.0 || reportStats.ph > 8.0
                           ? 'text-red-500'
                           : 'text-green-500',
                     },
                     {
-                      label: 'Nitrogen (N)',
-                      value: reportStats.nitrogen !== null ? `${reportStats.nitrogen}%` : 'Not Measured',
+                      label: t('soilAdvisor.nitrogenLabel', 'Nitrogen (N)'),
+                      value:
+                        reportStats.nitrogen !== null
+                          ? `${reportStats.nitrogen}%`
+                          : t('soilAdvisor.notMeasured', 'Not Measured'),
                       status:
                         reportStats.nitrogen === null
-                          ? 'Lab Test Required'
+                          ? t('soilAdvisor.labRequired', 'Lab Test Required')
                           : reportStats.nitrogen < 30
-                            ? 'Deficient'
+                            ? t('soilAdvisor.deficient', 'Deficient')
                             : reportStats.nitrogen > 75
-                              ? 'Abundant'
-                              : 'Optimal',
+                              ? t('soilAdvisor.abundant', 'Abundant')
+                              : t('soilAdvisor.optimal', 'Optimal'),
                       color:
                         reportStats.nitrogen === null
                           ? 'text-amber-500'
@@ -575,16 +396,19 @@ const SoilAdvisor: React.FC = () => {
                             : 'text-green-500',
                     },
                     {
-                      label: 'Potassium (K)',
-                      value: reportStats.potassium !== null ? `${reportStats.potassium}%` : 'Not Measured',
+                      label: t('soilAdvisor.potassiumLabel', 'Potassium (K)'),
+                      value:
+                        reportStats.potassium !== null
+                          ? `${reportStats.potassium}%`
+                          : t('soilAdvisor.notMeasured', 'Not Measured'),
                       status:
                         reportStats.potassium === null
-                          ? 'Lab Test Required'
+                          ? t('soilAdvisor.labRequired', 'Lab Test Required')
                           : reportStats.potassium < 35
-                            ? 'Deficient'
+                            ? t('soilAdvisor.deficient', 'Deficient')
                             : reportStats.potassium > 80
-                              ? 'High'
-                              : 'Optimal',
+                              ? t('soilAdvisor.high', 'High')
+                              : t('soilAdvisor.optimal', 'Optimal'),
                       color:
                         reportStats.potassium === null
                           ? 'text-amber-500'
@@ -619,8 +443,10 @@ const SoilAdvisor: React.FC = () => {
                         {t('soilAdvisor.irrigationStrategy')}
                       </p>
                       <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
-                        Based on current moisture levels, increase watering cycles by 15% for the
-                        next 3 days to support peak growth phase.
+                        {t(
+                          'soilAdvisor.irrigationStrategyDesc',
+                          'Based on current moisture levels, increase watering cycles by 15% for the next 3 days to support peak growth phase.'
+                        )}
                       </p>
                     </div>
                   </div>
@@ -633,8 +459,10 @@ const SoilAdvisor: React.FC = () => {
                         {t('soilAdvisor.fertilizerPlan')}
                       </p>
                       <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 leading-relaxed">
-                        Apply 2.5kg/acre of Phosphorus-rich organic compost to address soil
-                        deficiency detected in northern plot B-12.
+                        {t(
+                          'soilAdvisor.fertilizerPlanDesc',
+                          'Apply Phosphorus-rich organic compost after confirming deficiencies via a verified laboratory Soil Health Card test.'
+                        )}
                       </p>
                     </div>
                   </div>
@@ -845,333 +673,96 @@ const SoilAdvisor: React.FC = () => {
                 </div>
               )}
             </div>
-          ) : (
-            <div className="card">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="p-3 bg-primary-100 dark:bg-primary-900/30 rounded-2xl text-primary-600">
-                  <Microscope size={24} />
-                </div>
-                <div>
-                  <h2 className="text-xl font-black text-gray-900 dark:text-white">
-                    {t('soilAdvisor.plantAnalysis')}
-                  </h2>
-                  <p className="text-xs text-gray-400 font-bold uppercase tracking-widest">
-                    Real FastAPI Inference — Requires Trained Model Artifact
-                  </p>
-                </div>
-              </div>
+        </div>
 
-              <div className="relative aspect-video rounded-3xl bg-gray-900 overflow-hidden group mb-6 border-2 border-gray-100 dark:border-gray-800 shadow-inner">
-                {uploadedImage ? (
-                  <img
-                    src={uploadedImage}
-                    alt="Uploaded Plant"
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="text-center text-white/50">
-                      <Camera size={48} className="mx-auto mb-2 opacity-20" />
-                      <p className="text-xs font-bold uppercase tracking-widest">
-                        {t('soilAdvisor.uploadScan')}
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {isScanning && (
-                  <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px] flex flex-col items-center justify-center p-6 text-center">
-                    <div className="w-full max-w-xs space-y-4">
-                      <div className="relative h-1 w-full bg-white/20 rounded-full overflow-hidden">
-                        <div
-                          className="absolute inset-y-0 left-0 bg-primary-500 transition-all duration-300"
-                          style={{ width: `${scanProgress}%` }}
-                        />
-                      </div>
-                      <p className="text-xs font-black text-white uppercase tracking-widest animate-pulse">
-                        DEMO SIMULATION ACTIVE... {scanProgress}%
-                      </p>
-                    </div>
-                    {/* Scanner Beam Animation */}
-                    <div className="absolute top-0 left-0 w-full h-1 bg-primary-400/50 shadow-[0_0_20px_#22c55e] animate-scan-beam" />
-                  </div>
-                )}
-
-                {!uploadedImage && !isScanning && (
-                  <label className="absolute inset-0 cursor-pointer opacity-0">
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageUpload}
-                      className="hidden"
-                    />
-                  </label>
-                )}
-
-                <div className="absolute top-4 right-4 bg-primary-500 text-white text-[10px] font-bold px-2 py-1 rounded-full shadow-lg">
-                  {isScanning ? 'SCANNING...' : uploadedImage ? 'IMAGE LOADED' : 'READY'}
-                </div>
-              </div>
-
-              <FieldSelector
-                value={selectedFieldId}
-                onChange={({ field }) => setSelectedFieldId(field?._id || '')}
-                label="Link to Field (Optional)"
-                className="mb-3"
-              />
-
-              {serviceStatus.checked && (
-                <div className="mb-3 flex items-center justify-between text-[11px] font-bold">
-                  <span
-                    className={`px-2.5 py-1 rounded-full ${
-                      serviceStatus.reachable && serviceStatus.modelLoaded
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400'
-                        : 'bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400'
-                    }`}
-                  >
-                    {serviceStatus.reachable && serviceStatus.modelLoaded
-                      ? 'Analysis Service Online (EfficientNet-B0)'
-                      : 'Analysis Service Offline'}
-                  </span>
-                  {typeof serviceStatus.threshold === 'number' && (
-                    <span className="text-gray-400">
-                      Safety threshold: {(serviceStatus.threshold * 100).toFixed(0)}%
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {scanResult ? (
-                <div className="space-y-4 animate-slide-up-fade">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-2xl bg-primary-50 dark:bg-primary-900/10 border border-primary-100 dark:border-primary-800/50">
-                      <div className="flex items-center gap-2 mb-2">
-                        <Activity size={14} className="text-primary-500" />
-                        <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-widest">
-                          Health Status
-                        </h4>
-                      </div>
-                      <p className="text-sm font-black text-gray-900 dark:text-white">
-                        {scanResult.health}
-                      </p>
-                      {!scanResult.isError && (
-                        <p
-                          className={`mt-2 text-[10px] font-bold ${
-                            scanResult.persisted
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-amber-600 dark:text-amber-400'
-                          }`}
-                        >
-                          {scanResult.persisted
-                            ? 'Saved to your assessment history'
-                            : scanResult.persistenceWarning || 'Not saved to history'}
-                        </p>
-                      )}
-                    </div>
-                    <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-800/50">
-                      <div className="flex items-center gap-2 mb-2">
-                        <AlertTriangle size={14} className="text-amber-500" />
-                        <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-widest">
-                          Detected Issues
-                        </h4>
-                      </div>
-                      <div className="space-y-1">
-                        {scanResult.issues.map((issue, idx) => (
-                          <p
-                            key={idx}
-                            className="text-[11px] font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1.5"
-                          >
-                            <div className="w-1 h-1 bg-amber-500 rounded-full" /> {issue}
-                          </p>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-blue-50 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-800/50">
-                    <div className="flex items-center gap-2 mb-2">
-                      <FlaskConical size={14} className="text-blue-500" />
-                      <h4 className="text-[10px] font-black text-gray-500 uppercase tracking-widest">
-                        Model Notes
-                      </h4>
-                    </div>
-                    <p className="text-xs font-bold text-blue-800 dark:text-blue-400 leading-relaxed">
-                      {scanResult.nutrition}
-                    </p>
-                  </div>
-                  {scanResult.isError && lastUploadMeta && (
-                    <button
-                      onClick={() =>
-                        void startScanning(
-                          lastUploadMeta.dataUrl,
-                          lastUploadMeta.mimeType,
-                          lastUploadMeta.filename
-                        )
-                      }
-                      className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black transition-all"
-                    >
-                      Retry Analysis
-                    </button>
-                  )}
-                  <button
-                    onClick={() => {
-                      setUploadedImage(null);
-                      setLastUploadMeta(null);
-                      setScanResult(null);
-                    }}
-                    className="w-full py-3 rounded-xl border-2 border-dashed border-gray-200 dark:border-gray-700 hover:border-primary-500 hover:bg-primary-50/10 transition-all text-xs font-black text-gray-400 hover:text-primary-600 flex items-center justify-center gap-2"
-                  >
-                    <Camera size={16} /> {t('soilAdvisor.newScan')}
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="p-4 rounded-2xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-700/50">
-                    <div className="flex items-center gap-2 mb-3">
-                      <Activity size={16} className="text-primary-500" />
-                      <h4 className="text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
-                        {t('soilAdvisor.vitals')}
-                      </h4>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex justify-between items-center text-xs">
-                        <span className="text-gray-500">{t('soilAdvisor.chlorophyllIndex', 'Chlorophyll Index')}</span>
-                        <span className="font-bold text-gray-300">--</span>
-                      </div>
-                      <div className="flex justify-between items-center text-xs">
-                        <span className="text-gray-500">{t('soilAdvisor.diseaseProbability', 'Disease Probability')}</span>
-                        <span className="font-bold text-gray-300">--</span>
-                      </div>
-                    </div>
-                  </div>
-                  <label className="p-4 rounded-2xl border-2 border-dashed border-gray-200 dark:border-gray-700 hover:border-primary-500 hover:bg-primary-50/10 transition-all flex flex-col items-center justify-center gap-2 cursor-pointer">
-                    <Camera size={20} className="text-gray-400 group-hover:text-primary-500" />
-                    <span className="text-xs font-bold text-gray-500">
-                      {t('soilAdvisor.uploadScan')}
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageUpload}
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-              )}
-
-              <div className="mt-6 pt-5 border-t border-gray-100 dark:border-gray-800">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="text-xs font-black text-gray-900 dark:text-white uppercase tracking-wider">
-                    Your Recent Assessments
-                  </h4>
-                  <button
-                    onClick={() => void fetchDiseaseContext()}
-                    className="text-[10px] font-bold text-primary-600 hover:underline"
-                  >
-                    Refresh
-                  </button>
-                </div>
-                {assessmentHistory.length === 0 ? (
-                  <p className="text-xs text-gray-400">
-                    No saved assessments yet. Upload a clear paddy leaf photo to analyze.
-                  </p>
-                ) : (
-                  <div className="space-y-2 max-h-56 overflow-y-auto">
-                    {assessmentHistory.map((item) => (
-                      <div
-                        key={item._id}
-                        className="flex items-center justify-between p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-700/50 text-xs"
-                      >
-                        <div>
-                          <p className="font-bold text-gray-900 dark:text-white">
-                            {item.status === 'inconclusive'
-                              ? 'Inconclusive'
-                              : item.predictedClass || 'Unknown'}
-                          </p>
-                          <p className="text-[10px] text-gray-400">
-                            {new Date(item.createdAt).toLocaleString()} • {item.modelVersion}
-                          </p>
-                        </div>
-                        <span className="font-black text-primary-600 dark:text-primary-400">
-                          {(item.confidence * 100).toFixed(1)}%
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+        {/* Right Column — Upcoming Tasks aligned cleanly alongside Soil Parameters */}
+        <div className="lg:col-span-4 space-y-4">
+          <section className="af-panel p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="af-display text-sm font-semibold text-[var(--af-text)]">
+                {t('soilAdvisor.upcomingTasks', 'Upcoming Tasks')}
+              </h3>
+              <button
+                type="button"
+                onClick={() => navigate('/operations')}
+                className="text-[11px] font-semibold af-link hover:underline"
+              >
+                Operations →
+              </button>
             </div>
-          )}
-
-          <div className="card">
-            <h3 className="section-header mb-4">{t('soilAdvisor.upcomingTasks')}</h3>
-            <div className="space-y-3">
+            <div className="space-y-2">
               {[
                 {
                   task: 'Soil Testing Plot C-4',
-                  time: 'Tomorrow, 08:00 AM',
+                  time: 'Scheduled sample task',
                   priority: 'High',
-                  color: 'text-red-500',
+                  color: 'text-[#c58a62]',
                 },
                 {
                   task: 'Foliar Nutrient Spray',
-                  time: 'Friday, 06:30 AM',
+                  time: 'Review field schedule',
                   priority: 'Normal',
-                  color: 'text-primary-500',
+                  color: 'text-[var(--af-primary)]',
                 },
               ].map((item) => (
                 <div
                   key={item.task}
-                  className="flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-700/50"
+                  className="af-tile flex items-center justify-between gap-2 px-3 py-2.5"
                 >
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`w-1.5 h-1.5 rounded-full ${item.priority === 'High' ? 'bg-red-500' : 'bg-primary-500'}`}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${item.priority === 'High' ? 'bg-[#c58a62]' : 'bg-[var(--af-primary)]'}`}
                     />
-                    <div>
-                      <p className="text-xs font-bold text-gray-900 dark:text-white">{item.task}</p>
-                      <p className="text-[10px] text-gray-400 font-medium">{item.time}</p>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[var(--af-text)] truncate">{item.task}</p>
+                      <p className="text-[10.5px] text-[var(--af-text-muted)]">{item.time}</p>
                     </div>
                   </div>
-                  <span className={`text-[10px] font-bold uppercase tracking-widest ${item.color}`}>
+                  <span className={`text-[10px] font-semibold uppercase shrink-0 ${item.color}`}>
                     {item.priority}
                   </span>
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-
-        <div className="space-y-6">
-          <div className="card bg-gray-900 text-white border-none shadow-glow-green overflow-hidden relative">
-            <div className="relative z-10">
-              <div className="flex items-center gap-2 mb-4">
-                <Search size={16} className="text-primary-400" />
-                <h3 className="text-sm font-black uppercase tracking-wider">
-                  {t('soilAdvisor.expertHelp')}
-                </h3>
-              </div>
-              <p className="text-xs text-gray-400 mb-6 leading-relaxed">
-                Get a professional agronomy report for your farm by connecting with our certified
-                experts.
-              </p>
-              <button
-                onClick={() => navigate('/book-consultation')}
-                className="w-full btn-primary !bg-white !text-gray-900 border-none py-3 text-xs font-black rounded-xl"
-              >
-                {t('soilAdvisor.bookConsultation')}
-              </button>
-            </div>
-            <div className="absolute top-0 right-0 w-32 h-32 bg-primary-600/20 blur-3xl -mr-16 -mt-16" />
-            <div className="absolute bottom-0 left-0 w-24 h-24 bg-primary-600/10 blur-3xl -ml-12 -mb-12" />
-          </div>
-
-          <div className="card">
-            <h3 className="section-header mb-4">{t('soilAdvisor.marketImpact')}</h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed italic border-l-2 border-amber-300 pl-3">
-              "Current soil moisture level is ideal for Wheat plantation. This could lead to a 10%
-              higher yield if sowing is completed this week."
+            <p className="text-[10.5px] text-[var(--af-text-muted)]">
+              Track live farmer-entered activities and schedules in Farm Operations.
             </p>
-          </div>
+          </section>
+
+          <section className="af-panel-botanical p-4 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <Search size={15} style={{ color: 'var(--af-primary)' }} />
+              <h3 className="af-display text-sm font-semibold text-[var(--af-text)]">
+                {t('soilAdvisor.expertHelp', 'Agronomy Support')}
+              </h3>
+            </div>
+            <p className="text-xs text-[var(--af-text-secondary)] leading-relaxed">
+              Submit soil test results for review or connect with an agronomist for site-specific guidance.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/book-consultation')}
+              className="af-btn-primary w-full py-2 text-xs font-semibold rounded-xl"
+            >
+              {t('soilAdvisor.bookConsultation', 'Book Consultation')}
+            </button>
+          </section>
+
+          <section className="af-panel-secondary p-4 space-y-2">
+            <h3 className="af-display text-sm font-semibold text-[var(--af-text)]">
+              {t('soilAdvisor.marketImpact', 'Market Context')}
+            </h3>
+            <p className="text-xs text-[var(--af-text-secondary)] leading-relaxed">
+              Check verified mandi prices before finalizing seasonal crop inputs and planting choices.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/live-market')}
+              className="text-xs font-semibold af-link hover:underline"
+            >
+              Open Live Market →
+            </button>
+          </section>
         </div>
       </div>
 

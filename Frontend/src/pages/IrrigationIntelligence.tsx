@@ -30,15 +30,16 @@ import ReportModal from '../components/ReportModal';
 import { useIoT } from '../hooks/useIoT';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
 import { toast } from 'react-toastify';
+import { localizeCrop } from '../utils/marketLocale';
 
-const scheduleData = [
-  { day: 'Mon', required: 25, recommended: 20 },
-  { day: 'Tue', required: 30, recommended: 0 },
-  { day: 'Wed', required: 20, recommended: 18 },
-  { day: 'Thu', required: 35, recommended: 0 },
-  { day: 'Fri', required: 28, recommended: 22 },
-  { day: 'Sat', required: 32, recommended: 28 },
-  { day: 'Sun', required: 25, recommended: 20 },
+const scheduleDataBase = [
+  { key: 'mon', required: 25, recommended: 20 },
+  { key: 'tue', required: 30, recommended: 0 },
+  { key: 'wed', required: 20, recommended: 18 },
+  { key: 'thu', required: 35, recommended: 0 },
+  { key: 'fri', required: 28, recommended: 22 },
+  { key: 'sat', required: 32, recommended: 28 },
+  { key: 'sun', required: 25, recommended: 20 },
 ];
 
 const etData = [
@@ -51,7 +52,7 @@ const etData = [
 ];
 
 const IrrigationIntelligence: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const {
     moisture,
     temperature,
@@ -102,14 +103,22 @@ const IrrigationIntelligence: React.FC = () => {
         badge: 'badge-yellow',
       };
     if (moisture < 30)
-      return { label: 'Dry Soil – Irrigation Active', color: 'text-red-600', badge: 'badge-red' };
+      return {
+        label: t('irrigation.statusDry', 'Dry Soil — Irrigation Active'),
+        color: 'text-red-600',
+        badge: 'badge-red',
+      };
     if (moisture < 60)
       return {
-        label: 'Optimal Moisture – Pump Off',
+        label: t('irrigation.statusOptimal', 'Optimal Moisture — Pump Off'),
         color: 'text-primary-600',
         badge: 'badge-green',
       };
-    return { label: 'Saturated Soil – Drainage Mode', color: 'text-blue-600', badge: 'badge-blue' };
+    return {
+      label: t('irrigation.statusSaturated', 'Saturated Soil — Drainage Mode'),
+      color: 'text-blue-600',
+      badge: 'badge-blue',
+    };
   };
 
   const status = getMoistureStatus();
@@ -167,49 +176,48 @@ const IrrigationIntelligence: React.FC = () => {
         content={reportModal.content}
         type={reportModal.type}
       />
-      {/* Header — Standardized with Live Toggle & Socket Status */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-4">
-        <div>
-          <h1 className="page-header flex items-center gap-3">
-            <Droplets className="text-primary-600 dark:text-primary-400" />
-            {t('irrigation.title')}
+      {/* Header — Compact responsive header with Field Selector integrated top-right */}
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 mb-4">
+        <div className="min-w-0">
+          <h1 className="page-header flex items-center gap-2.5">
+            <Droplets size={24} className="shrink-0" style={{ color: 'var(--af-primary)' }} />
+            <span>{t('irrigation.title')}</span>
           </h1>
-          <p className="text-gray-500 dark:text-gray-400 text-sm font-medium mt-1">
+          <p className="text-[var(--af-text-secondary)] text-sm font-medium mt-1">
             {t('irrigation.subtitle')}
           </p>
           {isLiveMode && (
-            <div className="flex flex-wrap items-center gap-2 mt-2.5">
+            <div className="flex flex-wrap items-center gap-2 mt-2">
               <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-tight whitespace-nowrap shadow-sm ${socketConnected ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 animate-pulse'}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-tight whitespace-nowrap ${socketConnected ? 'bg-[var(--af-sage-soft)] text-[var(--af-text)] border border-[var(--af-border)]' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 animate-pulse'}`}
               >
-                {socketConnected ? <Wifi size={12} className="text-emerald-600 dark:text-emerald-400" /> : <WifiOff size={12} className="text-amber-600 dark:text-amber-400" />}
+                {socketConnected ? <Wifi size={12} style={{ color: 'var(--af-primary)' }} /> : <WifiOff size={12} className="text-amber-600 dark:text-amber-400" />}
                 {socketConnected ? t('irrigation.liveConnected', 'Live Connected') : t('irrigation.reconnecting', 'Reconnecting...')}
               </span>
               {!isOnline && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-tight whitespace-nowrap bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 shadow-sm">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-tight whitespace-nowrap bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
                   <AlertTriangle size={12} className="text-rose-600 dark:text-rose-400" /> {t('irrigation.deviceOffline', 'Device Offline')}
                 </span>
               )}
             </div>
           )}
         </div>
-      </div>
 
-      {/* Field Context Selector (display-only; never triggers pump actuation) */}
-      <div className="card py-3">
-        <FieldSelector
-          value={selectedFieldCtx.field?._id || ''}
-          onChange={setSelectedFieldCtx}
-          label="Monitoring Field"
-        />
-        {selectedFieldCtx.field && (
-          <p className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">
-            Selected: <strong>{selectedFieldCtx.farm?.name}</strong> —{' '}
-            <strong>{selectedFieldCtx.field.name}</strong> ({selectedFieldCtx.field.areaHectares} ha
-            {selectedFieldCtx.field.cropType ? `, ${selectedFieldCtx.field.cropType}` : ''}). Selecting
-            a field never executes irrigation commands automatically.
-          </p>
-        )}
+        {/* Display-only field selector relocated to top-right (never executes pump commands) */}
+        <div className="w-full lg:w-auto lg:min-w-[260px] shrink-0">
+          <FieldSelector
+            value={selectedFieldCtx.field?._id || ''}
+            onChange={setSelectedFieldCtx}
+          />
+          {selectedFieldCtx.field && (
+            <p className="mt-1 text-[11px] font-mono text-[var(--af-text-muted)] lg:text-right">
+              {selectedFieldCtx.field.areaHectares} {t('fieldSelector.ha', 'ha')}
+              {selectedFieldCtx.field.cropType
+                ? ` · ${localizeCrop(selectedFieldCtx.field.cropType, i18n.language)}`
+                : ''}
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Performance Banner for Offline state */}
@@ -355,8 +363,16 @@ const IrrigationIntelligence: React.FC = () => {
                 value={cropType}
                 onChange={(e) => setCropType(e.target.value)}
               >
-                {['Rice', 'Wheat', 'Corn', 'Cotton', 'Sugarcane'].map((c) => (
-                  <option key={c}>{c}</option>
+                {[
+                  { value: 'Rice', label: t('crops.rice', 'Rice') },
+                  { value: 'Wheat', label: t('crops.wheat', 'Wheat') },
+                  { value: 'Corn', label: t('crops.corn', 'Corn') },
+                  { value: 'Cotton', label: t('crops.cotton', 'Cotton') },
+                  { value: 'Sugarcane', label: t('crops.sugarcane', 'Sugarcane') },
+                ].map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
                 ))}
               </select>
             </div>
@@ -367,8 +383,15 @@ const IrrigationIntelligence: React.FC = () => {
                 value={soilType}
                 onChange={(e) => setSoilType(e.target.value)}
               >
-                {['Sandy Loam', 'Clay Loam', 'Silt Loam', 'Sandy Clay'].map((s) => (
-                  <option key={s}>{s}</option>
+                {[
+                  { value: 'Sandy Loam', label: t('soils.sandyLoam', 'Sandy Loam') },
+                  { value: 'Clay Loam', label: t('soils.clayLoam', 'Clay Loam') },
+                  { value: 'Silt Loam', label: t('soils.siltLoam', 'Silt Loam') },
+                  { value: 'Sandy Clay', label: t('soils.sandyClay', 'Sandy Clay') },
+                ].map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
                 ))}
               </select>
             </div>
@@ -397,10 +420,14 @@ const IrrigationIntelligence: React.FC = () => {
                 <p
                   className={`text-4xl font-black font-display tracking-tight mt-1 ${pumpActive ? 'text-green-600' : 'text-red-500'}`}
                 >
-                  {pumpStatus}
+                  {String(pumpStatus).toUpperCase() === 'ON'
+                    ? t('irrigation.relayOn', 'ON')
+                    : String(pumpStatus).toUpperCase() === 'OFF'
+                      ? t('irrigation.relayOff', 'OFF')
+                      : pumpStatus}
                 </p>
-                <p className="text-[9px] text-gold-600/60 mt-1 font-medium">
-                  Last sync: {lastSync.toLocaleTimeString()}
+                <p className="text-[10px] text-gold-600/80 dark:text-gold-300/70 mt-1 font-medium">
+                  {t('irrigation.lastSync', 'Last sync')}: {lastSync.toLocaleTimeString()}
                 </p>
                 {controlError && (
                   <p className="text-[10px] text-rose-600 dark:text-rose-400 mt-1.5 font-semibold">
@@ -417,11 +444,15 @@ const IrrigationIntelligence: React.FC = () => {
               try {
                 const target = await togglePump();
                 toast.info(
-                  `Command transmitted to turn pump ${target ? 'ON' : 'OFF'}. Awaiting hardware acknowledgement.`
+                  target
+                    ? t('irrigation.cmdSentOn', 'Command transmitted to turn pump ON. Awaiting hardware acknowledgement.')
+                    : t('irrigation.cmdSentOff', 'Command transmitted to turn pump OFF. Awaiting hardware acknowledgement.')
                 );
               } catch (err) {
                 toast.error(
-                  err instanceof Error ? err.message : 'Pump command rejected by safety interlock.'
+                  err instanceof Error
+                    ? err.message
+                    : t('irrigation.cmdRejected', 'Pump command rejected by safety interlock.')
                 );
               } finally {
                 setIsToggling(false);
@@ -435,13 +466,13 @@ const IrrigationIntelligence: React.FC = () => {
                   ? 'bg-red-500 hover:bg-red-600 text-white shadow-red-500/20'
                   : 'bg-green-600 hover:bg-green-700 text-white shadow-green-600/20'
             }`}
-            aria-label={pumpActive ? 'Stop Irrigation Pump' : 'Start Irrigation Pump'}
+            aria-label={pumpActive ? t('irrigation.turnPumpOff', 'Stop Irrigation Pump') : t('irrigation.turnPumpOn', 'Start Irrigation Pump')}
             aria-pressed={pumpActive}
           >
             {isLoading
-              ? 'Connecting...'
+              ? t('irrigation.connecting', 'Connecting...')
               : isToggling
-                ? 'Syncing...'
+                ? t('irrigation.syncing', 'Syncing...')
                 : pumpActive
                   ? t('irrigation.turnPumpOff', 'Turn Pump OFF')
                   : t('irrigation.turnPumpOn', 'Turn Pump ON')}
@@ -478,13 +509,25 @@ const IrrigationIntelligence: React.FC = () => {
             <span className="badge-blue">{t('irrigation.requiredVsRecommended', 'Required vs AI Recommended')}</span>
           </div>
           <ResponsiveContainer width="100%" height={240}>
-            <BarChart data={scheduleData}>
+            <BarChart
+              data={scheduleDataBase.map((d) => ({
+                ...d,
+                day: t(`daysShort.${d.key}`, d.key.toUpperCase()),
+              }))}
+            >
               <CartesianGrid strokeDasharray="3 3" className="opacity-50" />
-              <XAxis dataKey="day" tick={{ fontSize: 12, fill: '#6b7280' }} />
-              <YAxis tick={{ fontSize: 12, fill: '#6b7280' }} unit="mm" />
-              <Tooltip contentStyle={{ borderRadius: '12px', border: 'none' }} />
-              <Bar dataKey="required" name="Crop Need" fill="#bfdbfe" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="recommended" name="AI Optimal" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+              <XAxis dataKey="day" tick={{ fontSize: 12, fill: 'var(--af-chart-axis)' }} />
+              <YAxis tick={{ fontSize: 12, fill: 'var(--af-chart-axis)' }} unit="mm" />
+              <Tooltip
+                contentStyle={{
+                  borderRadius: '12px',
+                  backgroundColor: 'var(--af-tooltip-bg)',
+                  borderColor: 'var(--af-tooltip-border)',
+                  color: 'var(--af-text)',
+                }}
+              />
+              <Bar dataKey="required" name={t('irrigation.cropNeed', 'Crop Need')} fill="var(--af-chart-5)" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="recommended" name={t('irrigation.aiOptimal', 'AI Optimal')} fill="var(--af-chart-4)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -499,21 +542,28 @@ const IrrigationIntelligence: React.FC = () => {
             <AreaChart data={etData}>
               <defs>
                 <linearGradient id="etGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#f97316" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#f97316" stopOpacity={0} />
+                  <stop offset="5%" stopColor="var(--af-chart-2)" stopOpacity={0.35} />
+                  <stop offset="95%" stopColor="var(--af-chart-2)" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
-              <XAxis dataKey="time" tick={{ fontSize: 11, fill: '#6b7280' }} />
-              <YAxis tick={{ fontSize: 11, fill: '#6b7280' }} />
-              <Tooltip contentStyle={{ borderRadius: '12px', border: 'none' }} />
+              <XAxis dataKey="time" tick={{ fontSize: 11, fill: 'var(--af-chart-axis)' }} />
+              <YAxis tick={{ fontSize: 11, fill: 'var(--af-chart-axis)' }} />
+              <Tooltip
+                contentStyle={{
+                  borderRadius: '12px',
+                  backgroundColor: 'var(--af-tooltip-bg)',
+                  borderColor: 'var(--af-tooltip-border)',
+                  color: 'var(--af-text)',
+                }}
+              />
               <Area
                 type="monotone"
                 dataKey="et"
-                stroke="#f97316"
+                stroke="var(--af-chart-2)"
                 fill="url(#etGrad)"
                 strokeWidth={2}
-                name="ET Rate"
+                name={t('irrigation.etRate', 'ET Rate')}
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -524,26 +574,26 @@ const IrrigationIntelligence: React.FC = () => {
       <div className="standard-grid mt-6">
         {[
           {
-            day: 'Monday',
-            time: '6:00 AM',
-            duration: '45 min',
-            amount: '20mm',
+            day: t('daysFull.monday', 'Monday'),
+            time: `6:00 ${t('irrigation.am', 'AM')}`,
+            duration: `45 ${t('irrigation.min', 'min')}`,
+            amount: '20 mm',
             status: 'scheduled',
             icon: Clock,
           },
           {
-            day: 'Wednesday',
-            time: 'Skipped',
+            day: t('daysFull.wednesday', 'Wednesday'),
+            time: t('irrigation.skipped', 'Skipped'),
             duration: '—',
-            amount: '0mm',
+            amount: '0 mm',
             status: 'rain',
             icon: AlertTriangle,
           },
           {
-            day: 'Friday',
-            time: '5:30 AM',
-            duration: '60 min',
-            amount: '22mm',
+            day: t('daysFull.friday', 'Friday'),
+            time: `5:30 ${t('irrigation.am', 'AM')}`,
+            duration: `60 ${t('irrigation.min', 'min')}`,
+            amount: '22 mm',
             status: 'scheduled',
             icon: Clock,
           },
@@ -553,27 +603,27 @@ const IrrigationIntelligence: React.FC = () => {
             className={`card !p-6 transition-all hover:-translate-y-1 ${s.status === 'rain' ? 'border-blue-200 dark:border-blue-800 bg-blue-50/5' : ''}`}
           >
             <div className="flex items-start justify-between mb-3">
-              <p className="font-black text-sm text-gray-900 dark:text-white uppercase tracking-tight">
+              <p className="font-bold text-sm text-[var(--af-text)] uppercase tracking-tight">
                 {s.day}
               </p>
               {s.status === 'rain' ? (
-                <span className="badge-blue text-[9px] font-black uppercase tracking-widest px-2 py-0.5">
-                  🌧️ Rain Early
+                <span className="badge-blue text-[9px] font-bold uppercase tracking-widest px-2 py-0.5">
+                  🌧️ {t('irrigation.rainEarly', 'Rain Early')}
                 </span>
               ) : (
-                <span className="badge-green text-[9px] font-black uppercase tracking-widest px-2 py-0.5 border border-primary-200">
-                  Scheduled
+                <span className="badge-green text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 border border-primary-200">
+                  {t('irrigation.scheduled', 'Scheduled')}
                 </span>
               )}
             </div>
-            <p className="text-gray-400 dark:text-gray-500 text-xs font-bold font-mono">{s.time}</p>
-            <div className="mt-4 flex items-center justify-between border-t border-gray-100 dark:border-white/5 pt-3">
-              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-tighter">
-                Qty: <span className="text-gray-900 dark:text-gray-200 font-black">{s.amount}</span>
+            <p className="text-[var(--af-text-muted)] text-xs font-bold af-mono">{s.time}</p>
+            <div className="mt-4 flex items-center justify-between border-t border-[var(--af-border)] pt-3">
+              <span className="text-[10px] text-[var(--af-text-muted)] font-bold uppercase tracking-tighter">
+                {t('irrigation.qty', 'Qty')}: <span className="text-[var(--af-text)] font-bold af-mono">{s.amount}</span>
               </span>
-              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-tighter">
-                Dur:{' '}
-                <span className="text-gray-900 dark:text-gray-200 font-black">{s.duration}</span>
+              <span className="text-[10px] text-[var(--af-text-muted)] font-bold uppercase tracking-tighter">
+                {t('irrigation.dur', 'Dur')}:{' '}
+                <span className="text-[var(--af-text)] font-bold af-mono">{s.duration}</span>
               </span>
             </div>
           </div>

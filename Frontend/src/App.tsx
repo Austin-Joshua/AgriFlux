@@ -1,10 +1,10 @@
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
-import { ThemeProvider } from './context/ThemeContext';
+import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -37,19 +37,15 @@ const SoilAdvisor = lazy(() => import('./pages/SoilAdvisor'));
 const CropHealthMonitoring = lazy(() => import('./pages/CropHealthMonitoring'));
 const ClimateRisk = lazy(() => import('./pages/ClimateRisk'));
 const ClimateSimulator = lazy(() => import('./pages/ClimateSimulator'));
-const CropSwitchingAdvisor = lazy(() => import('./pages/CropSwitchingAdvisor'));
 const SustainabilityScore = lazy(() => import('./pages/SustainabilityScore'));
 const Settings = lazy(() => import('./pages/Settings'));
 const About = lazy(() => import('./pages/About'));
 const GovernmentSubsidies = lazy(() => import('./pages/GovernmentSubsidies'));
-const MarketAnalysis = lazy(() => import('./pages/MarketAnalysis'));
-const InvestorsHub = lazy(() => import('./pages/InvestorsHub'));
-const LandIntelligence = lazy(() => import('./pages/LandIntelligence'));
+const LiveMarket = lazy(() => import('./pages/LiveMarket'));
+const EquipmentRental = lazy(() => import('./pages/EquipmentRental'));
 const AgronomistDashboard = lazy(() => import('./pages/AgronomistDashboard'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const BookConsultation = lazy(() => import('./pages/BookConsultation'));
-const Marketplace = lazy(() => import('./pages/Marketplace'));
-const EquipmentRental = lazy(() => import('./pages/EquipmentRental'));
 const Schedules = lazy(() => import('./pages/Schedules'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
@@ -65,6 +61,14 @@ const P = () => (
 );
 
 // Helper: Root home route redirect based on user role
+/** Redirects legacy URLs while preserving query parameters (e.g. ?fieldId=...). */
+const RedirectPreserveSearch: React.FC<{ to: string }> = ({ to }) => {
+  const { search } = useLocation();
+  if (!search) return <Navigate to={to} replace />;
+  const hasQuery = to.includes('?');
+  return <Navigate to={`${to}${hasQuery ? `&${search.slice(1)}` : search}`} replace />;
+};
+
 const HomeRedirect: React.FC = () => {
   const { isAuthenticated, user, isLoading } = useAuth();
 
@@ -98,8 +102,8 @@ const App: React.FC = () => {
                 <Route element={<AuthLayout />}>
                   <Route path="/login" element={<Login />} />
                   <Route path="/register" element={<Register />} />
+                  <Route path="/forgot-password" element={<ForgotPassword />} />
                 </Route>
-                <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route
                   path="/onboarding"
                   element={
@@ -188,13 +192,10 @@ const App: React.FC = () => {
                       </ProtectedRoute>
                     }
                   />
+                  {/* Alias redirect (Phase 05.3) */}
                   <Route
                     path="/crop-health-monitoring"
-                    element={
-                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
-                        <CropHealthMonitoring />
-                      </ProtectedRoute>
-                    }
+                    element={<RedirectPreserveSearch to="/crop-health" />}
                   />
                   <Route
                     path="/schedules"
@@ -212,37 +213,20 @@ const App: React.FC = () => {
                       </ProtectedRoute>
                     }
                   />
-                  <Route
-                    path="/soil-advisor"
-                    element={
-                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
-                        <SoilAdvisor />
-                      </ProtectedRoute>
-                    }
-                  />
+                  {/* Alias redirects (Phase 05.3) */}
+                  <Route path="/soil-advisor" element={<RedirectPreserveSearch to="/soil" />} />
                   <Route
                     path="/soil-intelligence"
-                    element={
-                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
-                        <SoilAdvisor />
-                      </ProtectedRoute>
-                    }
+                    element={<RedirectPreserveSearch to="/soil" />}
                   />
+                  {/* Consolidated Crop Switching → Predictive Intelligence tab (Phase 05.3) */}
                   <Route
                     path="/crop-switching"
-                    element={
-                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
-                        <CropSwitchingAdvisor />
-                      </ProtectedRoute>
-                    }
+                    element={<RedirectPreserveSearch to="/intelligence?tab=crop-switching" />}
                   />
                   <Route
                     path="/crop-resilience"
-                    element={
-                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
-                        <CropSwitchingAdvisor />
-                      </ProtectedRoute>
-                    }
+                    element={<RedirectPreserveSearch to="/intelligence?tab=crop-switching" />}
                   />
                   <Route
                     path="/irrigation"
@@ -254,28 +238,14 @@ const App: React.FC = () => {
                   />
                   <Route
                     path="/irrigation-intelligence"
-                    element={
-                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
-                        <IrrigationIntelligence />
-                      </ProtectedRoute>
-                    }
+                    element={<RedirectPreserveSearch to="/irrigation" />}
                   />
+                  {/* Consolidated Land Intelligence → Farms (real boundary editor lives in /farms) */}
                   <Route
                     path="/land-intelligence"
-                    element={
-                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
-                        <LandIntelligence />
-                      </ProtectedRoute>
-                    }
+                    element={<RedirectPreserveSearch to="/farms" />}
                   />
-                  <Route
-                    path="/marketplace"
-                    element={
-                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
-                        <Marketplace />
-                      </ProtectedRoute>
-                    }
-                  />
+                  {/* Equipment Rental preserved separately — NOT redirected to Live Market */}
                   <Route
                     path="/equipment-rental"
                     element={
@@ -284,6 +254,17 @@ const App: React.FC = () => {
                       </ProtectedRoute>
                     }
                   />
+                  {/* Legacy Commerce/Marketplace farmer routes redirected cleanly (backend APIs preserved) */}
+                  <Route path="/commerce" element={<Navigate to="/live-market" replace />} />
+                  <Route
+                    path="/commerce/marketplace"
+                    element={<Navigate to="/live-market" replace />}
+                  />
+                  <Route
+                    path="/commerce/equipment-rental"
+                    element={<RedirectPreserveSearch to="/equipment-rental" />}
+                  />
+                  <Route path="/marketplace" element={<Navigate to="/live-market" replace />} />
                   <Route
                     path="/subsidies"
                     element={
@@ -294,44 +275,25 @@ const App: React.FC = () => {
                   />
                   <Route
                     path="/government-subsidies"
-                    element={
-                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
-                        <GovernmentSubsidies />
-                      </ProtectedRoute>
-                    }
+                    element={<RedirectPreserveSearch to="/subsidies" />}
                   />
+                  {/* Canonical Unified Live Market (Phase 05.4) */}
                   <Route
-                    path="/market"
+                    path="/live-market"
                     element={
                       <ProtectedRoute allowedRoles={['farmer', 'admin']}>
-                        <MarketAnalysis />
+                        <LiveMarket />
                       </ProtectedRoute>
                     }
                   />
+                  <Route path="/market" element={<RedirectPreserveSearch to="/live-market" />} />
                   <Route
                     path="/market-analysis"
-                    element={
-                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
-                        <MarketAnalysis />
-                      </ProtectedRoute>
-                    }
+                    element={<RedirectPreserveSearch to="/live-market" />}
                   />
-                  <Route
-                    path="/investors"
-                    element={
-                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
-                        <InvestorsHub />
-                      </ProtectedRoute>
-                    }
-                  />
-                  <Route
-                    path="/investors-hub"
-                    element={
-                      <ProtectedRoute allowedRoles={['farmer', 'admin']}>
-                        <InvestorsHub />
-                      </ProtectedRoute>
-                    }
-                  />
+                  {/* Investors Hub removed from Farmer role (component preserved on disk) */}
+                  <Route path="/investors" element={<Navigate to="/dashboard" replace />} />
+                  <Route path="/investors-hub" element={<Navigate to="/dashboard" replace />} />
                   <Route
                     path="/book-consultation"
                     element={
@@ -450,22 +412,29 @@ const App: React.FC = () => {
               </Routes>
             </BrowserRouter>
           </ErrorBoundary>
-          <ToastContainer
-            position="top-right"
-            autoClose={3500}
-            hideProgressBar={false}
-            newestOnTop
-            closeOnClick
-            rtl={false}
-            pauseOnFocusLoss
-            draggable
-            pauseOnHover
-            theme="light"
-            limit={3}
-          />
+          <ThemedToastContainer />
         </AuthProvider>
       </ThemeProvider>
     </HelmetProvider>
+  );
+};
+
+const ThemedToastContainer: React.FC = () => {
+  const { theme } = useTheme();
+  return (
+    <ToastContainer
+      position="bottom-right"
+      autoClose={3500}
+      hideProgressBar={false}
+      newestOnTop
+      closeOnClick
+      rtl={false}
+      pauseOnFocusLoss
+      draggable
+      pauseOnHover
+      theme={theme === 'dark' ? 'dark' : 'light'}
+      limit={3}
+    />
   );
 };
 

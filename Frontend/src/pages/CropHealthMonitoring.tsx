@@ -3,7 +3,10 @@ import axios from 'axios';
 import { Activity, AlertCircle, Database, RefreshCw, Satellite } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { API_URL } from '../config';
+import { getFriendlyApiError } from '../utils/apiError';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
+import { formatLocalizedDate } from '../utils/localeFormat';
+import { localizePlace, localizeVegetationHealth } from '../utils/marketLocale';
 
 interface SatelliteObs {
   regionName: string;
@@ -34,11 +37,10 @@ interface StacScene {
 }
 
 const CropHealthMonitoring: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [records, setRecords] = useState<SatelliteObs[]>([]);
-  const [message, setMessage] = useState<string | null>(null);
 
   // STAC Scene Discovery state
   const [selectedCtx, setSelectedCtx] = useState<SelectedFieldContext>({
@@ -68,7 +70,6 @@ const CropHealthMonitoring: React.FC = () => {
         timeout: 8000,
       });
       setRecords(Array.isArray(res.data?.data) ? res.data.data : []);
-      setMessage(res.data?.message || null);
     } catch (err: unknown) {
       const status = axios.isAxiosError(err) ? err.response?.status : undefined;
       if (status === 401) {
@@ -119,9 +120,7 @@ const CropHealthMonitoring: React.FC = () => {
       setStacScenes(Array.isArray(res.data?.scenes) ? res.data.scenes : []);
       setAssetStatus(res.data?.assetDownloadStatus || null);
     } catch (err: unknown) {
-      const msg = axios.isAxiosError(err)
-        ? err.response?.data?.message || err.message
-        : 'Copernicus STAC search failed.';
+      const msg = getFriendlyApiError(err, 'Satellite scene search failed.');
       setStacError(msg);
     } finally {
       setStacLoading(false);
@@ -129,129 +128,144 @@ const CropHealthMonitoring: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-        <div>
-          <h1 className="page-header flex items-center gap-3">
-            <Activity className="text-primary-600 dark:text-primary-400" />
-            {t('cropHealthMonitor.title', 'Satellite Crop Health')}
+    <div className="af-dash space-y-5">
+      {/* Compact Two-Region Header */}
+      <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="page-header flex items-center gap-2.5">
+            <Activity size={24} className="shrink-0" style={{ color: 'var(--af-primary)' }} />
+            <span>{t('cropHealthMonitor.title', 'Satellite Crop Health')}</span>
           </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm font-medium">
-            {t('cropHealthMonitor.subtitle', 'Copernicus Sentinel-2 L2A scene discovery & NDVI observations')}
+          <p className="text-sm font-normal text-[var(--af-text-secondary)] mt-1">
+            {t('cropHealthMonitor.subtitle', 'Satellite scene discovery & field vegetation index observations')}
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-            <Database size={12} />
-            {records.length > 0 ? `${records.length} Persisted Observation(s)` : 'No Imagery Ingested'}
-          </span>
-          <button
-            onClick={() => void loadSatelliteData()}
-            disabled={loading}
-            className="btn-secondary flex items-center gap-1.5 text-xs"
-          >
-            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-            Refresh
-          </button>
-        </div>
-      </div>
 
-      {/* Live Copernicus STAC Scene Discovery */}
-      <div className="card space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
-          <FieldSelector
-            value={selectedCtx.field?._id || ''}
-            onChange={(ctx) => {
-              setSelectedCtx(ctx);
-              setStacError(null);
-              setStacScenes([]);
-            }}
-            label="Field Boundary"
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="text-xs font-bold text-gray-500 flex items-center gap-1.5">
-              Max Cloud %
+        {/* Right-aligned Observation Status + Refresh + Compact Scene Controls */}
+        <div className="flex flex-col sm:items-end gap-2.5 shrink-0 w-full xl:w-auto">
+          <div className="flex flex-wrap items-center sm:justify-end gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[var(--af-teal-soft)] text-[var(--af-text)] border border-[var(--af-border)]">
+              <Database size={13} style={{ color: 'var(--af-teal)' }} />
+              <span className="af-mono">
+                {records.length > 0
+                  ? t('cropHealthMonitor.obsCount', '{{count}} Observation(s)', { count: records.length })
+                  : t('cropHealthMonitor.noImagery', 'No Imagery Yet')}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => void loadSatelliteData()}
+              disabled={loading}
+              aria-label={t('common.refresh', 'Refresh')}
+              title={t('common.refresh', 'Refresh')}
+              className="af-btn-ghost h-9 w-9 rounded-full flex items-center justify-center disabled:opacity-50"
+            >
+              <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center sm:justify-end gap-2 w-full">
+            <div className="min-w-[200px] flex-1 sm:flex-initial">
+              <FieldSelector
+                value={selectedCtx.field?._id || ''}
+                onChange={(ctx) => {
+                  setSelectedCtx(ctx);
+                  setStacError(null);
+                  setStacScenes([]);
+                }}
+              />
+            </div>
+            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--af-text-secondary)] bg-[var(--af-card-botanical)] border border-[var(--af-border)] rounded-xl h-9 px-2.5 shrink-0">
+              <span>{t('cropHealthMonitor.maxCloud', 'Max Cloud %')}</span>
               <input
                 type="number"
                 min={0}
                 max={100}
                 value={maxCloud}
                 onChange={(e) => setMaxCloud(Number(e.target.value))}
-                className="w-16 px-2 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs"
+                className="w-12 bg-transparent text-xs af-mono text-[var(--af-text)] focus:outline-none text-right"
               />
             </label>
             <button
+              type="button"
               onClick={() => void searchSentinelScenes()}
               disabled={stacLoading || !selectedCtx.field}
-              className="btn-primary px-4 py-2 text-xs font-black rounded-xl flex items-center gap-1.5 disabled:opacity-50"
+              className="af-btn-primary h-9 px-3.5 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               <Satellite size={14} className={stacLoading ? 'animate-pulse' : ''} />
-              {stacLoading ? 'Searching…' : 'Search Sentinel-2 Scenes'}
+              {stacLoading
+                ? t('cropHealthMonitor.searching', 'Searching…')
+                : t('cropHealthMonitor.searchScenes', 'Search Satellite Scenes')}
             </button>
           </div>
         </div>
-
-        {selectedCtx.field && selectedCtx.field.boundary?.type !== 'Polygon' && (
-          <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
-            This field does not have a GeoJSON Polygon boundary saved yet. Add one in My Farms to
-            enable satellite scene search.
-          </p>
-        )}
-
-        {stacError && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
-            <AlertCircle size={15} /> {stacError}
-          </div>
-        )}
-
-        {assetStatus === 'cdse_credentials_required_for_s3_jp2' && (
-          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
-            Scene discovery succeeded via public Copernicus STAC catalogue, but downloading actual{' '}
-            <code>B04_10m</code>, <code>B08_10m</code>, and <code>SCL_20m</code> GeoTIFF/JP2 bands
-            requires backend CDSE credentials (<code>CDSE_S3_*</code> / <code>CDSE_CLIENT_*</code>).
-            No NDVI values are calculated from thumbnails or fabricated.
-          </div>
-        )}
-
-        {stacScenes.length > 0 && (
-          <div className="space-y-2">
-            <p className="text-xs font-bold text-gray-500">
-              Discovered {stacScenes.length} real Sentinel-2 Level-2A scene(s) (last 90 days):
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {stacScenes.map((scene) => (
-                <div
-                  key={scene.stacItemId}
-                  className="p-3 rounded-xl border border-gray-200 dark:border-gray-700 space-y-1 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-gray-900 dark:text-white">{scene.satellite}</span>
-                    <span className="badge-blue text-[10px]">
-                      Cloud: {scene.cloudCoveragePercentage ?? 'N/A'}%
-                    </span>
-                  </div>
-                  <p className="font-mono text-[10px] text-gray-500 truncate">{scene.stacItemId}</p>
-                  <p className="text-[11px] text-gray-600 dark:text-gray-400">
-                    Acquired: {scene.acquisitionDate ? scene.acquisitionDate.slice(0, 10) : 'N/A'} •
-                    Tile: {scene.tileId || 'N/A'}
-                  </p>
-                  <p className="text-[10px] text-gray-500">
-                    Assets:{' '}
-                    {[
-                      scene.assets.red_b04_10m?.key,
-                      scene.assets.nir_b08_10m?.key,
-                      scene.assets.scl_20m?.key,
-                    ]
-                      .filter(Boolean)
-                      .join(', ') || 'None'}
-                    {scene.assetDownloadAuthRequired ? ' (CDSE auth required for download)' : ''}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* Contextual Scene Results / Notices (shown only when relevant) */}
+      {(selectedCtx.field?.boundary?.type !== 'Polygon' && selectedCtx.field) ||
+      stacError ||
+      assetStatus === 'cdse_credentials_required_for_s3_jp2' ||
+      stacScenes.length > 0 ? (
+        <div className="af-panel p-4 space-y-3">
+          {selectedCtx.field && selectedCtx.field.boundary?.type !== 'Polygon' && (
+            <p className="text-xs text-amber-700 dark:text-amber-300 font-medium">
+              {t(
+                'cropHealthMonitor.noBoundaryNotice',
+                'This field does not have a map boundary saved yet. Add one in My Farms to search satellite scenes.'
+              )}
+            </p>
+          )}
+
+          {stacError && (
+            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <AlertCircle size={15} /> {stacError}
+            </div>
+          )}
+
+          {assetStatus === 'cdse_credentials_required_for_s3_jp2' && (
+            <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
+              {t(
+                'cropHealthMonitor.authRequiredNote',
+                'Satellite pass search succeeded, but downloading high-resolution imagery requires server access setup. Vegetation scores are never estimated or fabricated.'
+              )}
+            </div>
+          )}
+
+          {stacScenes.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-[var(--af-text-secondary)]">
+                {t('cropHealthMonitor.discoveredCount', 'Found {{count}} satellite pass(es) from the last 90 days:', {
+                  count: stacScenes.length,
+                })}
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {stacScenes.map((scene) => (
+                  <div
+                    key={scene.stacItemId}
+                    className="af-tile p-3 space-y-1 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[var(--af-text)]">
+                        {t('dashboardPage.satSourceClean', 'Satellite Imagery')}
+                      </span>
+                      <span className="badge-blue text-[10px] af-mono">
+                        {t('cropHealthMonitor.cloud', 'Cloud')}: {scene.cloudCoveragePercentage ?? 'N/A'}%
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[var(--af-text-secondary)]">
+                      {t('cropHealthMonitor.acquired', 'Captured')}:{' '}
+                      {scene.acquisitionDate
+                        ? formatLocalizedDate(scene.acquisitionDate.slice(0, 10), i18n.language)
+                        : 'N/A'}{' '}
+                      • {t('cropHealthMonitor.tile', 'Area ID')}: {scene.tileId || 'N/A'}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : null}
 
       {error && (
         <div className="card border border-rose-200 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 flex items-center gap-3 text-sm text-rose-700 dark:text-rose-300">
@@ -264,11 +278,13 @@ const CropHealthMonitoring: React.FC = () => {
         <div className="card border border-amber-200 dark:border-amber-800/60 bg-amber-50/60 dark:bg-amber-950/20 space-y-2">
           <div className="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-300 text-sm">
             <AlertCircle size={18} />
-            No Persisted Sentinel-2 NDVI Observations Yet
+            {t('cropHealthMonitor.emptyTitle', 'No Satellite NDVI Observations Yet')}
           </div>
           <p className="text-sm text-amber-700 dark:text-amber-200/90">
-            {message ||
-              'Crop health NDVI has not been computed yet. Scene discovery above lists real satellite passes; NDVI will appear here only after actual B04/B08/SCL raster processing completes.'}
+            {t(
+              'cropHealthMonitor.emptyDesc',
+              'Search above lists real satellite passes over your field. Vegetation readings appear here once full image processing completes.'
+            )}
           </p>
         </div>
       )}
@@ -277,33 +293,47 @@ const CropHealthMonitoring: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {records.map((obs) => (
             <div key={obs.productIdentifier} className="card space-y-2">
-              <div className="flex items-center justify-between">
-                <h3 className="font-bold text-sm">{obs.regionName}</h3>
-                <span className="badge-blue text-[10px]">{obs.processingLevel || 'Level-2A'}</span>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-bold text-sm">
+                  {localizePlace(obs.regionName, i18n.language)}
+                </h3>
+                <span className="badge-blue text-[10px]">
+                  {t('cropHealthMonitor.levelLabel', 'Processed')}
+                </span>
               </div>
-              <p className="text-xs text-gray-500 font-mono truncate">{obs.productIdentifier}</p>
               <div className="grid grid-cols-3 gap-2 text-center pt-2">
-                <div className="p-2 rounded-lg bg-gray-50 dark:bg-gray-800">
-                  <p className="text-[10px] text-gray-400">Mean NDVI</p>
-                  <p className="font-bold text-primary-600">{obs.ndvi.mean}</p>
+                <div className="af-tile p-2">
+                  <p className="text-[10px] text-[var(--af-text-muted)]">
+                    {t('cropHealthMonitor.meanNdvi', 'Mean NDVI')}
+                  </p>
+                  <p className="af-mono font-bold" style={{ color: 'var(--af-heading-primary)' }}>
+                    {obs.ndvi.mean}
+                  </p>
                 </div>
-                <div className="p-2 rounded-lg bg-gray-50 dark:bg-gray-800">
-                  <p className="text-[10px] text-gray-400">Cloud %</p>
-                  <p className="font-bold">
+                <div className="af-tile p-2">
+                  <p className="text-[10px] text-[var(--af-text-muted)]">
+                    {t('cropHealthMonitor.cloud', 'Cloud')} %
+                  </p>
+                  <p className="af-mono font-bold text-[var(--af-text)]">
                     {obs.cloudCoveragePercentage !== null &&
                     obs.cloudCoveragePercentage !== undefined
                       ? `${obs.cloudCoveragePercentage}%`
                       : 'N/A'}
                   </p>
                 </div>
-                <div className="p-2 rounded-lg bg-gray-50 dark:bg-gray-800">
-                  <p className="text-[10px] text-gray-400">Vigor</p>
-                  <p className="font-bold text-xs">{obs.vegetationHealth}</p>
+                <div className="af-tile p-2">
+                  <p className="text-[10px] text-[var(--af-text-muted)]">
+                    {t('cropHealthMonitor.vigor', 'Vigor')}
+                  </p>
+                  <p className="font-bold text-xs text-[var(--af-text)]">
+                    {localizeVegetationHealth(obs.vegetationHealth, i18n.language)}
+                  </p>
                 </div>
               </div>
-              <p className="text-[10px] text-gray-400">
-                Acquired: {new Date(obs.acquisitionDate).toISOString().slice(0, 10)} • Tile:{' '}
-                {obs.tileId || 'N/A'}
+              <p className="af-mono text-[10px] text-[var(--af-text-muted)]">
+                {t('cropHealthMonitor.acquired', 'Captured')}:{' '}
+                {formatLocalizedDate(new Date(obs.acquisitionDate).toISOString().slice(0, 10), i18n.language)}{' '}
+                • {t('cropHealthMonitor.tile', 'Area ID')}: {obs.tileId || 'N/A'}
               </p>
             </div>
           ))}

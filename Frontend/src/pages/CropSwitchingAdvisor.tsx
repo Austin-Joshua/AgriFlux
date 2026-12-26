@@ -81,7 +81,7 @@ const CROPS_DB: Record<
   },
 };
 
-const CropSwitchingAdvisor: React.FC = () => {
+const CropSwitchingAdvisor: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { t } = useTranslation();
   const [currentCrop, setCurrentCrop] = useState('Rice');
   const [rainfallRisk, setRainfallRisk] = useState(25);
@@ -97,9 +97,7 @@ const CropSwitchingAdvisor: React.FC = () => {
   const cropInfo = CROPS_DB[submittedData.crop] || CROPS_DB['Rice'];
   const overallRisk = Math.round((submittedData.rain * 0.6 + submittedData.temp * 8) / 2);
 
-  const handleAnalyze = async () => {
-    setLoading(true);
-    await new Promise((r) => setTimeout(r, 900));
+  const handleAnalyze = () => {
     setSubmittedData({ crop: currentCrop, rain: rainfallRisk, temp: tempRisk });
     setAnalyzed(true);
     setLoading(false);
@@ -113,23 +111,36 @@ const CropSwitchingAdvisor: React.FC = () => {
   );
 
   return (
-    <div className="space-y-4">
-      {/* Header — Standardized */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
-        <div>
-          <h1 className="page-header flex items-center gap-3">
-            <Sprout className="text-primary-600 dark:text-primary-400" />
-            {t('switching.title')}
-          </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm font-medium">
-            {t('switching.subtitle')}
-          </p>
+    <div className={embedded ? 'space-y-4' : 'af-dash space-y-4'}>
+      {!embedded && (
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
+          <div>
+            <h1 className="page-header flex items-center gap-3">
+              <Sprout className="text-primary-600 dark:text-primary-400" />
+              {t('switching.title')}
+            </h1>
+            <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm font-medium">
+              {t('switching.subtitle')}
+            </p>
+          </div>
+          <div className="flex items-center justify-center md:justify-start gap-2">
+            <span className="badge-gold py-1.5 px-3 shadow-sm border border-gold-200 dark:border-gold-800">
+              Static Reference Rules
+            </span>
+          </div>
         </div>
-        <div className="flex items-center justify-center md:justify-start gap-2">
-          <span className="badge-gold py-1.5 px-3 shadow-sm border border-gold-200 dark:border-gold-800">
-            🌱 Climate Resilience Advisor
-          </span>
-        </div>
+      )}
+
+      <div className="p-3 rounded-xl bg-[#c58a62]/15 border border-[#c58a62]/35 text-xs text-[var(--af-text-secondary,#78350f)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <span>
+          <strong>Reference heuristics only:</strong> Switch rules below are static agronomic
+          guidelines — not live ML yield forecasts or regional weather-model predictions.
+        </span>
+        {!embedded && (
+          <a href="/intelligence" className="font-semibold af-link hover:underline shrink-0">
+            Open Predictive Intelligence →
+          </a>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

@@ -92,7 +92,7 @@ const statusBadge = (s: string) => {
   return map[s] || 'bg-gray-100 text-gray-600';
 };
 
-const EquipmentRental: React.FC = () => {
+const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>('browse');
 
@@ -286,18 +286,27 @@ const EquipmentRental: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <SEO
-        title="Equipment Rental — AgriFlux"
-        description="Real database-backed farm equipment rental with overlap-protected booking workflows."
-      />
+    <div className={embedded ? 'space-y-4' : 'af-dash space-y-5'}>
+      {!embedded && (
+        <SEO
+          title="Equipment Rental — AgriFlux"
+          description="Real database-backed farm equipment rental with overlap-protected booking workflows."
+        />
+      )}
 
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
-            <Tractor className="text-primary-600" size={24} /> Equipment Rental
-          </h1>
-          <p className="text-sm text-gray-500">
+          {embedded ? (
+            <h2 className="af-display text-lg font-semibold text-[var(--af-text)] flex items-center gap-2">
+              <Tractor style={{ color: 'var(--af-copper)' }} size={18} />
+              <span>Equipment Rental</span>
+            </h2>
+          ) : (
+            <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
+              <Tractor className="text-primary-600" size={24} /> Equipment Rental
+            </h1>
+          )}
+          <p className="text-xs sm:text-sm text-[var(--af-text-secondary)]">
             Real machinery listings and overlap-checked rental requests. Pending requests are not
             confirmed bookings.
           </p>
@@ -305,7 +314,7 @@ const EquipmentRental: React.FC = () => {
         {user && (
           <button
             onClick={() => setShowCreateModal(true)}
-            className="btn-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black"
+            className="btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold shrink-0"
           >
             <Plus size={15} /> List Equipment
           </button>
@@ -585,7 +594,12 @@ const EquipmentRental: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={handleCreateEquipment}
-            className="bg-white dark:bg-gray-900 rounded-2xl max-w-lg w-full p-5 space-y-3 text-xs max-h-[90vh] overflow-y-auto"
+            className="rounded-2xl max-w-lg w-full p-5 space-y-3 text-xs max-h-[90vh] overflow-y-auto border shadow-2xl"
+            style={{
+              backgroundColor: 'var(--af-surface-popover)',
+              borderColor: 'var(--af-border-strong)',
+              color: 'var(--af-text)',
+            }}
           >
             <div className="flex items-center justify-between">
               <h2 className="text-base font-black">List Farm Equipment</h2>
@@ -667,10 +681,15 @@ const EquipmentRental: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={handleSubmitBooking}
-            className="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-5 space-y-3 text-xs"
+            className="rounded-2xl max-w-md w-full p-5 space-y-3 text-xs border shadow-2xl"
+            style={{
+              backgroundColor: 'var(--af-surface-popover)',
+              borderColor: 'var(--af-border-strong)',
+              color: 'var(--af-text)',
+            }}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-black">Request Booking</h2>
+              <h2 className="section-header text-base text-[var(--af-heading-primary)]">Request Booking</h2>
               <button type="button" onClick={() => setBookingTarget(null)}>
                 <X size={18} />
               </button>
@@ -723,10 +742,15 @@ const EquipmentRental: React.FC = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={handleRecordExpense}
-            className="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full p-5 space-y-3 text-xs"
+            className="rounded-2xl max-w-md w-full p-5 space-y-3 text-xs border shadow-2xl"
+            style={{
+              backgroundColor: 'var(--af-surface-popover)',
+              borderColor: 'var(--af-border-strong)',
+              color: 'var(--af-text)',
+            }}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-black">Confirm Actual Rental Expense</h2>
+              <h2 className="section-header text-base text-[var(--af-heading-primary)]">Confirm Actual Rental Expense</h2>
               <button type="button" onClick={() => setExpenseTarget(null)}>
                 <X size={18} />
               </button>

@@ -1,0 +1,879 @@
+/* AgriFlux Phase 05.6.3 — Final Design System
+ * Light Mode: Warm Ivory + Dark Jewel-Tone Featured Cards + Antique Gold + Burgundy
+ * Dark Mode:  Midnight Blue Canvas + Aubergine Sidebar + Slate Cards + Champagne Gold / Rose / Teal / Periwinkle
+ * Typography: Manrope (700–800 headings/KPIs) + DM Sans (body/UI) + JetBrains Mono (technical)
+ * Applied globally across Farmer, Agronomist, Admin, and shared pages via .af-shell (.af-farmer-shell alias).
+ */
+
+:is(.af-shell, .af-farmer-shell) {
+  /* ── LIGHT MODE: Warm Ivory + Antique Gold + Burgundy ── */
+  --af-bg: #f4efe6;               /* Main Canvas */
+  --af-surface: #fffcf6;          /* Main Surface (tables, inputs, docs, forms) */
+  --af-card-botanical: #fffcf6;   /* Standard Light Card */
+  --af-surface-contrast: #e8eee7; /* Soft Botanical Surface */
+  --af-card-elevated: #e8eee7;
+  --af-card-interactive: #f3e6e9; /* Soft Rose Interactive Surface */
+  --af-surface-popover: #fffcf6;  /* Modal / Popover */
+  --af-surface-warm: #f3e6e9;     /* Soft Rose / Editorial accent */
+  --af-surface-muted: #ebe2d4;
+  --af-secondary: #e8eee7;
+  --af-botanical: #e8eee7;
+  --af-input-bg: #fffcf6;
+  --af-search-bg: #fffcf6;
+  --af-search-bg-focus: #fffcf6;
+  --af-search-border: #d8cebe;
+  --af-select-bg: #fffcf6;
+  --af-select-bg-hover: #f3e6e9;
+  --af-select-border: #d8cebe;
+
+  /* Light-mode Jewel-Tone Featured Card Palette */
+  --af-jewel-blue: #29384f;
+  --af-jewel-plum: #493347;
+  --af-jewel-forest: #29483d;
+  --af-jewel-burgundy: #633548;
+
+  /* Deep Midnight-Blue/Forest Sidebar (high contrast against warm ivory canvas) */
+  --af-sidebar-bg: #261f34;       /* Distinct Aubergine sidebar uniting both modes */
+  --af-sidebar-header-bg: #261f34;
+  --af-sidebar-border: rgba(246, 241, 232, 0.12);
+  --af-sidebar-heading: #e9c66e;  /* Champagne Gold group labels */
+  --af-sidebar-text: #d8d2e2;
+  --af-sidebar-icon: #b9afc9;
+  --af-sidebar-hover-bg: rgba(233, 198, 110, 0.12);
+  --af-sidebar-hover-text: #fffcf6;
+  --af-sidebar-active-bg: #3b3150;
+  --af-sidebar-active-text: #fffcf6;
+  --af-sidebar-active-icon: #e9c66e;
+
+  /* Sticky Liquid Glass Topbar — borderless */
+  --af-header-bg: rgba(244, 239, 230, 0.84);
+
+  /* Borders & readable warm neutrals */
+  --af-border: #d8cebe;
+  --af-border-strong: #c3b6a1;
+  --af-border-warm: #d8cebe;
+  --af-text: #514b43;
+  --af-text-secondary: #70685d;
+  --af-text-muted: #81796f;
+  --af-heading-primary: #8a641e;  /* Antique Gold — accessible on ivory */
+  --af-heading-secondary: #7a3146;/* Burgundy */
+
+  /* Accents */
+  --af-forest: #426b50;
+  --af-primary: #426b50;
+  --af-emerald: #426b50;
+  --af-emerald-soft: rgba(66, 107, 80, 0.14);
+  --af-accent: #526d91;
+  --af-sage: #426b50;
+  --af-sage-soft: rgba(66, 107, 80, 0.14);
+  --af-gold: #8a641e;
+  --af-gold-highlight: #c49b48;
+  --af-gold-soft: rgba(196, 155, 72, 0.18);
+  --af-burgundy: #7a3146;
+  --af-burgundy-highlight: #a84d62;
+  --af-burgundy-soft: rgba(122, 49, 70, 0.12);
+  --af-rose: #a84d62;
+  --af-periwinkle: #526d91;
+  --af-periwinkle-soft: rgba(82, 109, 145, 0.14);
+  --af-copper: #8a641e;
+  --af-copper-soft: rgba(196, 155, 72, 0.18);
+  --af-teal: #397c78;
+  --af-teal-soft: rgba(57, 124, 120, 0.14);
+
+  /* Light Chart Series Palette */
+  --af-chart-1: #426b50;          /* Forest */
+  --af-chart-2: #a77c28;          /* Antique Gold */
+  --af-chart-3: #7a3146;          /* Burgundy */
+  --af-chart-4: #526d91;          /* Slate Blue */
+  --af-chart-5: #397c78;          /* Teal */
+  --af-chart-neutral: #70685d;
+  --af-chart-grid: rgba(81, 75, 67, 0.12);
+  --af-chart-axis: #514b43;
+  --af-tooltip-bg: #29384f;
+  --af-tooltip-border: #526d91;
+
+  /* Shadows & Buttons */
+  --af-shadow-card: 0 2px 6px rgba(41, 56, 79, 0.06), 0 10px 24px -14px rgba(41, 56, 79, 0.18);
+  --af-shadow-hover: 0 14px 28px -12px rgba(41, 56, 79, 0.28);
+  --af-btn-primary-bg: #29384f;   /* Midnight Blue CTA on Ivory */
+  --af-btn-primary-hover: #7a3146;/* Burgundy hover */
+  --af-btn-primary-text: #fffcf6;
+
+  /* Typography */
+  --af-font-display: 'Manrope', 'DM Sans', system-ui, -apple-system, sans-serif;
+  --af-font-sans: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --af-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  background-color: var(--af-bg);
+  color: var(--af-text);
+  font-family: var(--af-font-sans);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.dark :is(.af-shell, .af-farmer-shell) {
+  /* ── DARK MODE: Midnight Blue + Aubergine + Slate + Champagne Gold / Rose / Teal / Periwinkle ── */
+  --af-bg: #171d2b;               /* Midnight Blue Canvas */
+  --af-surface: #202a3b;          /* Main Workspace Surface */
+  --af-card-botanical: #29364b;   /* Standard Slate Card */
+  --af-surface-contrast: #37465d; /* Elevated Slate Card */
+  --af-card-elevated: #37465d;
+  --af-card-interactive: #42536a; /* Interactive Surface */
+  --af-surface-popover: #202a3b;  /* Modal / Popover */
+  --af-surface-warm: #33273b;     /* Deep Plum Editorial Surface */
+  --af-surface-muted: #37465d;
+  --af-secondary: #202a3b;
+  --af-botanical: #29364b;
+  --af-input-bg: #202a3b;
+  --af-search-bg: #202a3b;
+  --af-search-bg-focus: #29364b;
+  --af-search-border: #47556c;
+  --af-select-bg: #202a3b;
+  --af-select-bg-hover: #37465d;
+  --af-select-border: #47556c;
+
+  /* Dark-mode Featured Jewel-Tone Cards */
+  --af-jewel-blue: #29364b;
+  --af-jewel-plum: #3d2c42;
+  --af-jewel-forest: #243f37;
+  --af-jewel-burgundy: #542d3e;
+
+  /* Distinct Aubergine Sidebar */
+  --af-sidebar-bg: #261f34;
+  --af-sidebar-header-bg: #261f34;
+  --af-sidebar-border: #382e4a;
+  --af-sidebar-heading: #e9c66e;  /* Champagne Gold */
+  --af-sidebar-text: #cdd3df;
+  --af-sidebar-icon: #a9b2c1;
+  --af-sidebar-hover-bg: rgba(165, 185, 236, 0.12);
+  --af-sidebar-hover-text: #f6f1e8;
+  --af-sidebar-active-bg: #3b304f;
+  --af-sidebar-active-text: #f6f1e8;
+  --af-sidebar-active-icon: #e9c66e;
+
+  --af-header-bg: rgba(23, 29, 43, 0.84);
+
+  /* Borders & readable warm ivory/silver text */
+  --af-border: #47556c;
+  --af-border-strong: #5c6d87;
+  --af-border-warm: #5e4459;
+  --af-text: #f6f1e8;
+  --af-text-secondary: #cdd3df;
+  --af-text-muted: #a9b2c1;
+  --af-heading-primary: #e9c66e;  /* Champagne Gold */
+  --af-heading-secondary: #d58aa0;/* Rose */
+
+  /* Accents */
+  --af-forest: #79b98b;
+  --af-primary: #e9c66e;          /* Champagne Gold primary accent */
+  --af-emerald: #79b98b;
+  --af-emerald-soft: rgba(121, 185, 139, 0.18);
+  --af-accent: #a5b9ec;           /* Periwinkle */
+  --af-sage: #79b98b;
+  --af-sage-soft: rgba(121, 185, 139, 0.18);
+  --af-gold: #e9c66e;
+  --af-gold-highlight: #f3d78e;
+  --af-gold-soft: rgba(233, 198, 110, 0.18);
+  --af-burgundy: #9a4660;
+  --af-burgundy-highlight: #d58aa0;
+  --af-burgundy-soft: rgba(154, 70, 96, 0.28);
+  --af-rose: #d58aa0;
+  --af-periwinkle: #a5b9ec;
+  --af-periwinkle-soft: rgba(165, 185, 236, 0.18);
+  --af-copper: #e9c66e;
+  --af-copper-soft: rgba(233, 198, 110, 0.18);
+  --af-teal: #79c9b8;
+  --af-teal-soft: rgba(121, 201, 184, 0.18);
+
+  /* Dark Chart Series Palette */
+  --af-chart-1: #79b98b;          /* Emerald */
+  --af-chart-2: #e9c66e;          /* Champagne Gold */
+  --af-chart-3: #d58aa0;          /* Rose */
+  --af-chart-4: #a5b9ec;          /* Periwinkle */
+  --af-chart-5: #79c9b8;          /* Jade Teal */
+  --af-chart-neutral: #a9b2c1;
+  --af-chart-grid: rgba(205, 211, 223, 0.12);
+  --af-chart-axis: #cdd3df;
+  --af-tooltip-bg: #202a3b;
+  --af-tooltip-border: #5c6d87;
+
+  --af-shadow-card: 0 2px 12px -4px rgba(8, 11, 18, 0.55), 0 0 0 1px rgba(71, 85, 108, 0.32);
+  --af-shadow-hover: 0 14px 30px -12px rgba(8, 11, 18, 0.72);
+  --af-btn-primary-bg: #e9c66e;   /* Champagne Gold CTA */
+  --af-btn-primary-hover: #f3d78e;
+  --af-btn-primary-text: #171d2b; /* Midnight Blue ink (AAA contrast) */
+}
+
+/* Seamless Aubergine Sidebar — zero divider line under logo */
+:is(.af-shell, .af-farmer-shell) .af-sidebar {
+  background: var(--af-sidebar-bg);
+  border-right: 1px solid var(--af-sidebar-border);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:is(.af-shell, .af-farmer-shell) .af-sidebar-header {
+  background: var(--af-sidebar-header-bg);
+  border-bottom: none;
+}
+
+.af-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.af-no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Sticky Liquid Glass Topbar — zero horizontal divider */
+:is(.af-shell, .af-farmer-shell) .af-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--af-header-bg);
+  border: 0;
+  border-bottom: none;
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: none;
+}
+
+:is(.af-shell, .af-farmer-shell) .af-field-select {
+  background-color: var(--af-select-bg);
+  border: 1px solid var(--af-select-border);
+  color: var(--af-text);
+  font-family: var(--af-font-sans);
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+:is(.af-shell, .af-farmer-shell) .af-field-select:hover {
+  background-color: var(--af-select-bg-hover);
+  border-color: var(--af-border-strong);
+}
+
+:is(.af-shell, .af-farmer-shell) .af-field-select:focus {
+  outline: none;
+  border-color: var(--af-primary);
+  box-shadow: 0 0 0 3px var(--af-gold-soft);
+}
+
+:is(.af-shell, .af-farmer-shell) .af-field-select option {
+  background-color: var(--af-surface-popover);
+  color: var(--af-text);
+}
+
+:is(.af-shell, .af-farmer-shell) .af-search {
+  background-color: var(--af-search-bg);
+  border: 1px solid var(--af-search-border);
+  color: var(--af-text);
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+:is(.af-shell, .af-farmer-shell) .af-search:hover {
+  border-color: var(--af-border-strong);
+}
+
+:is(.af-shell, .af-farmer-shell) .af-search-active {
+  background-color: var(--af-search-bg-focus);
+  border-color: var(--af-gold);
+  box-shadow: 0 0 0 3px var(--af-gold-soft);
+}
+
+:is(.af-shell, .af-farmer-shell) .af-search input::placeholder {
+  color: var(--af-text-muted);
+}
+
+:is(.af-shell, .af-farmer-shell) .af-control-btn {
+  background-color: var(--af-surface);
+  color: var(--af-text);
+  border: 1px solid var(--af-border);
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+:is(.af-shell, .af-farmer-shell) .af-control-btn:hover {
+  background-color: var(--af-card-interactive);
+  border-color: var(--af-gold);
+}
+
+/* Global Typography & Colourful Heading Hierarchy */
+.af-dash h1,
+:is(.af-shell, .af-farmer-shell) h1,
+:is(.af-shell, .af-farmer-shell) .page-header {
+  font-family: var(--af-font-display);
+  font-weight: 700 !important;
+  font-size: clamp(1.5rem, 2.15vw, 1.9rem);
+  letter-spacing: -0.026em;
+  line-height: 1.15;
+  color: var(--af-heading-primary);
+}
+
+.af-dash h2,
+:is(.af-shell, .af-farmer-shell) h2,
+:is(.af-shell, .af-farmer-shell) .section-header {
+  font-family: var(--af-font-display);
+  font-weight: 700 !important;
+  letter-spacing: -0.02em;
+  line-height: 1.24;
+}
+
+.af-dash h3,
+:is(.af-shell, .af-farmer-shell) h3 {
+  font-family: var(--af-font-display);
+  font-weight: 700 !important;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+.af-dash h4,
+:is(.af-shell, .af-farmer-shell) h4 {
+  font-family: var(--af-font-display);
+  font-weight: 700;
+}
+
+.af-dash .af-display,
+:is(.af-shell, .af-farmer-shell) .af-display {
+  font-family: var(--af-font-display);
+  letter-spacing: -0.02em;
+}
+
+.af-dash p,
+:is(.af-shell, .af-farmer-shell) p,
+:is(.af-shell, .af-farmer-shell) td,
+:is(.af-shell, .af-farmer-shell) li,
+:is(.af-shell, .af-farmer-shell) label,
+:is(.af-shell, .af-farmer-shell) input,
+:is(.af-shell, .af-farmer-shell) select,
+:is(.af-shell, .af-farmer-shell) textarea,
+:is(.af-shell, .af-farmer-shell) button {
+  font-family: var(--af-font-sans);
+}
+
+/* Clamp legacy Tailwind font-black (900) to loaded Manrope 700 */
+:is(.af-shell, .af-farmer-shell) .font-black {
+  font-weight: 700;
+}
+
+.af-mono,
+:is(.af-shell, .af-farmer-shell) .af-mono {
+  font-family: var(--af-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+/* Standard Surface Panels */
+.af-dash .af-panel {
+  background-color: var(--af-card-botanical);
+  border: 1px solid var(--af-border);
+  border-radius: 1.125rem;
+  color: var(--af-text);
+  box-shadow: var(--af-shadow-card);
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.af-dash .af-panel-contrast {
+  background-color: var(--af-card-elevated);
+  border: 1px solid var(--af-border-strong);
+  border-radius: 1.125rem;
+  color: var(--af-text);
+  box-shadow: var(--af-shadow-card);
+}
+
+.af-dash .af-panel-warm,
+.af-dash .af-panel-editorial {
+  background-color: var(--af-surface-warm);
+  border: 1px solid var(--af-border-warm);
+  border-radius: 1.125rem;
+  color: var(--af-text);
+  box-shadow: var(--af-shadow-card);
+}
+
+.af-dash .af-panel-secondary {
+  background-color: var(--af-secondary);
+  border: 1px solid var(--af-border);
+  border-radius: 1.125rem;
+  color: var(--af-text);
+  box-shadow: var(--af-shadow-card);
+}
+
+.af-dash .af-panel-botanical {
+  background-color: var(--af-card-interactive);
+  border: 1px solid var(--af-border-strong);
+  border-radius: 1.125rem;
+  color: var(--af-text);
+}
+
+.af-dash .af-tile {
+  background-color: var(--af-surface-contrast);
+  border: 1px solid var(--af-border);
+  border-radius: 0.875rem;
+}
+
+.af-dash .af-tile-sub {
+  background-color: var(--af-surface-popover);
+  border: 1px solid var(--af-border);
+  border-radius: 0.75rem;
+}
+
+/* ── Dark Jewel-Tone Featured Cards (Stand out dramatically on Warm Ivory Light Mode AND Dark Mode) ── */
+.af-jewel-blue,
+.af-jewel-plum,
+.af-jewel-forest,
+.af-jewel-burgundy {
+  border-radius: 1.125rem;
+  border: 1px solid rgba(233, 198, 110, 0.24);
+  color: #f6f1e8;
+  box-shadow: 0 10px 26px -14px rgba(16, 22, 34, 0.55);
+  transition: transform 170ms ease, border-color 170ms ease, box-shadow 170ms ease;
+}
+
+.af-jewel-blue { background-color: var(--af-jewel-blue); }
+.af-jewel-plum { background-color: var(--af-jewel-plum); }
+.af-jewel-forest { background-color: var(--af-jewel-forest); }
+.af-jewel-burgundy { background-color: var(--af-jewel-burgundy); }
+
+.af-jewel-blue:hover,
+.af-jewel-plum:hover,
+.af-jewel-forest:hover,
+.af-jewel-burgundy:hover {
+  transform: translateY(-2px);
+  border-color: rgba(233, 198, 110, 0.58);
+  box-shadow: 0 16px 32px -12px rgba(16, 22, 34, 0.65);
+}
+
+/* Override light-mode text rules cleanly inside dark jewel-tone cards */
+:is(.af-jewel-blue, .af-jewel-plum, .af-jewel-forest, .af-jewel-burgundy) .af-jewel-title {
+  color: #e9c66e !important;
+  font-family: var(--af-font-display);
+  font-weight: 700;
+}
+
+:is(.af-jewel-blue, .af-jewel-plum, .af-jewel-forest, .af-jewel-burgundy) .af-jewel-value {
+  color: #fffcf6 !important;
+  font-family: var(--af-font-display);
+  font-weight: 700;
+}
+
+:is(.af-jewel-blue, .af-jewel-plum, .af-jewel-forest, .af-jewel-burgundy) .af-jewel-desc {
+  color: #d8dce4 !important;
+  font-weight: 400;
+}
+
+:is(.af-jewel-blue, .af-jewel-plum, .af-jewel-forest, .af-jewel-burgundy) .af-jewel-meta {
+  color: #b8c0ce !important;
+  border-color: rgba(246, 241, 232, 0.14) !important;
+}
+
+/* KPI Cards — Jewel-toned accent strip & clear contrast */
+.af-dash .af-kpi-card {
+  position: relative;
+  background-color: var(--af-card-botanical);
+  border: 1px solid var(--af-border);
+  border-radius: 1.125rem;
+  box-shadow: var(--af-shadow-card);
+  transition: transform 170ms ease, border-color 170ms ease, box-shadow 170ms ease, background-color 170ms ease;
+  overflow: hidden;
+}
+
+.af-dash .af-kpi-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3.5px;
+  background-color: var(--kpi-accent, var(--af-gold));
+}
+
+.af-dash .af-kpi-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--kpi-accent, var(--af-gold));
+  box-shadow: var(--af-shadow-hover);
+  background-color: var(--af-card-elevated);
+}
+
+/* Inputs & Selectable Items */
+.af-dash .af-input {
+  background-color: var(--af-input-bg);
+  border: 1px solid var(--af-border-strong);
+  color: var(--af-text);
+  border-radius: 0.75rem;
+  font-family: var(--af-font-sans);
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.af-dash .af-input::placeholder {
+  color: var(--af-text-muted);
+}
+
+.af-dash .af-input:focus {
+  outline: none;
+  border-color: var(--af-gold);
+  box-shadow: 0 0 0 3px var(--af-gold-soft);
+}
+
+.af-dash .af-input option {
+  background-color: var(--af-surface-popover);
+  color: var(--af-text);
+}
+
+.af-dash .af-selectable {
+  background-color: var(--af-card-botanical);
+  border: 1px solid var(--af-border);
+  border-radius: 0.875rem;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.af-dash .af-selectable:hover {
+  border-color: var(--af-border-strong);
+  background-color: var(--af-card-interactive);
+}
+
+.af-dash .af-selectable-active {
+  background-color: var(--af-card-elevated);
+  border: 1px solid var(--af-gold);
+  box-shadow: inset 3px 0 0 var(--af-gold);
+}
+
+/* Buttons, Links & Semantic Badges */
+.af-dash .af-btn-primary,
+:is(.af-shell, .af-farmer-shell) .af-btn-primary {
+  background-color: var(--af-btn-primary-bg);
+  color: var(--af-btn-primary-text);
+  border: 1px solid transparent;
+  font-family: var(--af-font-sans);
+  font-weight: 600;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.af-dash .af-btn-primary:hover:not(:disabled),
+:is(.af-shell, .af-farmer-shell) .af-btn-primary:hover:not(:disabled) {
+  background-color: var(--af-btn-primary-hover);
+}
+
+.af-dash .af-btn-ghost,
+:is(.af-shell, .af-farmer-shell) .af-btn-ghost {
+  background-color: var(--af-card-botanical);
+  color: var(--af-text);
+  border: 1px solid var(--af-border-strong);
+  font-family: var(--af-font-sans);
+  font-weight: 600;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.af-dash .af-btn-ghost:hover:not(:disabled),
+:is(.af-shell, .af-farmer-shell) .af-btn-ghost:hover:not(:disabled) {
+  background-color: var(--af-card-interactive);
+  border-color: var(--af-gold);
+}
+
+.af-dash .af-link,
+:is(.af-shell, .af-farmer-shell) .af-link {
+  color: var(--af-burgundy);
+}
+
+.dark .af-dash .af-link,
+.dark :is(.af-shell, .af-farmer-shell) .af-link {
+  color: var(--af-gold);
+}
+
+:is(.af-shell, .af-farmer-shell) .af-badge-gold {
+  background-color: var(--af-gold-soft);
+  color: var(--af-text);
+  border: 1px solid var(--af-gold);
+}
+
+:is(.af-shell, .af-farmer-shell) .af-badge-burgundy {
+  background-color: var(--af-burgundy-soft);
+  color: var(--af-burgundy);
+  border: 1px solid var(--af-burgundy);
+}
+
+.dark :is(.af-shell, .af-farmer-shell) .af-badge-burgundy {
+  color: #f6f1e8;
+  border-color: var(--af-rose);
+}
+
+/* Focus rings & scrollbars */
+:is(.af-dash, .af-shell, .af-farmer-shell) :is(a, button, select, input, textarea):focus-visible {
+  outline: 2px solid var(--af-gold);
+  outline-offset: 2px;
+}
+
+:is(.af-dash, .af-shell, .af-farmer-shell) .af-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+:is(.af-dash, .af-shell, .af-farmer-shell) .af-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--af-border-strong);
+  border-radius: 9999px;
+}
+
+/* 180-Degree CSS 3D Flip Card System (Live Market) */
+.af-flip-scene {
+  perspective: 1200px;
+  position: relative;
+  z-index: 1;
+}
+
+.af-flip-scene.is-flipped-scene {
+  z-index: 20;
+}
+
+.af-flip-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.af-flip-card.is-flipped {
+  transform: scale(1.03) rotateY(180deg);
+}
+
+.af-flip-face {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 1.125rem;
+  overflow: hidden;
+}
+
+.af-flip-front {
+  background-color: var(--af-card-botanical);
+  border: 1px solid var(--af-border);
+  box-shadow: var(--af-shadow-card);
+  display: flex;
+  flex-direction: column;
+}
+
+.af-flip-card:not(.is-flipped):hover .af-flip-front {
+  border-color: var(--af-gold);
+  box-shadow: var(--af-shadow-hover);
+}
+
+.af-flip-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  background-color: var(--af-card-elevated);
+  border: 1px solid var(--af-gold);
+  box-shadow: var(--af-shadow-hover);
+  display: flex;
+  flex-direction: column;
+}
+
+/* Global Migration Layer for Legacy Tailwind Pages (Farmer, Agronomist, Admin) */
+:is(.af-shell, .af-farmer-shell) .card,
+:is(.af-shell, .af-farmer-shell) .glass-card,
+:is(.af-shell, .af-farmer-shell) .card-executive {
+  background: var(--af-card-botanical);
+  border: 1px solid var(--af-border);
+  border-radius: 1.125rem;
+  color: var(--af-text);
+  box-shadow: var(--af-shadow-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:is(.af-shell, .af-farmer-shell) .card::after { display: none; }
+
+:is(.af-shell, .af-farmer-shell) .card:hover,
+:is(.af-shell, .af-farmer-shell) .card-executive:hover {
+  transform: none;
+  border-color: var(--af-border-strong);
+  box-shadow: var(--af-shadow-card);
+}
+
+:is(.af-shell, .af-farmer-shell) .card-clickable:hover {
+  transform: translateY(-2px);
+  border-color: var(--af-gold);
+  background-color: var(--af-card-elevated);
+  box-shadow: var(--af-shadow-hover);
+}
+
+:is(.af-shell, .af-farmer-shell) .glass-card-sm {
+  background: var(--af-card-elevated);
+  border: 1px solid var(--af-border);
+  color: var(--af-text);
+}
+
+:is(.af-shell, .af-farmer-shell) .glass-panel {
+  background: var(--af-surface-popover);
+  border: 1px solid var(--af-border-strong);
+  color: var(--af-text);
+  box-shadow: 0 20px 48px -18px rgba(8, 11, 18, 0.45);
+}
+
+:is(.af-shell, .af-farmer-shell) .glass-input,
+:is(.af-shell, .af-farmer-shell) .input-field {
+  background-color: var(--af-input-bg);
+  border-color: var(--af-border-strong);
+  color: var(--af-text);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:is(.af-shell, .af-farmer-shell) .input-field::placeholder {
+  color: var(--af-text-muted);
+}
+
+:is(.af-shell, .af-farmer-shell) .input-field:focus {
+  border-color: var(--af-gold);
+  box-shadow: 0 0 0 3px var(--af-gold-soft);
+}
+
+:is(.af-shell, .af-farmer-shell) .input-field option {
+  background-color: var(--af-surface-popover);
+  color: var(--af-text);
+}
+
+:is(.af-shell, .af-farmer-shell) .label {
+  color: var(--af-text);
+  font-weight: 600;
+}
+
+:is(.af-shell, .af-farmer-shell) .btn-primary {
+  background-color: var(--af-btn-primary-bg);
+  background-image: none;
+  color: var(--af-btn-primary-text);
+  box-shadow: none;
+}
+
+:is(.af-shell, .af-farmer-shell) .btn-primary:hover:not(:disabled) {
+  background-color: var(--af-btn-primary-hover);
+  box-shadow: var(--af-shadow-hover);
+  transform: translateY(-1px);
+}
+
+:is(.af-shell, .af-farmer-shell) .btn-outline {
+  border: 1px solid var(--af-gold);
+  color: var(--af-gold);
+  background-color: transparent;
+}
+
+:is(.af-shell, .af-farmer-shell) .btn-outline:hover:not(:disabled) {
+  background-color: var(--af-gold-soft);
+}
+
+:is(.af-shell, .af-farmer-shell) .btn-secondary {
+  background-color: var(--af-card-elevated);
+  color: var(--af-text);
+  border: 1px solid var(--af-border-strong);
+  border-radius: 0.75rem;
+  padding: 0.45rem 0.75rem;
+  font-weight: 600;
+}
+
+:is(.af-shell, .af-farmer-shell) .btn-secondary:hover:not(:disabled) {
+  background-color: var(--af-card-interactive);
+}
+
+:is(.af-shell, .af-farmer-shell) .badge-green {
+  background-color: var(--af-emerald-soft);
+  color: var(--af-text);
+}
+
+/* Override stray stark-white/gray containers cleanly across all roles */
+:is(.af-shell, .af-farmer-shell)
+  main
+  :is(div, section, article, aside, form, table, thead).bg-white {
+  background-color: var(--af-card-botanical);
+}
+
+:is(.af-shell, .af-farmer-shell)
+  main
+  :is(input, select, textarea).bg-white {
+  background-color: var(--af-input-bg);
+}
+
+:is(.af-shell, .af-farmer-shell)
+  main
+  :is(div, section, article, aside, form, tr, thead, tbody).bg-gray-50,
+:is(.af-shell, .af-farmer-shell) main :is(div, section, article, aside).bg-gray-50\/50,
+:is(.af-shell, .af-farmer-shell) main :is(div, section, article, aside).bg-gray-50\/60 {
+  background-color: var(--af-secondary);
+}
+
+:is(.af-shell, .af-farmer-shell) main :is(div, section, article, span).bg-gray-100 {
+  background-color: var(--af-card-elevated);
+}
+
+:is(.af-shell, .af-farmer-shell) main :is(div, section, article, input, select, textarea, tr, th, td).border-gray-100,
+:is(.af-shell, .af-farmer-shell) main :is(div, section, article, input, select, textarea, tr, th, td).border-gray-200,
+:is(.af-shell, .af-farmer-shell) main :is(div, section, article, input, select, textarea, tr, th, td).border-gray-300 {
+  border-color: var(--af-border);
+}
+
+:is(.af-shell, .af-farmer-shell) main .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
+:is(.af-shell, .af-farmer-shell) main .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--af-border);
+}
+
+:is(.af-shell, .af-farmer-shell) main .text-gray-900 { color: var(--af-text); }
+:is(.af-shell, .af-farmer-shell) main .text-gray-700,
+:is(.af-shell, .af-farmer-shell) main .text-gray-600 { color: var(--af-text-secondary); }
+:is(.af-shell, .af-farmer-shell) main .text-gray-500,
+:is(.af-shell, .af-farmer-shell) main .text-gray-400 { color: var(--af-text-muted); }
+
+/* Dark Midnight Blue + Slate overrides for legacy Tailwind dark:bg-gray-* / dark:bg-slate-* */
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:bg-gray-900'],
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:bg-gray-950'],
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:bg-slate-900'] {
+  background-color: var(--af-surface);
+}
+
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:bg-gray-800'],
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:bg-gray-800/50'],
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:bg-gray-800/60'],
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:bg-gray-800/80'],
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:bg-slate-800'] {
+  background-color: var(--af-card-botanical);
+}
+
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:bg-gray-700'],
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:bg-gray-700/50'],
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:bg-slate-700'] {
+  background-color: var(--af-card-elevated);
+}
+
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:border-gray-700'],
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:border-gray-800'],
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:border-gray-600'] {
+  border-color: var(--af-border);
+}
+
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:text-white'],
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:text-gray-100'] {
+  color: var(--af-text);
+}
+
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:text-gray-200'],
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:text-gray-300'] {
+  color: var(--af-text-secondary);
+}
+
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:text-gray-400'],
+.dark :is(.af-shell, .af-farmer-shell) main [class~='dark:text-gray-500'] {
+  color: var(--af-text-muted);
+}
+
+.dark :is(.af-shell, .af-farmer-shell) header .glass-panel {
+  background: var(--af-surface-popover);
+  border-color: var(--af-border-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.af-shell, .af-farmer-shell),
+  :is(.af-shell, .af-farmer-shell) *,
+  .af-dash,
+  .af-dash *,
+  .af-flip-card {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

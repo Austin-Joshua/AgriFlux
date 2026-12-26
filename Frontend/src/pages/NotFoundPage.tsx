@@ -36,7 +36,7 @@ const NotFoundPage: React.FC = () => {
         <div className="grid grid-cols-2 gap-3 max-w-xs mx-auto">
           {[
             { label: t('notFound.dashboard', 'Dashboard'), route: '/dashboard', icon: Home },
-            { label: t('notFound.marketplace', 'Marketplace'), route: '/marketplace', icon: Search },
+            { label: t('notFound.market', 'Live Market'), route: '/live-market', icon: Search },
             { label: t('notFound.soilAdvisor', 'Soil Advisor'), route: '/soil', icon: Leaf },
             { label: t('notFound.cropHealth', 'Crop Health'), route: '/crop-health', icon: Leaf },
           ].map(({ label, route, icon: Icon }) => (

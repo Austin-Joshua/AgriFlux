@@ -3,10 +3,16 @@ import axios from 'axios';
 import {
   BarChart,
   Bar,
+  Cell,
+  LineChart,
+  Line,
+  PieChart,
+  Pie,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
+  Legend,
   ResponsiveContainer,
 } from 'recharts';
 import {
@@ -105,6 +111,40 @@ const MarketAnalysis: React.FC = () => {
     : allRecords;
   const usesCeda = records.some((r) => r.sourceProvider === 'ceda_agmarknet');
 
+  // Derive real distribution for PieChart (Crop share, or District share if single crop)
+  const pieColors = ['#8BAF63', '#C58A62', '#6FA69A', '#B8D0A5', '#477A46', '#9D9D90'];
+  const uniqueCrops = Array.from(new Set(records.map((r) => r.crop)));
+  const pieGroupBy = uniqueCrops.length >= 2 ? 'crop' : 'district';
+  const pieCounts = new Map<string, number>();
+  records.forEach((r) => {
+    const key = pieGroupBy === 'crop' ? r.crop : r.district || r.state || 'Unknown';
+    pieCounts.set(key, (pieCounts.get(key) || 0) + 1);
+  });
+  const pieData = Array.from(pieCounts.entries())
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 6);
+
+  // Derive multi-date trend strictly when >= 2 real observation dates exist
+  const dateAgg = new Map<string, { sum: number; count: number }>();
+  records.forEach((r) => {
+    const prev = dateAgg.get(r.date) || { sum: 0, count: 0 };
+    dateAgg.set(r.date, { sum: prev.sum + r.modalPrice, count: prev.count + 1 });
+  });
+  const trendData = Array.from(dateAgg.entries())
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([date, agg]) => ({
+      date: date.slice(5, 10),
+      avgModal: Math.round(agg.sum / agg.count),
+    }));
+  const chartTooltipStyle: React.CSSProperties = {
+    backgroundColor: 'var(--af-tooltip-bg)',
+    borderColor: 'var(--af-tooltip-border)',
+    borderRadius: '0.75rem',
+    color: 'var(--af-text)',
+    fontSize: '12px',
+  };
+
   const handleExportCsv = () => {
     if (records.length === 0) return;
     const header = [
@@ -155,7 +195,7 @@ const MarketAnalysis: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="af-dash space-y-4">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="page-header flex items-center gap-3">
@@ -242,12 +282,14 @@ const MarketAnalysis: React.FC = () => {
           />
         </div>
         <button
+          type="button"
           onClick={() => void fetchPrices()}
           disabled={loading}
-          className="btn-primary flex items-center justify-center gap-2"
+          title={t('common.refresh', 'Refresh')}
+          aria-label={t('common.refresh', 'Refresh')}
+          className="af-btn-ghost h-9 w-9 rounded-full flex items-center justify-center shrink-0 disabled:opacity-50"
         >
           <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
-          Refresh
         </button>
       </div>
 
@@ -304,31 +346,126 @@ const MarketAnalysis: React.FC = () => {
 
       {records.length > 0 && (
         <>
-          <div className="card">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <h3 className="section-header">
-                Observed Price Range by Market ({records[0]?.unit || 'INR/Quintal'})
-              </h3>
-              <span className="text-xs text-gray-500 dark:text-gray-400">
-                Source: {market?.source}
-                {market?.latestObservationDate ? ` • Latest Obs: ${market.latestObservationDate}` : ''}
-                {market?.lastUpdatedAt ? ` • Retrieved ${new Date(market.lastUpdatedAt).toLocaleString()}` : ''}
-              </span>
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+            {/* Bar Chart: discrete market price comparison */}
+            <div className="xl:col-span-8 af-panel p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h3 className="af-display text-sm font-semibold text-[var(--af-text)]">
+                    Observed Price Range by Market ({records[0]?.unit || 'INR/Quintal'})
+                  </h3>
+                  <p className="text-[11px] text-[var(--af-text-muted)]">
+                    Source: {market?.source}
+                    {market?.latestObservationDate ? ` · Latest: ${market.latestObservationDate}` : ''}
+                    {market?.lastUpdatedAt
+                      ? ` · Retrieved ${new Date(market.lastUpdatedAt).toLocaleDateString()}`
+                      : ''}
+                  </p>
+                </div>
+              </div>
+              <div className="h-[260px] w-full" role="img" aria-label="Market min modal max price bar chart">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={records.slice(0, 12)}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--af-chart-grid)" />
+                    <XAxis dataKey="market" tick={{ fontSize: 10, fill: 'var(--af-chart-axis)' }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 10, fill: 'var(--af-chart-axis)' }} axisLine={false} tickLine={false} width={44} />
+                    <Tooltip contentStyle={chartTooltipStyle} formatter={(v: unknown) => [`₹${Number(v).toLocaleString()}`, '']} />
+                    <Legend wrapperStyle={{ fontSize: '11px' }} />
+                    <Bar dataKey="minPrice" name="Min ₹/qtl" fill="#6FA69A" radius={[4, 4, 0, 0]} maxBarSize={16} />
+                    <Bar dataKey="modalPrice" name="Modal ₹/qtl" fill="#8BAF63" radius={[4, 4, 0, 0]} maxBarSize={16} />
+                    <Bar dataKey="maxPrice" name="Max ₹/qtl" fill="#C58A62" radius={[4, 4, 0, 0]} maxBarSize={16} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
             </div>
-            <div className="h-[280px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={records.slice(0, 12)}>
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                  <XAxis dataKey="market" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="minPrice" name="Min Price" fill="#93c5fd" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="modalPrice" name="Modal Price" fill="#16a34a" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="maxPrice" name="Max Price" fill="#f59e0b" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+
+            {/* Pie / Donut Chart: actual observation share (denominator explicit) */}
+            <div className="xl:col-span-4 af-panel-secondary p-4 flex flex-col gap-2">
+              <div>
+                <h3 className="af-display text-sm font-semibold text-[var(--af-text)]">
+                  Records by {pieGroupBy === 'crop' ? 'Commodity' : 'District'}
+                </h3>
+                <p className="text-[11px] text-[var(--af-text-muted)]">
+                  Share across {records.length} verified observation{records.length === 1 ? '' : 's'}
+                </p>
+              </div>
+              {pieData.length >= 2 ? (
+                <>
+                  <div className="h-[190px] w-full" role="img" aria-label="Market records distribution pie chart">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={pieData}
+                          dataKey="value"
+                          nameKey="name"
+                          innerRadius={42}
+                          outerRadius={70}
+                          paddingAngle={2}
+                        >
+                          {pieData.map((entry, idx) => (
+                            <Cell key={entry.name} fill={pieColors[idx % pieColors.length]} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          contentStyle={chartTooltipStyle}
+                          formatter={(val: unknown) => [
+                            `${val} / ${records.length} (${Math.round((Number(val) / records.length) * 100)}%)`,
+                            'Records',
+                          ]}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <div className="space-y-1 text-[11px]">
+                    {pieData.map((d, idx) => (
+                      <div key={d.name} className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: pieColors[idx % pieColors.length] }}
+                          />
+                          <span className="truncate text-[var(--af-text)]">{d.name}</span>
+                        </span>
+                        <span className="text-[var(--af-text-muted)] shrink-0">
+                          {d.value} ({Math.round((d.value / records.length) * 100)}%)
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="af-tile p-4 text-xs text-[var(--af-text-secondary)] my-auto">
+                  Single {pieGroupBy} returned ({pieData[0]?.name || '—'}). Filter broadly to view
+                  a multi-category distribution.
+                </div>
+              )}
             </div>
           </div>
+
+          {/* Line Chart ONLY when >= 2 genuine observation dates exist */}
+          {trendData.length >= 2 && (
+            <div className="af-panel p-4">
+              <div className="mb-2">
+                <h3 className="af-display text-sm font-semibold text-[var(--af-text)]">
+                  Average Modal Price Trend ({records[0]?.unit || 'INR/Quintal'})
+                </h3>
+                <p className="text-[11px] text-[var(--af-text-muted)]">
+                  Mean across observed markets on each verified date ({trendData.length} dates)
+                </p>
+              </div>
+              <div className="h-[200px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={trendData}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--af-chart-grid)" />
+                    <XAxis dataKey="date" tick={{ fontSize: 10, fill: 'var(--af-chart-axis)' }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 10, fill: 'var(--af-chart-axis)' }} axisLine={false} tickLine={false} width={44} />
+                    <Tooltip contentStyle={chartTooltipStyle} formatter={(v: unknown) => [`₹${Number(v).toLocaleString()}`, 'Avg Modal']} />
+                    <Line type="monotone" dataKey="avgModal" stroke="#8BAF63" strokeWidth={2.5} dot={{ r: 3 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
 
           <div className="card overflow-x-auto">
             <table className="w-full text-sm">

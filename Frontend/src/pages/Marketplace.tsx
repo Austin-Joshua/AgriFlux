@@ -94,7 +94,7 @@ const statusBadge = (s: string) => {
   return map[s] || 'bg-gray-100 text-gray-600';
 };
 
-const Marketplace: React.FC = () => {
+const Marketplace: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>('browse');
 
@@ -352,25 +352,34 @@ const Marketplace: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      <SEO
-        title="Agricultural Marketplace — AgriFlux"
-        description="Real database-backed agricultural marketplace for seeds, inputs, tools, and services."
-      />
+    <div className={embedded ? 'space-y-4' : 'af-dash space-y-5'}>
+      {!embedded && (
+        <SEO
+          title="Agricultural Marketplace — AgriFlux"
+          description="Real database-backed agricultural marketplace for seeds, inputs, tools, and services."
+        />
+      )}
 
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
-            <ShoppingBag className="text-primary-600" size={24} /> Agricultural Marketplace
-          </h1>
-          <p className="text-sm text-gray-500">
+          {embedded ? (
+            <h2 className="af-display text-lg font-semibold text-[var(--af-text)] flex items-center gap-2">
+              <ShoppingBag style={{ color: 'var(--af-primary)' }} size={18} />
+              <span>Agricultural Marketplace</span>
+            </h2>
+          ) : (
+            <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
+              <ShoppingBag className="text-primary-600" size={24} /> Agricultural Marketplace
+            </h1>
+          )}
+          <p className="text-xs sm:text-sm text-[var(--af-text-secondary)]">
             Real listings and purchase enquiries. No simulated payments or placeholder products.
           </p>
         </div>
         {user && (
           <button
             onClick={openCreateModal}
-            className="btn-primary inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black"
+            className="btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold shrink-0"
           >
             <Plus size={15} /> Create Listing
           </button>

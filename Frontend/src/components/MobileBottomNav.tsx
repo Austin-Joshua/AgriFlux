@@ -91,7 +91,7 @@ const MobileBottomNav: React.FC = () => {
     ];
     rightItems = [
       { to: '/crop-health', icon: Satellite, label: t('nav.bottomHealth', 'Health') },
-      { to: '/marketplace', icon: Store, label: t('nav.bottomMarket', 'Market') },
+      { to: '/live-market', icon: Store, label: t('nav.bottomMarket', 'Market') },
     ];
     fabConfig = {
       icon: Sparkles,

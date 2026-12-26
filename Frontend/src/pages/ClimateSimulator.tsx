@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '../context/ThemeContext';
 import { API_URL } from '../config';
 import {
   BarChart,
@@ -11,8 +12,9 @@ import {
   Tooltip,
   ResponsiveContainer,
   ReferenceLine,
+  Cell,
 } from 'recharts';
-import { Play } from 'lucide-react';
+import { Play, Wind, Loader2 } from 'lucide-react';
 
 const BASE_YIELD: Record<string, number> = {
   Rice: 4500,
@@ -38,15 +40,16 @@ const simulateScenario = (
 };
 
 const SCENARIOS = [
-  { label: 'Baseline (Current)', rainfall: 0, temp: 0, drought: 0, color: '#22c55e' },
-  { label: '-20% Rainfall', rainfall: -20, temp: 0, drought: 1, color: '#f59e0b' },
-  { label: '+2°C Temperature', rainfall: 0, temp: 2, drought: 0, color: '#f97316' },
-  { label: 'Severe Drought', rainfall: -40, temp: 3, drought: 2, color: '#ef4444' },
-  { label: 'El Niño Pattern', rainfall: -30, temp: 2, drought: 1.5, color: '#8b5cf6' },
+  { key: 'simulator.scenarioBaseline', fallback: 'Baseline', rainfall: 0, temp: 0, drought: 0, color: '#2ea06b' },
+  { key: 'simulator.scenarioRainDrop', fallback: '-20% Rain', rainfall: -20, temp: 0, drought: 1, color: '#e9a93b' },
+  { key: 'simulator.scenarioWarm', fallback: '+2°C Temp', rainfall: 0, temp: 2, drought: 0, color: '#f97316' },
+  { key: 'simulator.scenarioDrought', fallback: 'Severe Drought', rainfall: -40, temp: 3, drought: 2, color: '#ef4444' },
+  { key: 'simulator.scenarioElNino', fallback: 'El Niño', rainfall: -30, temp: 2, drought: 1.5, color: '#8b5cf6' },
 ];
 
 const ClimateSimulator: React.FC = () => {
   const { t } = useTranslation();
+  const { isDark } = useTheme();
   const [crop, setCrop] = useState('Rice');
   const [rainfallChange, setRainfallChange] = useState(0);
   const [tempChange, setTempChange] = useState(0);
@@ -56,19 +59,25 @@ const ClimateSimulator: React.FC = () => {
   const [apiError, setApiError] = useState<string | null>(null);
 
   const result = simulateScenario(crop, rainfallChange, tempChange, drought);
+  const deltaNum = Number(result.change);
 
-  const chartData = SCENARIOS.map((s) => {
-    const r = simulateScenario(crop, s.rainfall, s.temp, s.drought);
-    return { name: s.label, yield: r.predicted, change: Number(r.change), color: s.color };
-  });
-
-  // Add custom scenario
-  chartData.push({
-    name: 'Your Scenario',
-    yield: result.predicted,
-    change: Number(result.change),
-    color: '#22c55e',
-  });
+  const chartData = [
+    ...SCENARIOS.map((s) => {
+      const r = simulateScenario(crop, s.rainfall, s.temp, s.drought);
+      return {
+        name: t(s.key, s.fallback),
+        yield: r.predicted,
+        change: Number(r.change),
+        color: s.color,
+      };
+    }),
+    {
+      name: t('simulator.scenarioCustom', 'Your Scenario'),
+      yield: result.predicted,
+      change: deltaNum,
+      color: '#3b82f6',
+    },
+  ];
 
   const handleSimulate = async () => {
     setLoading(true);
@@ -85,231 +94,231 @@ const ClimateSimulator: React.FC = () => {
       );
       setBackendImpact(res.data?.impact || null);
     } catch {
-      setApiError('Unable to reach backend simulation endpoint (sign in required).');
+      setApiError(
+        t('simulator.backendError', 'Backend simulation endpoint unavailable (sign in required).')
+      );
       setBackendImpact(null);
     } finally {
       setLoading(false);
     }
   };
 
+  const axisColor = isDark ? 'rgba(241,236,227,0.72)' : 'rgba(30,41,59,0.75)';
+  const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
+  const tooltipStyle = {
+    backgroundColor: isDark ? '#1a2234' : '#f8f4ec',
+    border: `1px solid ${isDark ? 'rgba(233,198,110,0.28)' : 'rgba(15,23,42,0.14)'}`,
+    borderRadius: '12px',
+    fontSize: '12px',
+    color: isDark ? '#f1ece3' : '#1e293b',
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col items-center md:flex-row md:items-start justify-between gap-4 text-center md:text-left">
+    <div className="af-dash space-y-3.5">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h1 className="page-header text-gradient font-extrabold">{t('simulator.title')}</h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1 font-medium italic">
-            {t('simulator.subtitle')}
+          <h1 className="page-header flex items-center gap-2">
+            <Wind size={20} className="text-[var(--af-accent)] shrink-0" />
+            <span>{t('simulator.title', 'Climate Simulator')}</span>
+          </h1>
+          <p className="text-xs text-[var(--af-text-muted)] mt-0.5">
+            {t(
+              'simulator.methodologyNote',
+              'Deterministic sensitivity formula — illustrative planning estimates.'
+            )}
           </p>
         </div>
-        <div className="flex items-center justify-center md:justify-start gap-2">
-          <span className="badge-gold py-1.5 px-3 shadow-sm border border-gold-200 dark:border-gold-800">
-            ✨ Premium AI Simulation
-          </span>
-          <span className="badge bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 border border-primary-200 dark:border-primary-800">
-            🏆 Precision Intelligence
-          </span>
-        </div>
+        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[var(--af-accent)]/15 text-[var(--af-accent)] self-start sm:self-auto shrink-0">
+          {t('simulator.badgeFormula', 'Sensitivity Formula')}
+        </span>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Controls */}
-        <div className="card border border-yellow-200/50 dark:border-yellow-800/30 space-y-5">
-          <h3 className="section-header text-gold-700 dark:text-gold-400">{t('simulator.scenarioControls', 'Scenario Controls')}</h3>
+      {/* 3 Compact Components in One Balanced Viewport Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+        {/* COMPONENT 1: Scenario Controls (4 cols) */}
+        <div className="lg:col-span-4 af-panel p-4 flex flex-col justify-between gap-4">
+          <div className="space-y-3.5">
+            <h2 className="text-sm font-bold text-[var(--af-text)] af-display">
+              {t('simulator.scenarioControls', 'Scenario Controls')}
+            </h2>
 
-          <div>
-            <label className="label">{t('simulator.crop', 'Crop')}</label>
-            <select className="input-field" value={crop} onChange={(e) => setCrop(e.target.value)}>
-              {Object.keys(BASE_YIELD).map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <div className="flex justify-between mb-1">
-              <label className="label mb-0">🌧️ {t('simulator.rainfallChange', 'Rainfall Change')}</label>
-              <span
-                className={`text-sm font-bold ${rainfallChange >= 0 ? 'text-blue-500' : 'text-red-500'}`}
+            <div>
+              <label className="label text-[11px] mb-1">{t('simulator.crop', 'Crop')}</label>
+              <select
+                value={crop}
+                onChange={(e) => setCrop(e.target.value)}
+                className="input-field py-2 text-xs"
               >
-                {rainfallChange > 0 ? '+' : ''}
-                {rainfallChange}%
-              </span>
+                {Object.keys(BASE_YIELD).map((c) => (
+                  <option key={c} value={c}>
+                    {t(`crops.${c}`, c)}
+                  </option>
+                ))}
+              </select>
             </div>
-            <input
-              type="range"
-              min="-50"
-              max="50"
-              value={rainfallChange}
-              onChange={(e) => setRainfallChange(Number(e.target.value))}
-              className="w-full accent-blue-500"
-            />
-            <div className="flex justify-between text-xs text-gray-400 mt-0.5">
-              <span>-50%</span>
-              <span>+50%</span>
+
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-[var(--af-text-muted)]">
+                  {t('simulator.rainfallChange', 'Rainfall Change')}
+                </span>
+                <span className="af-mono font-bold text-[var(--af-text)]">
+                  {rainfallChange > 0 ? `+${rainfallChange}%` : `${rainfallChange}%`}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={-50}
+                max={40}
+                step={5}
+                value={rainfallChange}
+                onChange={(e) => setRainfallChange(Number(e.target.value))}
+                className="w-full accent-emerald-500"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-[var(--af-text-muted)]">
+                  {t('simulator.tempChange', 'Temperature Shift')}
+                </span>
+                <span className="af-mono font-bold text-[var(--af-text)]">
+                  {tempChange > 0 ? `+${tempChange}°C` : `${tempChange}°C`}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={-2}
+                max={6}
+                step={0.5}
+                value={tempChange}
+                onChange={(e) => setTempChange(Number(e.target.value))}
+                className="w-full accent-amber-500"
+              />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-[var(--af-text-muted)]">
+                  {t('simulator.droughtSeverity', 'Drought Severity')}
+                </span>
+                <span className="af-mono font-bold text-[var(--af-text)]">{drought}</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={3}
+                step={0.5}
+                value={drought}
+                onChange={(e) => setDrought(Number(e.target.value))}
+                className="w-full accent-rose-500"
+              />
             </div>
           </div>
 
-          <div>
-            <div className="flex justify-between mb-1">
-              <label className="label mb-0">🌡️ {t('simulator.tempChange', 'Temperature Change')}</label>
-              <span
-                className={`text-sm font-bold ${tempChange > 2 ? 'text-red-500' : 'text-orange-500'}`}
-              >
-                +{tempChange}°C
-              </span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="6"
-              step="0.5"
-              value={tempChange}
-              onChange={(e) => setTempChange(Number(e.target.value))}
-              className="w-full accent-orange-500"
-            />
-            <div className="flex justify-between text-xs text-gray-400 mt-0.5">
-              <span>0°C</span>
-              <span>+6°C</span>
-            </div>
-          </div>
-
-          <div>
-            <div className="flex justify-between mb-1">
-              <label className="label mb-0">☀️ {t('simulator.droughtSeverity', 'Drought Severity')}</label>
-              <span
-                className={`text-sm font-bold ${drought > 1 ? 'text-red-500' : drought > 0 ? 'text-yellow-500' : 'text-primary-500'}`}
-              >
-                {drought === 0
-                  ? t('simulator.none', 'None')
-                  : drought <= 1
-                    ? t('simulator.mild', 'Mild')
-                    : drought <= 2
-                      ? t('simulator.moderate', 'Moderate')
-                      : t('simulator.severe', 'Severe')}
-              </span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="3"
-              step="0.5"
-              value={drought}
-              onChange={(e) => setDrought(Number(e.target.value))}
-              className="w-full accent-red-500"
-            />
-            <div className="flex justify-between text-xs text-gray-400 mt-0.5">
-              <span>{t('simulator.none', 'None')}</span>
-              <span>{t('simulator.severe', 'Severe')}</span>
-            </div>
-          </div>
-
-          <button onClick={handleSimulate} disabled={loading} className="btn-primary w-full">
-            {loading ? (
-              <span className="flex items-center justify-center gap-2">
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                {t('simulator.simulating', 'Simulating...')}
-              </span>
-            ) : (
-              <span className="flex items-center justify-center gap-2">
-                <Play size={16} />
-                {t('simulator.runSimulation', 'Run Simulation')}
-              </span>
-            )}
+          <button
+            type="button"
+            onClick={handleSimulate}
+            disabled={loading}
+            className="btn-primary w-full py-2.5 text-xs font-bold flex items-center justify-center gap-2"
+          >
+            {loading ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+            <span>{t('simulator.runSimulation', 'Run Simulation')}</span>
           </button>
+        </div>
 
-          {/* Quick Scenarios */}
-          <div>
-            <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-2">
-              {t('simulator.quickScenarios', 'Quick Scenarios')}
-            </p>
-            {SCENARIOS.slice(1).map((s) => (
-              <button
-                key={s.label}
-                onClick={() => {
-                  setRainfallChange(s.rainfall);
-                  setTempChange(s.temp);
-                  setDrought(s.drought);
-                }}
-                className="w-full text-left text-xs py-2 px-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400 transition-colors flex items-center gap-2"
-              >
-                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: s.color }} />
-                {s.label}
-              </button>
-            ))}
+        {/* COMPONENT 2: Predicted Impact Card (3 cols) */}
+        <div className="lg:col-span-3 af-panel p-4 flex flex-col justify-between gap-3">
+          <div className="space-y-3">
+            <h2 className="text-sm font-bold text-[var(--af-text)] af-display">
+              {t('simulator.predictedImpact', 'Predicted Impact')}
+            </h2>
+
+            <div className="af-jewel-forest p-3.5">
+              <p className="text-[11px] font-semibold opacity-80">
+                {t('simulator.projectedYield', 'Projected Yield')}
+              </p>
+              <p className="text-2xl font-bold af-display af-mono mt-0.5">
+                {result.predicted.toLocaleString()}{' '}
+                <span className="text-xs font-medium opacity-80">kg</span>
+              </p>
+            </div>
+
+            <div className="af-tile p-3 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--af-text-muted)]">
+                  {t('simulator.scenarioBaseline', 'Baseline')}
+                </span>
+                <span className="af-mono font-bold text-[var(--af-text)]">
+                  {result.base.toLocaleString()} kg
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[var(--af-text-muted)]">
+                  {t('simulator.deltaVsBase', 'Delta vs Baseline')}
+                </span>
+                <span
+                  className={`af-mono font-bold ${deltaNum >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}
+                >
+                  {deltaNum > 0 ? '+' : ''}
+                  {result.change}%
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {backendImpact && (
+              <div className="af-tile p-2.5 text-xs text-emerald-500 leading-relaxed">
+                {backendImpact}
+              </div>
+            )}
+            {apiError && (
+              <div className="af-tile p-2.5 text-[11px] text-amber-500 leading-relaxed">
+                {apiError}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Results */}
-        <div className="lg:col-span-2 space-y-4">
-          {/* Impact Card */}
-          <div
-            className={`card shadow-glow-gold transition-all duration-500 border-b-4 ${Number(result.change) >= 0 ? 'border-primary-500' : 'border-red-500'}`}
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-              <div className="flex-1">
-                <p className="text-sm text-gray-500 dark:text-gray-400">
-                  {t('simulator.predictedYieldFor', 'Predicted Yield for {{crop}}', { crop })}
-                </p>
-                <p className="text-4xl font-bold font-display text-gray-900 dark:text-white mt-1">
-                  {result.predicted.toLocaleString()}
-                  <span className="text-lg font-normal text-gray-500"> kg/ha</span>
-                </p>
-                <div className="flex items-center gap-3 mt-2">
-                  <span className="text-sm text-gray-500">
-                    {t('simulator.baseline', 'Baseline')}: {result.base.toLocaleString()} kg/ha
-                  </span>
-                  <span
-                    className={`badge ${Number(result.change) >= 0 ? 'badge-green' : 'badge-red'}`}
-                  >
-                    {backendImpact ?? `${Number(result.change) >= 0 ? '+' : ''}${result.change}%`}{' '}
-                    {t('simulator.vsBaseline', 'vs baseline')}
-                  </span>
-                  <span className="text-[10px] text-gray-400">
-                    Methodology: Deterministic sensitivity formula (not a trained ML model)
-                  </span>
-                </div>
-                {apiError && (
-                  <p className="text-xs text-rose-600 mt-1">{apiError}</p>
-                )}
-              </div>
-
-              {Number(result.change) < -20 && (
-                <div className="p-3 bg-red-50 dark:bg-red-900/20 rounded-xl border border-red-200 dark:border-red-800 text-sm text-red-600 dark:text-red-400">
-                  ⚠️ <strong>{t('simulator.highImpactAlert', 'High Impact Alert:')}</strong> {t('simulator.switchCropAdvice', 'Consider switching to a more resilient crop variety')}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Scenario Comparison Chart */}
-          <div className="card">
-            <h3 className="section-header mb-4">{t('simulator.scenarioComparison', 'Scenario Comparison')}</h3>
-            <ResponsiveContainer width="100%" height={320}>
-              <BarChart data={chartData} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" className="opacity-30" />
-                <XAxis type="number" tick={{ fontSize: 11, fill: '#6b7280' }} unit=" kg" />
+        {/* COMPONENT 3: Scenario Comparison Chart (5 cols) */}
+        <div className="lg:col-span-5 af-panel p-4 flex flex-col">
+          <h2 className="text-sm font-bold text-[var(--af-text)] af-display mb-2">
+            {t('simulator.comparisonTitle', 'Scenario Comparison (kg)')}
+          </h2>
+          <div className="flex-1 min-h-[260px]">
+            <ResponsiveContainer width="100%" height={280}>
+              <BarChart
+                data={chartData}
+                layout="vertical"
+                margin={{ top: 4, right: 16, left: 10, bottom: 4 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal={false} />
+                <XAxis
+                  type="number"
+                  tick={{ fontSize: 11, fill: axisColor }}
+                  axisLine={false}
+                  tickLine={false}
+                />
                 <YAxis
                   type="category"
                   dataKey="name"
-                  tick={{ fontSize: 10, fill: '#6b7280' }}
-                  width={110}
+                  width={98}
+                  tick={{ fontSize: 11, fill: axisColor }}
+                  axisLine={false}
+                  tickLine={false}
                 />
                 <Tooltip
-                  contentStyle={{ borderRadius: '12px', border: 'none' }}
-                  formatter={(v: number) => [`${v.toLocaleString()} kg/ha`, 'Yield']}
+                  contentStyle={tooltipStyle}
+                  formatter={(v: number) => [`${v.toLocaleString()} kg`, t('simulator.projectedYield', 'Projected Yield')]}
                 />
-                <ReferenceLine x={result.base} stroke="#6b7280" strokeDasharray="3 3" />
-                <Bar
-                  dataKey="yield"
-                  radius={[0, 6, 6, 0]}
-                  fill="#22c55e"
-                  label={{
-                    position: 'right',
-                    fontSize: 10,
-                    fill: '#6b7280',
-                    formatter: (v: number) => v.toLocaleString(),
-                  }}
-                />
+                <ReferenceLine x={result.base} stroke="#e9a93b" strokeDasharray="4 4" />
+                <Bar dataKey="yield" radius={[0, 6, 6, 0]} barSize={22}>
+                  {chartData.map((entry, idx) => (
+                    <Cell key={idx} fill={entry.color} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>

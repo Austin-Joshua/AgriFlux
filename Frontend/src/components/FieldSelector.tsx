@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
 import { MapPin } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { API_URL } from '../config';
 import { computeBoundaryCentroid } from '../utils/geo';
+import { localizeCrop } from '../utils/marketLocale';
 
 export interface FarmSummary {
   _id: string;
@@ -47,9 +49,11 @@ interface FieldSelectorProps {
 const FieldSelector: React.FC<FieldSelectorProps> = ({
   value,
   onChange,
-  label = 'Active Field',
+  label,
   className = '',
 }) => {
+  const { t, i18n } = useTranslation();
+  const displayLabel = label ?? t('fieldSelector.label', 'Active Field');
   const [farms, setFarms] = useState<FarmSummary[]>([]);
   const [fieldsByFarm, setFieldsByFarm] = useState<Record<string, FieldSummary[]>>({});
   const [selectedFieldId, setSelectedFieldId] = useState<string>(value || '');
@@ -117,12 +121,18 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
 
   if (loading) {
     return (
-      <div className={`text-xs text-gray-400 ${className}`}>Loading registered fields…</div>
+      <div className={`text-xs text-gray-400 ${className}`}>
+        {t('fieldSelector.loading', 'Loading registered fields…')}
+      </div>
     );
   }
 
   if (error) {
-    return <div className={`text-xs text-amber-600 ${className}`}>{error}</div>;
+    return (
+      <div className={`text-xs text-amber-600 ${className}`}>
+        {t('fieldSelector.error', error)}
+      </div>
+    );
   }
 
   if (allOptions.length === 0) {
@@ -131,9 +141,9 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
         className={`flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800/50 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 ${className}`}
       >
         <MapPin size={14} className="text-primary-500 shrink-0" />
-        <span>No fields registered yet.</span>
+        <span>{t('fieldSelector.empty', 'No fields registered yet.')}</span>
         <Link to="/farms" className="text-primary-600 font-bold hover:underline">
-          Add Farm &amp; Field
+          {t('fieldSelector.addCta', 'Add Farm & Field')}
         </Link>
       </div>
     );
@@ -141,20 +151,20 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
 
   return (
     <div className={`flex flex-col sm:flex-row sm:items-center gap-2 ${className}`}>
-      <label className="text-[11px] font-black uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-1.5 shrink-0">
-        <MapPin size={13} className="text-primary-500" />
-        {label}
+      <label className="text-[11px] font-semibold uppercase tracking-wider text-[var(--af-text-secondary,rgb(107,114,128))] flex items-center gap-1.5 shrink-0">
+        <MapPin size={13} className="text-[var(--af-primary,#477a46)]" />
+        {displayLabel}
       </label>
       <select
         value={value !== undefined ? value : selectedFieldId}
         onChange={(e) => handleSelect(e.target.value)}
-        className="w-full sm:w-auto min-w-[240px] px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs font-bold text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+        className="af-field-select w-full sm:w-auto min-w-[230px] h-9 px-3 rounded-xl text-xs font-semibold focus:outline-none cursor-pointer"
       >
-        <option value="">All / Unspecified Field</option>
+        <option value="">{t('fieldSelector.allFields', 'All / Unspecified Field')}</option>
         {allOptions.map(({ farm, field }) => (
           <option key={field._id} value={field._id}>
-            {farm.name} — {field.name} ({field.areaHectares} ha
-            {field.cropType ? `, ${field.cropType}` : ''})
+            {farm.name} — {field.name} ({field.areaHectares} {t('fieldSelector.ha', 'ha')}
+            {field.cropType ? `, ${localizeCrop(field.cropType, i18n.language)}` : ''})
           </option>
         ))}
       </select>

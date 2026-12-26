@@ -1,18 +1,26 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import {
   AlertCircle,
   Brain,
   CheckCircle2,
   Database,
+  History,
   RefreshCw,
   Satellite,
   Save,
   ShieldAlert,
+  Sprout,
 } from 'lucide-react';
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { API_URL } from '../config';
 import SEO from '../components/SEO';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
+import CropSwitchingAdvisor from './CropSwitchingAdvisor';
+
+type IntelTab = 'overview' | 'risks' | 'crop-switching';
 
 interface ModelEntry {
   id: string;
@@ -103,36 +111,73 @@ interface IntelligenceData {
   }>;
 }
 
-const sourceBadge = (sourceType: RiskItem['sourceType']) => {
-  switch (sourceType) {
-    case 'model_prediction':
-      return 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300';
-    case 'observed':
-      return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300';
-    case 'rule_assessment':
-      return 'bg-sky-50 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300';
-    default:
-      return 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300';
-  }
+const STATUS_COLORS: Record<string, string> = {
+  ready: 'var(--af-chart-1)',
+  operational: 'var(--af-chart-1)',
+  assessed: 'var(--af-chart-1)',
+  partial: 'var(--af-chart-2)',
+  insufficient_data: 'var(--af-chart-4)',
+  blocked: 'var(--af-chart-3)',
 };
 
-const statusBadge = (status: string) => {
+const tooltipStyle: React.CSSProperties = {
+  backgroundColor: 'var(--af-tooltip-bg)',
+  borderColor: 'var(--af-tooltip-border)',
+  borderRadius: '0.75rem',
+  color: 'var(--af-text)',
+  fontSize: '12px',
+};
+
+const statusPill = (status: string) => {
   if (status === 'ready' || status === 'operational' || status === 'assessed') {
-    return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300';
+    return 'bg-[var(--af-sage-soft)] text-[var(--af-text)]';
   }
   if (status === 'partial') {
-    return 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300';
+    return 'bg-[var(--af-copper-soft)] text-[var(--af-copper)]';
   }
-  return 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300';
+  return 'bg-[var(--af-surface-warm)] text-[var(--af-text-muted)]';
+};
+
+const riskLevelPill = (level: RiskItem['riskLevel']) => {
+  if (level === 'high') return 'af-badge-burgundy';
+  if (level === 'moderate') return 'af-badge-gold';
+  return 'bg-[var(--af-emerald-soft)] text-[var(--af-text)] border border-[var(--af-emerald)]/40';
+};
+
+const formatStatus = (s: string) =>
+  s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+const makeStatusDist = (items: Array<{ status: string }>) => {
+  const m = new Map<string, number>();
+  items.forEach((it) => m.set(it.status, (m.get(it.status) || 0) + 1));
+  return Array.from(m.entries()).map(([raw, value]) => ({
+    raw,
+    name: formatStatus(raw),
+    value,
+    fill: STATUS_COLORS[raw] || 'var(--af-chart-5)',
+  }));
 };
 
 const PredictiveIntelligence: React.FC = () => {
+  const { t, i18n } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const activeTab: IntelTab =
+    tabParam === 'risks' || tabParam === 'crop-switching' ? tabParam : 'overview';
+  const setActiveTab = (next: IntelTab) => {
+    const params = new URLSearchParams(searchParams);
+    if (next === 'overview') params.delete('tab');
+    else params.set('tab', next);
+    setSearchParams(params, { replace: false });
+  };
+
   const [selectedCtx, setSelectedCtx] = useState<SelectedFieldContext>({
     farm: null,
     field: null,
     coordinates: null,
   });
   const [data, setData] = useState<IntelligenceData | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingSnapshot, setSavingSnapshot] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -152,6 +197,7 @@ const PredictiveIntelligence: React.FC = () => {
         timeout: 10000,
       });
       setData(res.data?.data || null);
+      setLastUpdated(new Date().toISOString());
     } catch (err: unknown) {
       setError(
         axios.isAxiosError(err)
@@ -168,6 +214,7 @@ const PredictiveIntelligence: React.FC = () => {
   }, [loadData, selectedCtx.field?._id]);
 
   const handleSaveSnapshot = async () => {
+    if (savingSnapshot || loading) return;
     setSavingSnapshot(true);
     setError(null);
     setNotice(null);
@@ -190,306 +237,404 @@ const PredictiveIntelligence: React.FC = () => {
     }
   };
 
+  const modelsReady = useMemo(
+    () =>
+      data
+        ? data.models.filter((m) => m.status === 'ready' || m.status === 'operational').length
+        : 0,
+    [data]
+  );
+  const risksAssessed = useMemo(
+    () => (data ? data.risks.filter((r) => r.status === 'assessed').length : 0),
+    [data]
+  );
+  const datasetsReady = useMemo(
+    () => (data ? data.dataReadiness.filter((d) => d.status === 'ready').length : 0),
+    [data]
+  );
+  const readinessDist = useMemo(() => (data ? makeStatusDist(data.dataReadiness) : []), [data]);
+  const riskDist = useMemo(() => (data ? makeStatusDist(data.risks) : []), [data]);
+
   return (
-    <div className="space-y-6">
+    <div className="af-dash space-y-4">
       <SEO
         title="Predictive Intelligence — AgriFlux"
-        description="Evidence-backed risk assessments, model readiness, and honest uncertainty reporting."
+        description="Evidence-backed risk assessments, model registry, dataset readiness, and crop switching heuristics."
       />
 
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
-            <Brain className="text-primary-600" size={24} /> Predictive Intelligence
+      {/* A. Compact Two-Region Header — all controls grouped & right-aligned */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="page-header flex items-center gap-2.5 leading-tight">
+            <Brain size={24} className="shrink-0" style={{ color: 'var(--af-heading-secondary)' }} />
+            <span>{t('intelPage.title', 'Predictive Intelligence')}</span>
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Transparent model registry, data-readiness gates, and evidence-backed risk assessments.
+          <p className="text-sm font-normal text-[var(--af-text-secondary)] mt-1">
+            {t(
+              'intelPage.subtitle',
+              'Transparent model readiness, risk evaluation coverage, and provenance-tagged assessments.'
+            )}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <FieldSelector onChange={setSelectedCtx} />
+
+        <div className="flex flex-wrap xl:flex-nowrap items-center xl:justify-end gap-2 shrink-0">
+          {lastUpdated && (
+            <span className="text-[11px] af-mono text-[var(--af-text-muted)] whitespace-nowrap">
+              {t('intelPage.updated', 'Updated')} {new Date(lastUpdated).toLocaleTimeString(i18n.language)}
+            </span>
+          )}
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-xs font-medium text-[var(--af-text-secondary)] whitespace-nowrap hidden sm:inline">
+              {t('intelPage.activeField', 'Active Field')}
+            </span>
+            <div className="min-w-[190px]">
+              <FieldSelector onChange={setSelectedCtx} />
+            </div>
+          </div>
           <button
             type="button"
+            disabled={loading}
             onClick={() => void loadData(selectedCtx.field?._id)}
-            className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-bold flex items-center gap-1.5"
+            title="Refresh data"
+            aria-label="Refresh data"
+            className="af-btn-ghost h-9 w-9 rounded-full flex items-center justify-center shrink-0 disabled:opacity-50"
           >
-            <RefreshCw size={14} /> Refresh
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
           </button>
           <button
             type="button"
             disabled={savingSnapshot || loading}
             onClick={() => void handleSaveSnapshot()}
-            className="btn-primary px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 disabled:opacity-50"
+            className="af-btn-primary h-9 px-3.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50"
           >
-            <Save size={14} /> {savingSnapshot ? 'Saving…' : 'Save Risk Snapshot'}
+            <Save size={14} />
+            <span>{savingSnapshot ? 'Saving…' : 'Save Snapshot'}</span>
           </button>
         </div>
       </div>
 
-      {error && (
-        <div className="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-xs font-bold text-red-700 dark:text-red-300">
+      {/* URL-Synced Tabs — Compact, balanced sizing */}
+      <div
+        role="tablist"
+        aria-label="Predictive Intelligence sections"
+        className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--af-card-botanical)] border border-[var(--af-border)]"
+      >
+        {(
+          [
+            { id: 'overview', label: 'Predictive Overview', icon: Brain },
+            { id: 'risks', label: 'Risk Evaluation', icon: ShieldAlert },
+            { id: 'crop-switching', label: 'Crop Switching Advisor', icon: Sprout },
+          ] as const
+        ).map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            id={`intel-tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === id}
+            onClick={() => setActiveTab(id)}
+            className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+              activeTab === id
+                ? 'bg-[var(--af-btn-primary-bg)] text-[var(--af-btn-primary-text)] shadow-sm'
+                : 'text-[var(--af-text-secondary)] hover:text-[var(--af-text)] hover:bg-[var(--af-card-interactive)]'
+            }`}
+          >
+            <Icon size={14} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+
+      {activeTab === 'crop-switching' && (
+        <div role="tabpanel" aria-labelledby="intel-tab-crop-switching">
+          <CropSwitchingAdvisor embedded />
+        </div>
+      )}
+
+      {activeTab !== 'crop-switching' && error && (
+        <div
+          role="alert"
+          className="px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300"
+        >
           {error}
         </div>
       )}
-      {notice && (
-        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+      {activeTab !== 'crop-switching' && notice && (
+        <div className="px-3.5 py-2.5 rounded-xl bg-[var(--af-sage-soft)] border border-[var(--af-primary)]/30 text-xs font-semibold text-[var(--af-text)]">
           {notice}
         </div>
       )}
 
-      {loading && !data ? (
-        <div className="card py-12 text-center text-xs text-gray-400">
-          Evaluating model &amp; data readiness…
-        </div>
-      ) : (
-        data && (
-          <>
-            {/* Sprint H Validation Readiness Summary */}
-            {data.readinessSummary && (
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                <div className="card p-3.5 space-y-1">
-                  <p className="text-[10px] font-bold uppercase text-gray-400">Field Verification</p>
-                  <p className="text-lg font-black text-gray-900 dark:text-white">
-                    {data.readinessSummary.farmVerification.farmer_confirmed +
-                      data.readinessSummary.farmVerification.externally_verified}
-                    /{data.readinessSummary.farmVerification.totalFields}
+      {activeTab !== 'crop-switching' &&
+        (loading && !data ? (
+          <div className="af-panel py-12 text-center text-xs text-[var(--af-text-muted)]">
+            Evaluating model &amp; dataset readiness…
+          </div>
+        ) : (
+          data && (
+            <div className="space-y-4">
+              {/* B. 4 Real-Data Dark Jewel-Tone KPI Cards (Matched to Dashboard/LiveMarket/Operations/Finance) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+                <div className="af-jewel-blue p-4 space-y-1.5">
+                  <p className="af-jewel-title text-xs">
+                    {t('intelPage.kpiModelsAvailable', 'Models Available')}
                   </p>
-                  <p className="text-[10px] text-amber-600 font-semibold">
-                    {data.readinessSummary.farmVerification.unverified} awaiting verification
-                    {data.readinessSummary.farmVerification.qa_test > 0
-                      ? ` • ${data.readinessSummary.farmVerification.qa_test} QA`
-                      : ''}
+                  <p className="af-jewel-value af-mono text-2xl leading-none">{data.models.length}</p>
+                  <p className="af-jewel-desc text-[11px]">
+                    {t('intelPage.kpiModelsAvailableDesc', 'Registered in intelligence engine')}
                   </p>
                 </div>
-                <div className="card p-3.5 space-y-1">
-                  <p className="text-[10px] font-bold uppercase text-gray-400">Satellite Ready</p>
-                  <p className="text-lg font-black text-gray-900 dark:text-white">
-                    {data.readinessSummary.satellite.validObservationCount} obs
+                <div className="af-jewel-forest p-4 space-y-1.5">
+                  <p className="af-jewel-title text-xs">
+                    {t('intelPage.kpiModelsReady', 'Models Ready')}
                   </p>
-                  <p className="text-[10px] text-gray-500">
-                    {data.readinessSummary.satellite.fieldsTrendReady} trend-ready •{' '}
-                    {data.readinessSummary.satellite.fieldsBlocked} blocked
+                  <p className="af-jewel-value af-mono text-2xl leading-none">
+                    {modelsReady}/{data.models.length}
                   </p>
-                </div>
-                <div className="card p-3.5 space-y-1">
-                  <p className="text-[10px] font-bold uppercase text-gray-400">Weather Cache</p>
-                  <p className="text-lg font-black text-gray-900 dark:text-white">
-                    {data.readinessSummary.weather.cachedDistricts}/
-                    {data.readinessSummary.weather.totalDistricts}
-                  </p>
-                  <p className="text-[10px] text-amber-600 font-semibold">
-                    {data.readinessSummary.weather.missingDistrictCount} districts missing
+                  <p className="af-jewel-desc text-[11px]">
+                    {t('intelPage.kpiModelsReadyDesc', 'Operational or ready status')}
                   </p>
                 </div>
-                <div className="card p-3.5 space-y-1">
-                  <p className="text-[10px] font-bold uppercase text-gray-400">Yield Model</p>
-                  <p className="text-sm font-black uppercase text-amber-600 mt-1">
-                    {data.readinessSummary.yield.trainingReady ? 'Ready' : 'Blocked'}
+                <div className="af-jewel-plum p-4 space-y-1.5">
+                  <p className="af-jewel-title text-xs">
+                    {t('intelPage.kpiRisksAssessed', 'Risk Checks Assessed')}
                   </p>
-                  <p className="text-[10px] text-gray-500">
-                    Needs {data.readinessSummary.yield.missingDistrictCount} more districts
+                  <p className="af-jewel-value af-mono text-2xl leading-none">
+                    {risksAssessed}/{data.risks.length}
+                  </p>
+                  <p className="af-jewel-desc text-[11px]">
+                    {t('intelPage.kpiRisksAssessedDesc', 'Backed by real available evidence')}
                   </p>
                 </div>
-                <div className="card p-3.5 space-y-1">
-                  <p className="text-[10px] font-bold uppercase text-gray-400">Real IoT Data</p>
-                  <p className="text-lg font-black text-gray-900 dark:text-white">
-                    {data.readinessSummary.iot.devicesWithRealTelemetry}/
-                    {data.readinessSummary.iot.registeredDevices}
+                <div className="af-jewel-burgundy p-4 space-y-1.5">
+                  <p className="af-jewel-title text-xs">
+                    {t('intelPage.kpiDatasetsReady', 'Dataset Readiness')}
                   </p>
-                  <p className="text-[10px] text-gray-500">
-                    Simulator telemetry excluded
+                  <p className="af-jewel-value af-mono text-2xl leading-none">
+                    {datasetsReady}/{data.dataReadiness.length}
+                  </p>
+                  <p className="af-jewel-desc text-[11px]">
+                    {data.readinessSummary?.weather
+                      ? t('intelPage.weatherCacheStatus', 'Weather cache {{cached}}/{{total}}', {
+                          cached: data.readinessSummary.weather.cachedDistricts,
+                          total: data.readinessSummary.weather.totalDistricts,
+                        })
+                      : t('intelPage.sourceGates', 'Source readiness gates')}
                   </p>
                 </div>
               </div>
-            )}
 
-            {/* Risk Overview */}
-            <div className="card space-y-4">
-              <h2 className="section-header flex items-center gap-2">
-                <ShieldAlert size={16} className="text-primary-600" /> Risk Overview
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {data.risks.map((r) => (
-                  <div
-                    key={r.category}
-                    className="p-4 rounded-xl border border-gray-200 dark:border-gray-700 space-y-2"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h3 className="text-sm font-bold text-gray-900 dark:text-white">
-                          {r.label}
-                        </h3>
-                        <div className="flex flex-wrap gap-1.5 mt-1">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${statusBadge(r.status)}`}
-                          >
-                            {r.status.replace('_', ' ')}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${sourceBadge(r.sourceType)}`}
-                          >
-                            {r.sourceType.replace('_', ' ')}
-                          </span>
-                          {r.riskLevel && (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-[10px] font-bold uppercase">
-                              Risk: {r.riskLevel}
-                            </span>
+              {/* C. Primary Visual Focus — Risk Overview / Expanded Risk Evaluation */}
+              <section className="af-panel p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h2 className="af-display text-lg font-bold text-[var(--af-text)] flex items-center gap-2">
+                      <ShieldAlert size={18} style={{ color: 'var(--af-copper)' }} />
+                      <span>{activeTab === 'risks' ? 'Detailed Risk Evaluation' : 'Risk Overview'}</span>
+                    </h2>
+                    <p className="text-xs font-normal text-[var(--af-text-secondary)] mt-0.5">
+                      Evaluates disease, satellite, climate, and soil evidence gates without inventing unsupported risk scores.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[11px] font-mono text-[var(--af-text-muted)]">
+                    <Satellite size={13} style={{ color: 'var(--af-teal)' }} />
+                    <span>Satellite trend obs: {data.satelliteTrend.observationCount}/2 min</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+                  {/* Donut Chart Summary */}
+                  <div className="xl:col-span-4 af-tile p-5 flex items-center gap-4">
+                    <div className="w-28 h-28 shrink-0" role="img" aria-label="Risk evaluation coverage donut chart">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie data={riskDist} dataKey="value" nameKey="name" innerRadius={28} outerRadius={48} paddingAngle={2}>
+                            {riskDist.map((d) => <Cell key={d.raw} fill={d.fill} />)}
+                          </Pie>
+                          <Tooltip contentStyle={tooltipStyle} formatter={(v: unknown) => [`${v} / ${data.risks.length}`, 'Checks']} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="space-y-1.5 text-xs min-w-0">
+                      <p className="af-display font-bold text-sm text-[var(--af-text)]">Evaluation Coverage</p>
+                      <p className="text-[11px] font-mono text-[var(--af-text-muted)]">Total: {data.risks.length} checks</p>
+                      {riskDist.map((d) => (
+                        <div key={d.raw} className="flex items-center gap-1.5 text-xs">
+                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: d.fill }} />
+                          <span className="text-[var(--af-text-secondary)] truncate">{d.name}:</span>
+                          <strong className="af-mono text-[var(--af-text)]">{d.value}</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Balanced Risk Cards */}
+                  <div className="xl:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {data.risks.map((r) => (
+                      <article key={r.category} className="af-tile p-4 space-y-2 text-xs flex flex-col justify-between">
+                        <div className="space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="af-display text-sm font-bold text-[var(--af-text)] leading-tight">{r.label}</h3>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {r.riskLevel && (
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${riskLevelPill(r.riskLevel)}`}>
+                                  {r.riskLevel}
+                                </span>
+                              )}
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${statusPill(r.status)}`}>
+                                {formatStatus(r.status)}
+                              </span>
+                            </div>
+                          </div>
+                          <p className="text-xs font-normal text-[var(--af-text-secondary)] leading-relaxed">{r.summary}</p>
+                        </div>
+                        <div className="space-y-1">
+                          {r.evidence.length > 0 && (
+                            <p className="text-[11px] text-[var(--af-primary)] flex items-start gap-1">
+                              <CheckCircle2 size={12} className="shrink-0 mt-0.5" />
+                              <span>{r.evidence[0]}</span>
+                            </p>
+                          )}
+                          {r.missingInformation.length > 0 && (
+                            <p className="text-[11px] text-[var(--af-copper)] flex items-start gap-1">
+                              <AlertCircle size={12} className="shrink-0 mt-0.5" />
+                              <span>Missing: {r.missingInformation.join(', ')}</span>
+                            </p>
+                          )}
+                          {r.recommendedAction && (
+                            <p className="text-[11px] text-[var(--af-text-muted)] pt-1.5 border-t border-[var(--af-border)]">
+                              Next: {r.recommendedAction}
+                            </p>
                           )}
                         </div>
-                      </div>
-                      {r.confidence !== null && (
-                        <span className="text-xs font-black text-primary-600">
-                          {Math.round(r.confidence * 100)}%
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="text-xs text-gray-700 dark:text-gray-200">{r.summary}</p>
-
-                    {r.evidence.length > 0 && (
-                      <ul className="text-[11px] text-emerald-700 dark:text-emerald-300 space-y-0.5">
-                        {r.evidence.map((e, i) => (
-                          <li key={i} className="flex items-start gap-1">
-                            <CheckCircle2 size={12} className="shrink-0 mt-0.5" /> {e}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    {r.missingInformation.length > 0 && (
-                      <ul className="text-[11px] text-amber-700 dark:text-amber-300 space-y-0.5">
-                        {r.missingInformation.map((m, i) => (
-                          <li key={i} className="flex items-start gap-1">
-                            <AlertCircle size={12} className="shrink-0 mt-0.5" /> Missing: {m}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    {r.recommendedAction && (
-                      <p className="text-[11px] text-gray-500 pt-1 border-t border-gray-100 dark:border-gray-800">
-                        <strong>Suggested step:</strong> {r.recommendedAction}
-                      </p>
-                    )}
-
-                    <p className="text-[10px] text-gray-400">
-                      {r.modelVersion} • {r.provenance}
-                    </p>
+                      </article>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Satellite Trend Gate */}
-            <div className="card space-y-2">
-              <h2 className="section-header flex items-center gap-2">
-                <Satellite size={16} className="text-indigo-600" /> Satellite Trend Analysis
-              </h2>
-              <p className="text-xs text-gray-700 dark:text-gray-200">
-                {data.satelliteTrend.message}
-              </p>
-              <p className="text-[11px] text-gray-400">
-                Observations evaluated: {data.satelliteTrend.observationCount} • Minimum required
-                for trend: 2
-              </p>
-            </div>
-
-            {/* Model Registry & Data Readiness */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="card space-y-3">
-                <h2 className="section-header flex items-center gap-2">
-                  <Brain size={16} className="text-primary-600" /> Model Registry
-                </h2>
-                {data.models.map((m) => (
-                  <div
-                    key={m.id}
-                    className="p-3 rounded-xl border border-gray-200 dark:border-gray-700 text-xs space-y-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-bold text-gray-900 dark:text-white">{m.name}</p>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${statusBadge(m.status)}`}
-                      >
-                        {m.status}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-gray-500">{m.task}</p>
-                    <p className="text-[10px] text-gray-400">Version: {m.version}</p>
-                    {m.metrics && (
-                      <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                        Held-out test ({m.metrics.test_samples} samples): Accuracy{' '}
-                        {(m.metrics.accuracy * 100).toFixed(2)}% • Macro F1{' '}
-                        {(m.metrics.macro_f1 * 100).toFixed(2)}%
-                      </p>
-                    )}
-                    {m.calibration && (
-                      <p className="text-[10px] text-gray-400">{m.calibration}</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              <div className="card space-y-3">
-                <h2 className="section-header flex items-center gap-2">
-                  <Database size={16} className="text-sky-600" /> Data Readiness Matrix
-                </h2>
-                {data.dataReadiness.map((d) => (
-                  <div
-                    key={d.id}
-                    className="p-3 rounded-xl border border-gray-200 dark:border-gray-700 text-xs space-y-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-bold text-gray-900 dark:text-white">{d.name}</p>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${statusBadge(d.status)}`}
-                      >
-                        {d.status}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-gray-600 dark:text-gray-300">
-                      {d.coverage} • {d.rowOrFileCount}
-                    </p>
-                    <p className="text-[10px] text-gray-400">Range: {d.timeRange}</p>
-                    <p className="text-[10px] text-amber-700 dark:text-amber-300">
-                      {d.knownLimitations}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Snapshot History */}
-            <div className="card space-y-3">
-              <h2 className="section-header">Saved Risk Snapshot History</h2>
-              {data.snapshotHistory.length === 0 ? (
-                <p className="text-xs text-gray-400">
-                  No snapshots saved yet. Click &ldquo;Save Risk Snapshot&rdquo; above to record an
-                  immutable evidence snapshot.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {data.snapshotHistory.map((h) => (
-                    <div
-                      key={h._id}
-                      className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800/60 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1"
-                    >
-                      <div>
-                        <span className="font-bold text-gray-900 dark:text-white uppercase text-[10px]">
-                          {h.category.replace('_', ' ')}
-                        </span>{' '}
-                        <span className="text-gray-600 dark:text-gray-300">— {h.summary}</span>
-                      </div>
-                      <span className="text-[10px] text-gray-400 shrink-0">
-                        {new Date(h.createdAt).toLocaleString()} • {h.modelVersion}
-                      </span>
-                    </div>
-                  ))}
                 </div>
+              </section>
+
+              {activeTab === 'overview' && (
+                <>
+                  {/* D. Compact Model Readiness Table */}
+                  <section className="af-panel p-4 space-y-3">
+                    <h2 className="af-display text-base font-semibold text-[var(--af-text)] flex items-center gap-2">
+                      <Brain size={16} style={{ color: 'var(--af-primary)' }} />
+                      <span>Model Readiness</span>
+                    </h2>
+                    <div className="overflow-x-auto af-scrollbar">
+                      <table className="w-full text-left text-xs min-w-[620px]">
+                        <thead>
+                          <tr className="border-b border-[var(--af-border)] text-[10px] uppercase tracking-wider text-[var(--af-text-muted)]">
+                            <th className="py-2 pr-3 font-semibold">Model</th>
+                            <th className="py-2 pr-3 font-semibold">Task</th>
+                            <th className="py-2 pr-3 font-semibold">Status</th>
+                            <th className="py-2 pr-3 font-semibold">Held-out Evaluation</th>
+                            <th className="py-2 font-semibold">Version / Notes</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--af-border)]">
+                          {data.models.map((m) => (
+                            <tr key={m.id} className="text-[var(--af-text-secondary)]">
+                              <td className="py-2.5 pr-3 font-semibold text-[var(--af-text)]">{m.name}</td>
+                              <td className="py-2.5 pr-3">{m.task}</td>
+                              <td className="py-2.5 pr-3">
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${statusPill(m.status)}`}>
+                                  {m.status}
+                                </span>
+                              </td>
+                              <td className="py-2.5 pr-3">
+                                {m.metrics
+                                  ? `Acc ${(m.metrics.accuracy * 100).toFixed(1)}% · F1 ${(m.metrics.macro_f1 * 100).toFixed(1)}% (n=${m.metrics.test_samples})`
+                                  : 'Not evaluated'}
+                              </td>
+                              <td className="py-2.5 text-[11px] text-[var(--af-text-muted)]">
+                                {m.version}{m.calibration ? ` · ${m.calibration}` : ''}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+
+                  {/* E. Dataset Readiness */}
+                  <section className="af-panel-secondary p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="af-display text-base font-semibold text-[var(--af-text)] flex items-center gap-2">
+                        <Database size={16} style={{ color: 'var(--af-teal)' }} />
+                        <span>Dataset Readiness</span>
+                      </h2>
+                      <div className="flex items-center gap-3 text-[11px]">
+                        {readinessDist.map((d) => (
+                          <span key={d.raw} className="inline-flex items-center gap-1 text-[var(--af-text-secondary)]">
+                            <span className="w-2 h-2 rounded-full" style={{ backgroundColor: d.fill }} />
+                            {d.name}: <strong className="text-[var(--af-text)]">{d.value}</strong>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                      {data.dataReadiness.map((d) => (
+                        <div key={d.id} className="af-tile-sub p-3 space-y-1 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-semibold text-[var(--af-text)] truncate">{d.name}</p>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase shrink-0 ${statusPill(d.status)}`}>
+                              {d.status}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-[var(--af-text-secondary)]">{d.coverage} · {d.rowOrFileCount}</p>
+                          <p className="text-[10.5px] text-[var(--af-text-muted)]">Range: {d.timeRange}</p>
+                          <p className="text-[10.5px] text-[var(--af-copper)]">{d.knownLimitations}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                </>
               )}
+
+              {/* F. Historical Risk Snapshots */}
+              <section className="af-panel p-4 space-y-2.5">
+                <h2 className="af-display text-sm font-semibold text-[var(--af-text)] flex items-center gap-2">
+                  <History size={15} style={{ color: 'var(--af-primary)' }} />
+                  <span>Historical Assessments ({data.snapshotHistory.length})</span>
+                </h2>
+                {data.snapshotHistory.length === 0 ? (
+                  <p className="text-xs text-[var(--af-text-muted)]">
+                    No saved risk snapshots yet. Click &ldquo;Save Snapshot&rdquo; above to archive an evidence-tagged assessment.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto af-scrollbar">
+                    <table className="w-full text-left text-xs min-w-[520px]">
+                      <thead>
+                        <tr className="border-b border-[var(--af-border)] text-[10px] uppercase tracking-wider text-[var(--af-text-muted)]">
+                          <th className="py-1.5 pr-3 font-semibold">Date</th>
+                          <th className="py-1.5 pr-3 font-semibold">Category</th>
+                          <th className="py-1.5 pr-3 font-semibold">Result</th>
+                          <th className="py-1.5 font-semibold">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--af-border)]">
+                        {data.snapshotHistory.slice(0, 10).map((h) => (
+                          <tr key={h._id} className="text-[var(--af-text-secondary)]">
+                            <td className="py-2 pr-3 font-mono text-[11px] whitespace-nowrap">{new Date(h.createdAt).toLocaleDateString()}</td>
+                            <td className="py-2 pr-3 font-medium text-[var(--af-text)] uppercase text-[10.5px]">{formatStatus(h.category)}</td>
+                            <td className="py-2 pr-3">{h.summary}</td>
+                            <td className="py-2">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${statusPill(h.status)}`}>
+                                {formatStatus(h.status)}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
             </div>
-          </>
-        )
-      )}
+          )
+        ))}
     </div>
   );
 };

@@ -8,7 +8,6 @@ import {
   FlaskConical,
   Satellite,
   CloudLightning,
-  Sprout,
   Award,
   Settings,
   Info,
@@ -16,10 +15,7 @@ import {
   LogOut,
   Landmark,
   BarChart3,
-  Handshake,
   Map,
-  Store,
-  Tractor,
   PhoneCall,
   Wind,
   Shield,
@@ -31,6 +27,7 @@ import {
   ShieldCheck,
   Calendar,
   Target,
+  BookOpen,
   LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -52,97 +49,58 @@ interface NavItemData {
   badgeColor?: string;
 }
 
-const farmerNavItems: NavItemData[] = [
-  { to: '/dashboard', icon: LayoutDashboard, labelKey: 'nav.dashboard', fallback: 'Dashboard' },
+interface NavGroupData {
+  id: string;
+  label: string;
+  items: NavItemData[];
+}
+
+const farmerNavGroups: NavGroupData[] = [
   {
-    to: '/farms',
-    icon: Map,
-    labelKey: 'nav.farms',
-    fallback: 'My Farms & Devices',
+    id: 'overview',
+    label: 'Overview',
+    items: [
+      { to: '/dashboard', icon: LayoutDashboard, labelKey: 'nav.dashboard', fallback: 'Dashboard' },
+    ],
   },
   {
-    to: '/operations',
-    icon: Calendar,
-    labelKey: 'nav.operations',
-    fallback: 'Farm Operations',
+    id: 'farm-management',
+    label: 'Farm Management',
+    items: [
+      { to: '/farms', icon: Map, labelKey: 'nav.farms', fallback: 'My Farms & Devices' },
+      { to: '/operations', icon: Calendar, labelKey: 'nav.operations', fallback: 'Farm Operations' },
+      { to: '/schedules', icon: Calendar, labelKey: 'nav.schedules', fallback: 'Schedules' },
+      { to: '/finance', icon: TrendingUp, labelKey: 'nav.finance', fallback: 'Expenses & Inventory' },
+    ],
   },
   {
-    to: '/finance',
-    icon: TrendingUp,
-    labelKey: 'nav.finance',
-    fallback: 'Expenses & Inventory',
+    id: 'intelligence',
+    label: 'Agricultural Intelligence',
+    items: [
+      { to: '/crop-health', icon: Satellite, labelKey: 'nav.cropHealth', fallback: 'Satellite & Crop Health' },
+      { to: '/intelligence', icon: Target, labelKey: 'nav.intelligence', fallback: 'Predictive Intelligence' },
+      { to: '/disease-diagnosis', icon: Microscope, labelKey: 'nav.diseaseDiagnosis', fallback: 'Crop Disease Diagnosis' },
+      { to: '/soil', icon: FlaskConical, labelKey: 'nav.soilIntelligence', fallback: 'Soil Intelligence' },
+      { to: '/irrigation', icon: Droplets, labelKey: 'nav.irrigation', fallback: 'Irrigation' },
+      { to: '/live-market', icon: BarChart3, labelKey: 'nav.liveMarket', fallback: 'Live Market' },
+    ],
   },
   {
-    to: '/knowledge',
-    icon: Info,
-    labelKey: 'nav.knowledge',
-    fallback: 'Knowledge Centre',
+    id: 'resources',
+    label: 'Resources & Services',
+    items: [
+      { to: '/knowledge', icon: BookOpen, labelKey: 'nav.knowledge', fallback: 'Knowledge Centre' },
+      { to: '/reports', icon: Award, labelKey: 'nav.reports', fallback: 'Advisory Reports' },
+      { to: '/book-consultation', icon: PhoneCall, labelKey: 'nav.bookConsultation', fallback: 'Expert Consultation' },
+      { to: '/subsidies', icon: Landmark, labelKey: 'nav.subsidies', fallback: 'Government Subsidies' },
+    ],
   },
-  {
-    to: '/intelligence',
-    icon: Target,
-    labelKey: 'nav.intelligence',
-    fallback: 'Predictive Intelligence',
-  },
-  {
-    to: '/disease-diagnosis',
-    icon: Microscope,
-    labelKey: 'nav.diseaseDiagnosis',
-    fallback: 'Disease Diagnosis',
-  },
-  {
-    to: '/reports',
-    icon: Award,
-    labelKey: 'nav.reports',
-    fallback: 'Advisory Reports',
-  },
-  {
-    to: '/crop-health',
-    icon: Satellite,
-    labelKey: 'nav.cropHealth',
-    fallback: 'Crop Health Monitoring',
-  },
-  {
-    to: '/soil',
-    icon: FlaskConical,
-    labelKey: 'nav.soilIntelligence',
-    fallback: 'Soil Intelligence',
-  },
-  {
-    to: '/crop-switching',
-    icon: Sprout,
-    labelKey: 'nav.cropSwitching',
-    fallback: 'Crop Resilience Advisor',
-  },
-  { to: '/irrigation', icon: Droplets, labelKey: 'nav.irrigation', fallback: 'Smart Irrigation' },
-  {
-    to: '/land-intelligence',
-    icon: Map,
-    labelKey: 'nav.landIntelligence',
-    fallback: 'Land Intelligence',
-  },
-  { to: '/market', icon: BarChart3, labelKey: 'nav.market', fallback: 'Market Analysis' },
-  { to: '/subsidies', icon: Landmark, labelKey: 'nav.subsidies', fallback: 'Government Subsidies' },
-  { to: '/marketplace', icon: Store, labelKey: 'nav.marketplace', fallback: 'Marketplace' },
-  {
-    to: '/equipment-rental',
-    icon: Tractor,
-    labelKey: 'nav.equipmentRental',
-    fallback: 'Equipment Rental',
-  },
-  {
-    to: '/schedules',
-    icon: Calendar,
-    labelKey: 'nav.schedules',
-    fallback: 'Reminders & Schedules',
-  },
-  {
-    to: '/book-consultation',
-    icon: PhoneCall,
-    labelKey: 'nav.bookConsultation',
-    fallback: 'Book Consultation',
-  },
-  { to: '/investors', icon: Handshake, labelKey: 'nav.investors', fallback: 'Investors Hub' },
+];
+
+// Account links — About AgriFlux intentionally placed above Settings
+const bottomItems: NavItemData[] = [
+  { to: '/about', icon: Info, labelKey: 'nav.about', fallback: 'About AgriFlux' },
+  { to: '/settings', icon: Settings, labelKey: 'nav.settings', fallback: 'Settings' },
 ];
 
 const agronomistNavItems: NavItemData[] = [
@@ -153,30 +111,22 @@ const agronomistNavItems: NavItemData[] = [
     fallback: 'Dashboard',
   },
   {
-    to: '/agronomist?tab=fieldDecisions',
-    icon: Target,
-    labelKey: 'nav.fieldDecisions',
-    fallback: 'Field Decisions Review',
-    badge: 'Decision Gates',
-    badgeColor: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+    to: '/agronomist?tab=consultations',
+    icon: PhoneCall,
+    labelKey: 'nav.consultationTriage',
+    fallback: 'Consultation & Triage',
   },
   {
-    to: '/agronomist?tab=consultations',
-    icon: Calendar,
-    labelKey: 'nav.consultationsQueue',
-    fallback: 'Farmer Consultations',
+    to: '/agronomist?tab=fieldDecisions',
+    icon: Target,
+    labelKey: 'nav.decisionReviews',
+    fallback: 'Decision Reviews',
   },
   {
     to: '/agronomist?tab=soilReports',
     icon: FlaskConical,
-    labelKey: 'nav.soilReports',
-    fallback: 'Soil Diagnostics Review',
-  },
-  {
-    to: '/agronomist?tab=advisory',
-    icon: PhoneCall,
-    labelKey: 'nav.advisoryTab',
-    fallback: 'Regional Advisory',
+    labelKey: 'nav.soilAndAdvisory',
+    fallback: 'Soil & Regional Advisory',
   },
   {
     to: '/yield',
@@ -249,10 +199,8 @@ const adminDirectPortals: NavItemData[] = [
   },
 ];
 
-const bottomItems: NavItemData[] = [
-  { to: '/settings', icon: Settings, labelKey: 'nav.settings', fallback: 'Settings' },
-  { to: '/about', icon: Info, labelKey: 'nav.about', fallback: 'About AgriFlux' },
-];
+const adminNavBottomRemovedDuplicate = null;
+void adminNavBottomRemovedDuplicate;
 
 // Standalone memoized NavItem component: declared outside Sidebar so DOM elements are reconciled
 // without unmounting and remounting on each route change, completely preserving scroll position.
@@ -261,6 +209,7 @@ interface NavItemProps extends NavItemData {
   onClick: () => void;
   currentPath: string;
   currentSearch: string;
+  farmerTheme?: boolean;
 }
 
 const NavItem: React.FC<NavItemProps> = React.memo(
@@ -275,6 +224,7 @@ const NavItem: React.FC<NavItemProps> = React.memo(
     onClick,
     currentPath,
     currentSearch,
+    farmerTheme = false,
   }) => {
     const { t } = useTranslation();
 
@@ -282,7 +232,6 @@ const NavItem: React.FC<NavItemProps> = React.memo(
       const [targetPath, targetQuery] = to.split('?');
       if (currentPath !== targetPath) return false;
       if (!targetQuery) {
-        // When target has no query params, active only if current URL has no tab param or tab=overview
         const currentParams = new URLSearchParams(currentSearch);
         const tab = currentParams.get('tab');
         return !tab || tab === 'overview';
@@ -296,6 +245,46 @@ const NavItem: React.FC<NavItemProps> = React.memo(
     }, [currentPath, currentSearch, to]);
 
     const label = t(labelKey, fallback);
+
+    if (farmerTheme) {
+      return (
+        <NavLink
+          to={to}
+          onClick={onClick}
+          title={collapsed ? label : undefined}
+          className={`flex items-center gap-3 px-3 py-2 rounded-xl font-medium text-[13px] transition-colors duration-150 cursor-pointer group relative select-none
+            ${collapsed ? 'justify-center' : ''}
+            ${
+              isItemActive
+                ? 'bg-[var(--af-sidebar-active-bg)] text-[var(--af-sidebar-active-text)] font-semibold shadow-sm'
+                : 'text-[var(--af-sidebar-text)] hover:bg-[var(--af-sidebar-hover-bg)] hover:text-[var(--af-sidebar-hover-text)]'
+            }`}
+        >
+          {isItemActive && !collapsed && (
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-4 rounded-r-full bg-[var(--af-gold)]" />
+          )}
+          <Icon
+            size={19}
+            strokeWidth={1.9}
+            className={`flex-shrink-0 transition-colors ${
+              isItemActive
+                ? 'text-[var(--af-sidebar-active-icon)]'
+                : 'text-[var(--af-sidebar-icon)] group-hover:text-[var(--af-gold)]'
+            }`}
+          />
+          {!collapsed && <span className="truncate flex-1 text-left">{label}</span>}
+          {!collapsed && badge && (
+            <span
+              className={`text-[9px] font-mono font-semibold tracking-wide px-1.5 py-0.5 rounded uppercase shrink-0 ${
+                badgeColor || 'bg-white/15 text-[#f3ebdd]'
+              }`}
+            >
+              {badge}
+            </span>
+          )}
+        </NavLink>
+      );
+    }
 
     return (
       <NavLink
@@ -392,12 +381,13 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, collapsed = false, onClose })
 
   // Role-specific navigation items selection
   const userRole = user?.role || 'farmer';
+  const isFarmer = userRole === 'farmer';
   const roleNavItems =
     userRole === 'admin'
       ? adminNavItems
       : userRole === 'agronomist'
         ? agronomistNavItems
-        : farmerNavItems;
+        : [];
 
   const roleBadge =
     userRole === 'admin'
@@ -428,17 +418,17 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, collapsed = false, onClose })
         />
       )}
 
-      {/* Sidebar Panel */}
+      {/* Sidebar Panel — Unified Botanical Forest Sidebar across ALL roles */}
       <aside
         style={{
           paddingTop: 'max(env(safe-area-inset-top), 0px)',
           paddingBottom: 'max(env(safe-area-inset-bottom), 0px)',
         }}
-        className={`fixed top-0 left-0 h-[100dvh] pb-6 lg:pb-0 lg:h-screen ${w} glass-sidebar z-50 transform transition-all duration-300 ease-in-out flex flex-col
+        className={`fixed top-0 left-0 h-[100dvh] pb-6 lg:pb-0 lg:h-screen ${w} af-sidebar z-50 transform transition-all duration-300 ease-in-out flex flex-col
         ${isOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}
       >
-        {/* Sidebar Brand / Logo Header — Preserves spacious top header so navigation items never stack from y=0 */}
-        <div className="flex items-center justify-between px-4 py-3.5 h-16 border-b border-gray-100/60 dark:border-gray-800/60 flex-shrink-0">
+        {/* Seamless Brand Region — NO horizontal divider below logo */}
+        <div className="flex items-center justify-between px-4 h-16 flex-shrink-0 af-sidebar-header">
           <div
             onClick={() => {
               if (userRole === 'admin') navigate('/admin');
@@ -448,78 +438,119 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, collapsed = false, onClose })
             }}
             className="flex items-center gap-2.5 cursor-pointer group"
           >
-            <div className="w-8 h-8 rounded-xl overflow-hidden shadow-sm shadow-primary-500/20 group-hover:scale-105 transition-transform flex-shrink-0">
+            <div className="w-8 h-8 rounded-xl overflow-hidden shadow-sm ring-1 ring-white/20 group-hover:scale-105 transition-transform flex-shrink-0">
               <img src={logo} alt="AgriFlux Logo" className="h-full w-full object-cover" />
             </div>
             {!collapsed && (
               <div className="flex flex-col text-left">
-                <span className="text-sm font-black text-gray-900 dark:text-white leading-none tracking-tight">
-                  Agri<span className="text-gradient">Flux</span>
+                <span className="text-[15px] font-bold leading-none tracking-tight af-display text-[#f6f1e8]">
+                  Agri<span className="text-[#e9c66e]">Flux</span>
                 </span>
-                <span className="text-[9px] font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest mt-0.5">
+                <span className="text-[9.5px] font-semibold uppercase tracking-[0.14em] mt-1 text-[#e9c66e]/85">
                   {userRole === 'admin'
-                    ? 'Admin Command'
+                    ? t('nav.roleSubtitleAdmin', 'Admin Command')
                     : userRole === 'agronomist'
-                      ? 'Consulting Suite'
-                      : 'Intelligence Platform'}
+                      ? t('nav.roleSubtitleAgronomist', 'Consulting Suite')
+                      : t('nav.roleSubtitleFarmer', 'Farm Intelligence')}
                 </span>
               </div>
             )}
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors lg:hidden"
+            className="p-1.5 rounded-lg transition-colors lg:hidden text-[#f3ebdd]/80 hover:bg-white/10"
             aria-label={t('common.close', 'Close menu')}
           >
             <X size={18} />
           </button>
         </div>
 
-        {/* Primary Role-Aware Nav Links Container with Scroll Persistence */}
+        {/* Primary Role-Aware Nav Links Container with Hidden Scrollbar & Scroll Persistence */}
         <nav
           ref={navRef}
           onScroll={handleNavScroll}
-          className="flex-1 px-3 py-2 space-y-1 overflow-y-auto overflow-x-hidden scrollbar-thin"
+          aria-label="Primary navigation"
+          className="flex-1 px-3 pt-1 pb-3 overflow-y-auto overflow-x-hidden space-y-4 af-no-scrollbar"
         >
-          {roleNavItems.map((item) => (
-            <NavItem
-              key={item.to}
-              {...item}
-              collapsed={collapsed}
-              onClick={handleNavClick}
-              currentPath={location.pathname}
-              currentSearch={location.search}
-            />
-          ))}
-
-          {/* Admin Direct Inspection Portals */}
-          {userRole === 'admin' && (
-            <>
-              <div className="pt-3 pb-1 px-3">
-                <p className="text-[10px] font-black uppercase tracking-wider text-gray-400 dark:text-gray-500">
-                  {!collapsed ? 'Direct Portals' : '•••'}
-                </p>
+          {isFarmer ? (
+            farmerNavGroups.map((group) => (
+              <div key={group.id} className="space-y-0.5">
+                {!collapsed && (
+                  <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--af-sidebar-heading)] opacity-90">
+                    {t(`nav.groups.${group.id}`, group.label)}
+                  </p>
+                )}
+                {group.items.map((item) => (
+                  <NavItem
+                    key={item.to}
+                    {...item}
+                    farmerTheme
+                    collapsed={collapsed}
+                    onClick={handleNavClick}
+                    currentPath={location.pathname}
+                    currentSearch={location.search}
+                  />
+                ))}
               </div>
-              {adminDirectPortals.map((item) => (
+            ))
+          ) : (
+            <div className="space-y-0.5">
+              {!collapsed && (
+                <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--af-sidebar-heading)] opacity-90">
+                  {userRole === 'admin'
+                    ? t('nav.groups.governance', 'Governance')
+                    : t('nav.groups.agronomy', 'Agronomy')}
+                </p>
+              )}
+              {roleNavItems.map((item) => (
                 <NavItem
                   key={item.to}
                   {...item}
+                  farmerTheme
                   collapsed={collapsed}
                   onClick={handleNavClick}
                   currentPath={location.pathname}
                   currentSearch={location.search}
                 />
               ))}
-            </>
+
+              {/* Admin Direct Inspection Portals */}
+              {userRole === 'admin' && (
+                <>
+                  <div className="pt-4 pb-1 px-3">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--af-sidebar-heading)] opacity-90">
+                      {!collapsed ? t('nav.groups.directPortals', 'Direct Portals') : '•••'}
+                    </p>
+                  </div>
+                  {adminDirectPortals.map((item) => (
+                    <NavItem
+                      key={item.to}
+                      {...item}
+                      farmerTheme
+                      collapsed={collapsed}
+                      onClick={handleNavClick}
+                      currentPath={location.pathname}
+                      currentSearch={location.search}
+                    />
+                  ))}
+                </>
+              )}
+            </div>
           )}
         </nav>
 
-        {/* Bottom Preferences & User Profile */}
-        <div className="border-t border-white/10 dark:border-gray-700/30 px-3 py-3 space-y-1">
+        {/* Bottom Account Links — About AgriFlux above Settings */}
+        <div className="px-3 py-3 space-y-0.5 border-t border-[var(--af-sidebar-border)]">
+          {!collapsed && (
+            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--af-sidebar-heading)] opacity-90">
+              {t('nav.groups.account', 'Account')}
+            </p>
+          )}
           {bottomItems.map((item) => (
             <NavItem
               key={item.to}
               {...item}
+              farmerTheme
               collapsed={collapsed}
               onClick={handleNavClick}
               currentPath={location.pathname}
@@ -527,43 +558,40 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, collapsed = false, onClose })
             />
           ))}
 
-          {/* User Profile Card */}
-          {!collapsed ? (
-            <div className="mt-2 flex items-center gap-3 px-3 py-2.5 rounded-xl glass-card-sm">
-              <div className="w-8 h-8 bg-gradient-to-br from-primary-500 to-teal-500 rounded-full flex items-center justify-center text-white text-xs font-bold flex-shrink-0 shadow-md">
-                {user?.name?.charAt(0).toUpperCase() || 'U'}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
+          {/* Compact profile + logout retained only for admin role; Farmer & Agronomist share the unified sidebar */}
+          {userRole === 'admin' &&
+            (!collapsed ? (
+              <div className="mt-2.5 flex items-center gap-2.5 px-3 py-2 rounded-xl bg-white/10 border border-white/10">
+                <div className="w-8 h-8 bg-[#e9c66e] rounded-full flex items-center justify-center text-[#171d2b] text-xs font-bold flex-shrink-0">
+                  {user?.name?.charAt(0).toUpperCase() || 'U'}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-semibold text-[#f6f1e8] truncate">
                     {user?.name || 'AgriFlux User'}
                   </p>
-                </div>
-                <div className="mt-0.5">
-                  <span
-                    className={`text-[8.5px] font-black px-1.5 py-0.2 rounded-md ${roleBadge.color}`}
-                  >
-                    {roleBadge.label}
+                  <span className="text-[9px] font-mono uppercase tracking-wider text-[#e9c66e]">
+                    {roleBadge.label.replace(/^[^\w]+/, '').trim()}
                   </span>
                 </div>
+                <button
+                  onClick={handleLogout}
+                  className="p-1.5 rounded-lg text-[#f3ebdd]/70 hover:text-red-300 hover:bg-red-500/20 transition-colors flex-shrink-0"
+                  title={t('auth.logout', 'Logout')}
+                  aria-label={t('auth.logout', 'Logout')}
+                >
+                  <LogOut size={16} />
+                </button>
               </div>
+            ) : (
               <button
                 onClick={handleLogout}
-                className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all duration-200 hover:scale-110 flex-shrink-0"
                 title={t('auth.logout', 'Logout')}
+                aria-label={t('auth.logout', 'Logout')}
+                className="w-full flex justify-center p-2 rounded-xl text-[#f3ebdd]/70 hover:text-red-300 hover:bg-red-500/20 transition-colors"
               >
-                <LogOut size={15} />
+                <LogOut size={18} />
               </button>
-            </div>
-          ) : (
-            <button
-              onClick={handleLogout}
-              title={t('auth.logout', 'Logout')}
-              className="w-full flex justify-center p-2 rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-all duration-200"
-            >
-              <LogOut size={18} />
-            </button>
-          )}
+            ))}
         </div>
       </aside>
     </>

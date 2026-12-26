@@ -1,88 +1,71 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, Sprout } from 'lucide-react';
+import { ArrowDown, ArrowRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-interface LandingHeroProps {
-  isAuthenticated: boolean;
-  dashboardRoute: string;
-}
-
-const LandingHero: React.FC<LandingHeroProps> = ({ isAuthenticated, dashboardRoute }) => {
+const LandingHero: React.FC = () => {
   const { t } = useTranslation();
 
   return (
-    <section className="relative overflow-hidden pt-20 pb-20 sm:pt-28 sm:pb-28 lg:pt-36 lg:pb-32">
-      <div className="af-hero-glow absolute inset-0 pointer-events-none" aria-hidden="true" />
+    <section className="relative overflow-hidden flex items-start">
+      {/* Vivid full-bleed aerial rice paddy photograph */}
+      <img
+        src="/hero-fields.jpg"
+        alt="Aerial view of terraced green rice fields"
+        className="absolute inset-0 w-full h-full object-cover object-center"
+      />
+      <div className="af-hero-scrim absolute inset-0" aria-hidden="true" />
 
-      <div className="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="inline-flex items-center gap-2 af-glass-pill px-4 py-1.5 rounded-full text-xs font-semibold tracking-wide text-[var(--af-secondary)] mb-8"
-        >
-          <Sprout size={14} className="text-[var(--af-accent)]" />
-          <span>{t('landing.heroBadge', 'Climate-Smart Agricultural Intelligence')}</span>
-        </motion.div>
-
-        <motion.h1
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
-          className="af-display text-4xl sm:text-6xl lg:text-[4.5rem] font-semibold tracking-tight leading-[1.06] text-[var(--af-text)]"
-        >
-          {t('landing.heroTitle1', 'Quiet intelligence for')}
-          <br />
-          <span className="text-[var(--af-accent)]">
-            {t('landing.heroTitle2', 'every acre you tend.')}
-          </span>
-        </motion.h1>
-
-        <motion.p
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
-          className="mt-7 max-w-2xl mx-auto text-base sm:text-lg leading-relaxed text-[var(--af-muted)]"
-        >
-          {t(
-            'landing.heroSubtitle',
-            'AgriFlux unites field mapping, satellite crop monitoring, disease diagnostics, weather intelligence, and farm operations in one calm, role-aware platform built for real growers.'
-          )}
-        </motion.p>
-
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3.5"
-        >
-          <Link
-            to={isAuthenticated ? dashboardRoute : '/register'}
-            className="af-btn-primary w-full sm:w-auto h-12 px-7 rounded-full inline-flex items-center justify-center gap-2 text-sm font-semibold"
+      <div className="relative z-10 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 pt-10 pb-14 sm:pt-14 sm:pb-18 lg:pt-16 lg:pb-20">
+        <div className="max-w-3xl text-[#f3ebdd]">
+          <motion.h1
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+            className="af-display font-semibold tracking-tight leading-[1.04] text-[#f3ebdd] max-w-full break-words"
+            style={{ fontSize: 'clamp(2.2rem, 5.2vw, 4.6rem)' }}
           >
-            <span>
-              {isAuthenticated
-                ? t('landing.goToWorkspace', 'Go to Workspace')
-                : t('landing.startFreeNow', 'Get Started')}
+            {t('landing.heroTitle1', 'Smarter Farming Decisions.')}
+            <span className="block text-[#b8d0a5] mt-1">
+              {t('landing.heroTitle2', 'Maximized Harvest Yield.')}
             </span>
-            <ArrowRight size={16} />
-          </Link>
-          <a
-            href="#gallery"
-            className="af-btn-secondary w-full sm:w-auto h-12 px-7 rounded-full inline-flex items-center justify-center text-sm font-semibold"
-          >
-            {t('landing.explorePlatform', 'Explore the Platform')}
-          </a>
-        </motion.div>
+          </motion.h1>
 
-        <p className="mt-10 text-xs uppercase tracking-[0.18em] text-[var(--af-muted)]/80">
-          {t(
-            'landing.heroMeta',
-            'Built for farmers, agronomists & administrators · 6 languages'
-          )}
-        </p>
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-5 max-w-2xl text-base sm:text-lg leading-relaxed text-[#f3ebdd]/90"
+          >
+            {t(
+              'landing.heroSubtitle',
+              'Field mapping, Sentinel-2 crop monitoring, paddy leaf disease screening, Open-Meteo weather insights, and daily farm operations — built in one calm platform.'
+            )}
+          </motion.p>
+
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5"
+          >
+            <Link
+              to="/register"
+              className="af-btn-accent h-12 px-8 rounded-full inline-flex items-center justify-center gap-2 text-sm font-semibold"
+            >
+              <span>{t('landing.startFreeNow', 'Get Started')}</span>
+              <ArrowRight size={16} />
+            </Link>
+            <a
+              href="#gallery"
+              className="af-btn-ghost-light h-12 px-7 rounded-full inline-flex items-center justify-center gap-2 text-sm font-semibold"
+            >
+              <span>Explore Modules</span>
+              <ArrowDown size={15} />
+            </a>
+          </motion.div>
+        </div>
       </div>
     </section>
   );

@@ -1,155 +1,258 @@
-/* Scoped strictly to .af-landing — zero bleed into auth or authenticated routes. */
+/* AgriFlux Phase 02.4 — Botanical Green + Warm Ivory/Cream Identity + Real Dark Mode
+ * Strictly scoped to .af-landing — zero bleed into auth or authenticated routes.
+ */
 
 .af-landing {
+  /* Preserved botanical greens */
+  --af-primary: #477a46;
+  --af-primary-deep: #244b32;
+  --af-forest-ink: #173322;
+  --af-botanical: #dcebcf;
+  --af-sage: #b8d0a5;
+  --af-accent: #8baf63;
+
+  /* Warm ivory, cream & beige surfaces (replacing stark white) */
   --af-bg: #f3ebdd;
   --af-surface: #e8decb;
   --af-surface-strong: #d9cbb5;
-  --af-elevated: #faf6ee;
-  --af-text: #183a2a;
-  --af-muted: #465749;
-  --af-primary: #183a2a;
-  --af-primary-hover: #315b3e;
-  --af-secondary: #315b3e;
-  --af-olive: #71845a;
-  --af-accent: #c87952;
-  --af-border: rgba(24, 58, 42, 0.12);
-  --af-border-strong: rgba(24, 58, 42, 0.22);
-  --af-glass-bg: rgba(250, 246, 238, 0.72);
-  --af-glass-nav-bg: rgba(243, 235, 221, 0.78);
-  --af-glass-highlight: rgba(255, 255, 255, 0.55);
-  --af-shadow: 0 20px 50px -24px rgba(24, 58, 42, 0.2);
-  --af-shadow-sm: 0 10px 30px -18px rgba(24, 58, 42, 0.18);
-  --af-focus: #c87952;
+  --af-warm: #faf8f1;
+  --af-text: #20372a;
+  --af-muted: #5a6559;
+  --af-border: rgba(36, 75, 50, 0.14);
+  --af-border-strong: rgba(36, 75, 50, 0.26);
+  --af-nav-bg: rgba(243, 235, 221, 0.88);
+  --af-dropdown-bg: rgba(250, 248, 241, 0.98);
+  --af-card-bg: linear-gradient(160deg, #f3ebdd 0%, #e4e9d6 100%);
+  --af-card-active-bg: linear-gradient(160deg, #faf8f1 0%, #dcebcf 100%);
+  --af-stage-bg: radial-gradient(65% 55% at 50% 10%, rgba(139, 175, 99, 0.2), transparent 70%),
+    linear-gradient(180deg, #1d3f29 0%, #244b32 55%, #173322 100%);
+  --af-trust-bg: #dcebcf;
+  --af-trust-cell-bg: rgba(243, 235, 221, 0.58);
+  --af-footer-bg: #173322;
+  --af-footer-text: #d9cbb5;
+  --af-shadow-sm: 0 10px 26px -14px rgba(23, 51, 34, 0.2);
+  --af-shadow-md: 0 24px 56px -24px rgba(23, 51, 34, 0.26);
+  --af-shadow-lg: 0 36px 80px -28px rgba(15, 34, 22, 0.45);
+  --af-focus: #8baf63;
 
   background-color: var(--af-bg);
   color: var(--af-text);
-  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   min-height: 100vh;
   overflow-x: clip;
-  transition: background-color 280ms ease, color 280ms ease;
+  transition: background-color 260ms ease, color 260ms ease;
 }
 
+/* Midnight Blue & Aubergine Dark Mode — Phase 05.6.3 */
 .dark .af-landing {
-  --af-bg: #0f1e16;
-  --af-surface: #142b20;
-  --af-surface-strong: #1e3a2a;
-  --af-elevated: #1e3a2a;
-  --af-text: #f3ebdd;
-  --af-muted: #b9c2b2;
-  --af-primary: #a6d83e;
-  --af-primary-hover: #b8e45a;
-  --af-secondary: #718e62;
-  --af-olive: #718e62;
-  --af-accent: #c87952;
-  --af-border: rgba(243, 235, 221, 0.12);
-  --af-border-strong: rgba(243, 235, 221, 0.22);
-  --af-glass-bg: rgba(20, 43, 32, 0.68);
-  --af-glass-nav-bg: rgba(15, 30, 22, 0.78);
-  --af-glass-highlight: rgba(166, 216, 62, 0.08);
-  --af-shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.55);
-  --af-shadow-sm: 0 12px 32px -18px rgba(0, 0, 0, 0.45);
-  --af-focus: #a6d83e;
+  --af-bg: #171d2b;
+  --af-surface: #202a3b;
+  --af-surface-strong: #37465d;
+  --af-warm: #29364b;
+  --af-text: #f6f1e8;
+  --af-muted: #cdd3df;
+  --af-muted-soft: #a9b2c1;
+  --af-primary: #e9c66e;
+  --af-primary-deep: #f6f1e8;
+  --af-botanical: #29364b;
+  --af-gold: #e9c66e;
+  --af-burgundy: #d58aa0;
+  --af-copper: #e9c66e;
+  --af-teal: #79c9b8;
+  --af-border: #47556c;
+  --af-border-strong: #5c6d87;
+  --af-nav-bg: rgba(23, 29, 43, 0.88);
+  --af-dropdown-bg: rgba(32, 42, 59, 0.98);
+  --af-card-bg: linear-gradient(160deg, #29364b 0%, #202a3b 100%);
+  --af-card-active-bg: linear-gradient(160deg, #37465d 0%, #261f34 100%);
+  --af-stage-bg: radial-gradient(60% 50% at 50% 8%, rgba(233, 198, 110, 0.14), transparent 72%),
+    linear-gradient(180deg, #261f34 0%, #171d2b 60%, #121723 100%);
+  --af-trust-bg: #261f34;
+  --af-trust-cell-bg: #29364b;
+  --af-footer-bg: #121723;
+  --af-footer-text: #a9b2c1;
+  --af-focus: #e9c66e;
 }
 
 .af-landing h1,
 .af-landing h2,
 .af-landing h3,
+.af-landing h4,
 .af-landing .af-display {
-  font-family: 'Outfit', 'Inter', system-ui, sans-serif;
-  letter-spacing: -0.025em;
+  font-family: 'Manrope', 'DM Sans', system-ui, sans-serif;
+  letter-spacing: -0.028em;
 }
 
-.af-landing :is(a, button, summary, [tabindex]):focus-visible {
+.af-landing :is(a, button, [tabindex]):focus-visible {
   outline: 2px solid var(--af-focus);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
-/* Refined Liquid Glass surfaces — preserves -webkit-backdrop-filter + fallback */
+/* Liquid Glass navigation — warm ivory in light, forest in dark */
 .af-landing .af-glass-nav {
-  background: var(--af-glass-nav-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
-  backdrop-filter: blur(22px) saturate(165%);
+  background: var(--af-nav-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
   border-bottom: 1px solid var(--af-border);
+  overflow: visible;
 }
 
-.af-landing .af-glass-card {
-  background: var(--af-glass-bg);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
-  border: 1px solid var(--af-border);
-  box-shadow: var(--af-shadow), inset 0 1px 0 var(--af-glass-highlight);
+.af-landing .af-dropdown-surface {
+  background: var(--af-dropdown-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--af-border-strong);
+  box-shadow: 0 24px 48px -18px rgba(15, 34, 22, 0.35);
 }
 
 .af-landing .af-glass-pill {
-  background: var(--af-glass-bg);
+  background: var(--af-warm);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--af-border);
+  box-shadow: var(--af-shadow-sm);
+}
+
+.af-landing .af-glass-pill-dark {
+  background: rgba(243, 235, 221, 0.12);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid var(--af-border);
-  box-shadow: var(--af-shadow-sm), inset 0 1px 0 var(--af-glass-highlight);
+  border: 1px solid rgba(243, 235, 221, 0.24);
 }
 
 @supports not (backdrop-filter: blur(1px)) {
   .af-landing .af-glass-nav,
-  .af-landing .af-glass-card,
+  .af-landing .af-dropdown-surface,
   .af-landing .af-glass-pill {
-    background: var(--af-elevated);
+    background: var(--af-warm);
   }
 }
 
+/* Buttons */
 .af-landing .af-btn-primary {
-  background-color: var(--af-primary);
+  background-color: #477a46;
   color: #f3ebdd;
   border: 1px solid transparent;
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease,
-    box-shadow 180ms ease;
-}
-
-.dark .af-landing .af-btn-primary {
-  color: #0f1e16;
+  box-shadow: 0 12px 28px -12px rgba(23, 51, 34, 0.45);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease;
 }
 
 .af-landing .af-btn-primary:hover {
-  background-color: var(--af-primary-hover);
+  background-color: #244b32;
   transform: translateY(-1px);
-  box-shadow: var(--af-shadow-sm);
+}
+
+.dark .af-landing .af-btn-primary {
+  background-color: #8baf63;
+  color: #0f1e16;
+}
+
+.dark .af-landing .af-btn-primary:hover {
+  background-color: #a6d83e;
+}
+
+.af-landing .af-btn-accent {
+  background-color: #8baf63;
+  color: #173322;
+  border: 1px solid transparent;
+  box-shadow: 0 14px 30px -12px rgba(10, 24, 15, 0.45);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease;
+}
+
+.af-landing .af-btn-accent:hover {
+  background-color: #9ec076;
+  transform: translateY(-1px);
 }
 
 .af-landing .af-btn-secondary {
-  background-color: transparent;
+  background-color: var(--af-surface);
   color: var(--af-text);
   border: 1px solid var(--af-border-strong);
-  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+  transition: background-color 180ms ease, transform 180ms ease;
 }
 
 .af-landing .af-btn-secondary:hover {
-  background-color: var(--af-surface);
+  background-color: var(--af-surface-strong);
   transform: translateY(-1px);
 }
 
-.af-landing .af-hero-glow {
+.af-landing .af-btn-ghost-light {
+  background-color: rgba(243, 235, 221, 0.14);
+  color: #f3ebdd;
+  border: 1px solid rgba(243, 235, 221, 0.36);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+
+.af-landing .af-btn-ghost-light:hover {
+  background-color: rgba(243, 235, 221, 0.24);
+  transform: translateY(-1px);
+}
+
+/* Rich cinematic hero scrim — vivid aerial rice paddies, crisp warm-ivory text */
+.af-landing .af-hero-scrim {
   background:
-    radial-gradient(60% 50% at 80% 15%, rgba(113, 132, 90, 0.2), transparent 70%),
-    radial-gradient(50% 45% at 15% 80%, rgba(200, 121, 82, 0.14), transparent 70%);
+    linear-gradient(
+      105deg,
+      rgba(16, 36, 24, 0.84) 0%,
+      rgba(24, 52, 34, 0.6) 48%,
+      rgba(24, 52, 34, 0.2) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(16, 36, 24, 0.22) 0%,
+      rgba(16, 36, 24, 0) 40%,
+      rgba(23, 51, 34, 0.68) 100%
+    );
 }
 
-.dark .af-landing .af-hero-glow {
-  background:
-    radial-gradient(55% 48% at 78% 18%, rgba(166, 216, 62, 0.1), transparent 70%),
-    radial-gradient(48% 42% at 14% 82%, rgba(200, 121, 82, 0.12), transparent 70%);
+/* Deep forest gallery stage */
+.af-landing .af-stage-bg {
+  background: var(--af-stage-bg);
 }
 
-.af-landing .af-gallery-track {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  scroll-snap-type: x mandatory;
+.af-landing .af-gallery-stage {
+  perspective: 1400px;
+  perspective-origin: 50% 42%;
+  touch-action: pan-y;
 }
 
-.af-landing .af-gallery-track::-webkit-scrollbar {
-  display: none;
+.af-landing .af-gallery-3d-card {
+  transform-style: preserve-3d;
+  cursor: pointer;
+  background: var(--af-card-bg);
+  border: 1px solid var(--af-border-strong);
+  box-shadow: 0 28px 60px -24px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: border-color 200ms ease, box-shadow 220ms ease;
 }
 
-.af-landing .af-gallery-card {
-  scroll-snap-align: start;
+.af-landing .af-gallery-3d-card[data-active='true'] {
+  background: var(--af-card-active-bg);
+  border: 2px solid #8baf63;
+  box-shadow: 0 38px 80px -24px rgba(0, 0, 0, 0.6),
+    0 0 0 4px rgba(139, 175, 99, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.af-landing .af-gallery-inner {
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.af-landing .af-gallery-3d-card:hover .af-gallery-inner {
+  transform: translateY(-6px) scale(1.015);
+}
+
+/* Editorial dot-grid texture */
+.af-landing .af-editorial-dots {
+  background-image: radial-gradient(rgba(36, 75, 50, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.dark .af-landing .af-editorial-dots {
+  background-image: radial-gradient(rgba(243, 235, 221, 0.12) 1px, transparent 1px);
 }
 
 @media (prefers-reduced-motion: reduce) {

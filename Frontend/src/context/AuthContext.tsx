@@ -15,6 +15,8 @@ export interface User {
   farmName?: string;
   location?: string;
   role: UserRole;
+  plan?: string;
+  preferences?: Record<string, unknown>;
   avatar?: string;
   expertise?: string;
   emailVerified?: boolean;
@@ -51,6 +53,7 @@ interface AuthContextType {
     otp: string
   ) => Promise<{ success: boolean; message: string; verified?: boolean }>;
   completeOnboarding: (farmName: string, location: string) => Promise<void>;
+  updateUserLocal: (next: Partial<User>) => void;
   isLoading: boolean;
   isAuthenticated: boolean;
   requiresOnboarding: boolean;
@@ -298,6 +301,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const updateUserLocal = (next: Partial<User>) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const merged = { ...prev, ...next };
+      localStorage.setItem('agriflux-user', JSON.stringify(merged));
+      return merged;
+    });
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -310,6 +322,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         sendOtp,
         verifyOtp,
         completeOnboarding,
+        updateUserLocal,
         isLoading,
         isAuthenticated: !!user && !!token,
         requiresOnboarding,

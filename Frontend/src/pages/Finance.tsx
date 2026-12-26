@@ -1,9 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { Package, Plus, RefreshCw, TrendingUp, Wallet } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { AlertTriangle, Package, Plus, RefreshCw, TrendingUp, Wallet } from 'lucide-react';
 import { API_URL } from '../config';
+import { getFriendlyApiError } from '../utils/apiError';
 import SEO from '../components/SEO';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
+import {
+  formatLocalizedCurrency,
+  formatLocalizedDate,
+  formatLocalizedNumber,
+} from '../utils/localeFormat';
 
 interface FinanceData {
   summary: {
@@ -40,7 +47,20 @@ interface FinanceData {
   }>;
 }
 
+const EXPENSE_CATEGORIES = [
+  'seeds',
+  'fertilizer',
+  'crop_protection',
+  'labour',
+  'irrigation',
+  'machinery',
+  'equipment_rental',
+  'transport',
+  'other',
+];
+
 const Finance: React.FC = () => {
+  const { t, i18n } = useTranslation();
   const [selectedCtx, setSelectedCtx] = useState<SelectedFieldContext>({
     farm: null,
     field: null,
@@ -88,13 +108,11 @@ const Finance: React.FC = () => {
       });
       setData(res.data?.data || null);
     } catch (err: unknown) {
-      setError(
-        axios.isAxiosError(err) ? err.response?.data?.message || err.message : 'Failed to load data.'
-      );
+      setError(getFriendlyApiError(err, t('financePage.loadError', 'Failed to load data.')));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void loadData();
@@ -102,7 +120,8 @@ const Finance: React.FC = () => {
 
   const handleAddExpense = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedCtx.farm?._id) return setError('Select a farm first.');
+    if (!selectedCtx.farm?._id)
+      return setError(t('financePage.selectFarmFirst', 'Select a farm first.'));
     setError(null);
     setNotice(null);
     try {
@@ -112,10 +131,10 @@ const Finance: React.FC = () => {
         { headers: authHeaders() }
       );
       setExpForm({ ...expForm, description: '', amount: '' });
-      setNotice('Expense recorded.');
+      setNotice(t('financePage.expenseSaved', 'Expense recorded.'));
       await loadData();
     } catch (err: unknown) {
-      setError(axios.isAxiosError(err) ? err.response?.data?.message || err.message : 'Error.');
+      setError(getFriendlyApiError(err, t('common.error', 'Error.')));
     }
   };
 
@@ -126,16 +145,17 @@ const Finance: React.FC = () => {
     try {
       await axios.post(`${API_URL}/finance/inventory`, invForm, { headers: authHeaders() });
       setInvForm({ ...invForm, name: '', quantity: '' });
-      setNotice('Inventory item saved.');
+      setNotice(t('financePage.inventorySaved', 'Inventory item saved.'));
       await loadData();
     } catch (err: unknown) {
-      setError(axios.isAxiosError(err) ? err.response?.data?.message || err.message : 'Error.');
+      setError(getFriendlyApiError(err, t('common.error', 'Error.')));
     }
   };
 
   const handleAddRevenue = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedCtx.farm?._id) return setError('Select a farm first.');
+    if (!selectedCtx.farm?._id)
+      return setError(t('financePage.selectFarmFirst', 'Select a farm first.'));
     setError(null);
     setNotice(null);
     try {
@@ -145,86 +165,149 @@ const Finance: React.FC = () => {
         { headers: authHeaders() }
       );
       setRevForm({ ...revForm, quantity: '', pricePerUnit: '' });
-      setNotice('Revenue recorded.');
+      setNotice(t('financePage.revenueSaved', 'Revenue recorded.'));
       await loadData();
     } catch (err: unknown) {
-      setError(axios.isAxiosError(err) ? err.response?.data?.message || err.message : 'Error.');
+      setError(getFriendlyApiError(err, t('common.error', 'Error.')));
     }
   };
 
   const s = data?.summary;
+  const currency = s?.currency || 'INR';
+
+  const kpis = [
+    {
+      id: 'fin-expenses',
+      label: t('financePage.totalExpenses', 'Total Expenses'),
+      value: formatLocalizedCurrency(s ? s.totalExpenses : 0, i18n.language, currency),
+      note: t('financePage.outflowNote', 'Recorded input & labour spend'),
+      jewel: 'af-jewel-burgundy',
+      icon: Wallet,
+    },
+    {
+      id: 'fin-revenue',
+      label: t('financePage.actualRevenue', 'Actual Revenue'),
+      value: formatLocalizedCurrency(s ? s.actualRevenue : 0, i18n.language, currency),
+      note: t('financePage.revenueNote', 'Confirmed harvest sales'),
+      jewel: 'af-jewel-forest',
+      icon: TrendingUp,
+    },
+    {
+      id: 'fin-margin',
+      label: t('financePage.netMargin', 'Net Margin'),
+      value: formatLocalizedCurrency(s ? s.netRecordedMargin : 0, i18n.language, currency),
+      note:
+        s && s.estimatedRevenue > 0
+          ? t('financePage.estRevNote', 'Estimated pipeline: {{amt}}', {
+              amt: formatLocalizedCurrency(s.estimatedRevenue, i18n.language, currency),
+            })
+          : t('financePage.marginNote', 'Actual revenue minus expenses'),
+      jewel: s && s.netRecordedMargin < 0 ? 'af-jewel-burgundy' : 'af-jewel-blue',
+      icon: TrendingUp,
+    },
+    {
+      id: 'fin-lowstock',
+      label: t('financePage.lowStock', 'Low-Stock Items'),
+      value: formatLocalizedNumber(s ? s.lowStockCount : 0, i18n.language),
+      note: t('financePage.lowStockNote', 'At or below reorder threshold'),
+      jewel: 'af-jewel-plum',
+      icon: AlertTriangle,
+    },
+  ];
 
   return (
-    <div className="space-y-6">
-      <SEO title="Finance & Inventory — AgriFlux" description="Farm expenses, stock, and revenue." />
+    <div className="af-dash space-y-5">
+      <SEO
+        title={`${t('financePage.title', 'Expenses, Inventory & Revenue')} — AgriFlux`}
+        description="Farm expenses, stock, and revenue."
+      />
 
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
-            <Wallet className="text-primary-600" size={24} /> Expenses, Inventory &amp; Revenue
+          <h1 className="page-header flex items-center gap-2.5">
+            <Wallet style={{ color: 'var(--af-heading-secondary)' }} size={24} />
+            <span>{t('financePage.title', 'Expenses, Inventory & Revenue')}</span>
           </h1>
-          <p className="text-sm text-gray-500">
-            Track real farm expenses, stock movements, and actual vs. estimated harvest revenue.
+          <p className="text-sm text-[var(--af-text-secondary)] mt-1">
+            {t(
+              'financePage.subtitle',
+              'Track real farm expenses, stock movements, and actual vs. estimated harvest revenue.'
+            )}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <FieldSelector onChange={setSelectedCtx} />
           <button
             type="button"
+            disabled={loading}
             onClick={() => void loadData()}
-            className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-bold flex items-center gap-1.5"
+            title={t('common.refresh', 'Refresh')}
+            aria-label={t('common.refresh', 'Refresh')}
+            className="af-btn-ghost h-9 w-9 rounded-full flex items-center justify-center shrink-0 disabled:opacity-50"
           >
-            <RefreshCw size={14} /> Refresh
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700">
+        <div
+          role="alert"
+          className="p-3 rounded-xl border text-xs font-semibold"
+          style={{
+            backgroundColor: 'var(--af-burgundy-soft)',
+            borderColor: 'var(--af-burgundy-highlight)',
+            color: 'var(--af-text)',
+          }}
+        >
           {error}
         </div>
       )}
       {notice && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">
+        <div
+          className="p-3 rounded-xl border text-xs font-semibold"
+          style={{
+            backgroundColor: 'var(--af-emerald-soft)',
+            borderColor: 'var(--af-emerald)',
+            color: 'var(--af-text)',
+          }}
+        >
           {notice}
         </div>
       )}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="card p-4">
-          <p className="text-[10px] font-bold uppercase text-gray-400">Total Expenses</p>
-          <p className="text-xl font-black text-red-600">₹{s ? s.totalExpenses : 0}</p>
-        </div>
-        <div className="card p-4">
-          <p className="text-[10px] font-bold uppercase text-gray-400">Actual Revenue</p>
-          <p className="text-xl font-black text-emerald-600">₹{s ? s.actualRevenue : 0}</p>
-        </div>
-        <div className="card p-4">
-          <p className="text-[10px] font-bold uppercase text-gray-400">Net Margin</p>
-          <p className="text-xl font-black text-gray-900 dark:text-white">
-            ₹{s ? s.netRecordedMargin : 0}
-          </p>
-        </div>
-        <div className="card p-4">
-          <p className="text-[10px] font-bold uppercase text-gray-400">Low-Stock Items</p>
-          <p className="text-xl font-black text-amber-600">{s ? s.lowStockCount : 0}</p>
-        </div>
+      {/* Exactly 4 Jewel-Tone KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        {kpis.map((k) => {
+          const Icon = k.icon;
+          return (
+            <div key={k.id} className={`${k.jewel} p-4 flex flex-col justify-between gap-2`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="af-jewel-title text-xs">{k.label}</span>
+                <Icon size={16} className="text-[#e9c66e] opacity-90 shrink-0" />
+              </div>
+              <p className="af-jewel-value af-mono text-2xl leading-none">{k.value}</p>
+              <p className="af-jewel-desc text-[11.5px] leading-snug">{k.note}</p>
+            </div>
+          );
+        })}
       </div>
 
-      <div className="flex gap-1.5 border-b border-gray-200 dark:border-gray-800 pb-2">
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2">
         {(
           [
-            ['expenses', 'Expenses'],
-            ['inventory', 'Inventory'],
-            ['revenue', 'Harvest Revenue'],
+            ['expenses', t('financePage.tabExpenses', 'Expenses')],
+            ['inventory', t('financePage.tabInventory', 'Inventory')],
+            ['revenue', t('financePage.tabRevenue', 'Harvest Revenue')],
           ] as const
         ).map(([k, label]) => (
           <button
             key={k}
             type="button"
             onClick={() => setTab(k)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold ${
-              tab === k ? 'bg-primary-600 text-white' : 'text-gray-600 dark:text-gray-300'
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+              tab === k ? 'af-btn-primary' : 'af-btn-ghost'
             }`}
           >
             {label}
@@ -233,53 +316,76 @@ const Finance: React.FC = () => {
       </div>
 
       {loading && !data ? (
-        <div className="card py-8 text-center text-xs text-gray-400">Loading records…</div>
+        <div className="af-panel py-10 text-center text-xs text-[var(--af-text-muted)]">
+          {t('financePage.loading', 'Loading records…')}
+        </div>
       ) : (
         <>
           {tab === 'expenses' && (
-            <div className="card space-y-4">
-              <form onSubmit={handleAddExpense} className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+            <div className="af-panel p-4 sm:p-5 space-y-4">
+              <form
+                onSubmit={handleAddExpense}
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs"
+              >
                 <select
                   value={expForm.category}
                   onChange={(e) => setExpForm({ ...expForm, category: e.target.value })}
-                  className="px-3 py-2 rounded-xl border bg-white dark:bg-gray-800"
+                  className="af-input px-3 py-2 capitalize"
                 >
-                  {['seeds', 'fertilizer', 'crop_protection', 'labour', 'irrigation', 'machinery', 'equipment_rental', 'transport', 'other'].map((c) => (
-                    <option key={c} value={c}>{c.replace(/_/g, ' ')}</option>
+                  {EXPENSE_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c.replace(/_/g, ' ')}
+                    </option>
                   ))}
                 </select>
                 <input
                   required
-                  placeholder="Description"
+                  placeholder={t('financePage.descPlaceholder', 'Description')}
                   value={expForm.description}
                   onChange={(e) => setExpForm({ ...expForm, description: e.target.value })}
-                  className="px-3 py-2 rounded-xl border bg-white dark:bg-gray-800"
+                  className="af-input px-3 py-2"
                 />
                 <input
                   required
                   type="number"
                   min="0"
                   step="any"
-                  placeholder="Amount (INR)"
+                  placeholder={t('financePage.amountPlaceholder', 'Amount (INR)')}
                   value={expForm.amount}
                   onChange={(e) => setExpForm({ ...expForm, amount: e.target.value })}
-                  className="px-3 py-2 rounded-xl border bg-white dark:bg-gray-800"
+                  className="af-input af-mono px-3 py-2"
                 />
-                <button type="submit" className="btn-primary px-4 py-2 rounded-xl font-black flex items-center justify-center gap-1">
-                  <Plus size={14} /> Add Expense
+                <button
+                  type="submit"
+                  className="af-btn-primary px-4 py-2 rounded-xl flex items-center justify-center gap-1.5"
+                >
+                  <Plus size={14} /> {t('financePage.addExpense', 'Add Expense')}
                 </button>
               </form>
               {data?.expenses.length === 0 ? (
-                <p className="text-xs text-gray-400">No expenses recorded yet.</p>
+                <p className="text-xs text-[var(--af-text-muted)] py-4 text-center">
+                  {t('financePage.noExpenses', 'No expenses recorded yet.')}
+                </p>
               ) : (
                 <div className="space-y-2">
                   {data?.expenses.map((ex) => (
-                    <div key={ex._id} className="p-2.5 rounded-xl border text-xs flex justify-between">
-                      <span>
-                        <strong>{ex.description}</strong> • {ex.category.replace(/_/g, ' ')} •{' '}
-                        {new Date(ex.transactionDate).toISOString().slice(0, 10)}
+                    <div
+                      key={ex._id}
+                      className="af-tile px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <span className="text-[var(--af-text-secondary)]">
+                        <strong className="text-[var(--af-text)]">{ex.description}</strong> ·{' '}
+                        <span className="capitalize">{ex.category.replace(/_/g, ' ')}</span> ·{' '}
+                        <span className="af-mono">
+                          {formatLocalizedDate(ex.transactionDate, i18n.language)}
+                        </span>
                       </span>
-                      <span className="font-bold text-red-600">₹{ex.amount}</span>
+                      <span
+                        className="af-mono font-bold"
+                        style={{ color: 'var(--af-burgundy-highlight)' }}
+                      >
+                        {formatLocalizedCurrency(ex.amount, i18n.language, currency)}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -288,105 +394,138 @@ const Finance: React.FC = () => {
           )}
 
           {tab === 'inventory' && (
-            <div className="card space-y-4">
-              <form onSubmit={handleAddInventory} className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+            <div className="af-panel p-4 sm:p-5 space-y-4">
+              <form
+                onSubmit={handleAddInventory}
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs"
+              >
                 <input
                   required
-                  placeholder="Item name (e.g. Paddy Seed)"
+                  placeholder={t('financePage.itemPlaceholder', 'Item name (e.g. Paddy Seed)')}
                   value={invForm.name}
                   onChange={(e) => setInvForm({ ...invForm, name: e.target.value })}
-                  className="px-3 py-2 rounded-xl border bg-white dark:bg-gray-800"
+                  className="af-input px-3 py-2"
                 />
                 <input
                   required
                   type="number"
                   min="0"
-                  placeholder="Quantity"
+                  placeholder={t('financePage.qtyPlaceholder', 'Quantity')}
                   value={invForm.quantity}
                   onChange={(e) => setInvForm({ ...invForm, quantity: e.target.value })}
-                  className="px-3 py-2 rounded-xl border bg-white dark:bg-gray-800"
+                  className="af-input af-mono px-3 py-2"
                 />
                 <input
                   required
-                  placeholder="Unit (kg, litres)"
+                  placeholder={t('financePage.unitPlaceholder', 'Unit (kg, litres)')}
                   value={invForm.unit}
                   onChange={(e) => setInvForm({ ...invForm, unit: e.target.value })}
-                  className="px-3 py-2 rounded-xl border bg-white dark:bg-gray-800"
+                  className="af-input px-3 py-2"
                 />
-                <button type="submit" className="btn-primary px-4 py-2 rounded-xl font-black flex items-center justify-center gap-1">
-                  <Package size={14} /> Add Stock
+                <button
+                  type="submit"
+                  className="af-btn-primary px-4 py-2 rounded-xl flex items-center justify-center gap-1.5"
+                >
+                  <Package size={14} /> {t('financePage.addStock', 'Add Stock')}
                 </button>
               </form>
               {data?.inventory.length === 0 ? (
-                <p className="text-xs text-gray-400">No inventory items added yet.</p>
+                <p className="text-xs text-[var(--af-text-muted)] py-4 text-center">
+                  {t('financePage.noInventory', 'No inventory items added yet.')}
+                </p>
               ) : (
                 <div className="space-y-2">
-                  {data?.inventory.map((it) => (
-                    <div key={it._id} className="p-2.5 rounded-xl border text-xs flex justify-between">
-                      <span className="font-bold">{it.name}</span>
-                      <span>
-                        {it.quantity} {it.unit}
-                        {it.lowStockThreshold > 0 && it.quantity <= it.lowStockThreshold && (
-                          <span className="ml-2 text-amber-600 font-bold">LOW STOCK</span>
-                        )}
-                      </span>
-                    </div>
-                  ))}
+                  {data?.inventory.map((it) => {
+                    const isLow = it.lowStockThreshold > 0 && it.quantity <= it.lowStockThreshold;
+                    return (
+                      <div
+                        key={it._id}
+                        className="af-tile px-3.5 py-2.5 text-xs flex items-center justify-between gap-2"
+                      >
+                        <span className="font-bold text-[var(--af-text)]">{it.name}</span>
+                        <span className="af-mono text-[var(--af-text-secondary)] flex items-center gap-2">
+                          {formatLocalizedNumber(it.quantity, i18n.language)} {it.unit}
+                          {isLow && (
+                            <span className="af-badge-gold px-2 py-0.5 rounded-full text-[10px] font-semibold">
+                              {t('financePage.lowStockBadge', 'LOW STOCK')}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
           )}
 
           {tab === 'revenue' && (
-            <div className="card space-y-4">
-              <form onSubmit={handleAddRevenue} className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
+            <div className="af-panel p-4 sm:p-5 space-y-4">
+              <form
+                onSubmit={handleAddRevenue}
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs"
+              >
                 <input
                   required
-                  placeholder="Crop"
+                  placeholder={t('financePage.cropPlaceholder', 'Crop')}
                   value={revForm.crop}
                   onChange={(e) => setRevForm({ ...revForm, crop: e.target.value })}
-                  className="px-3 py-2 rounded-xl border bg-white dark:bg-gray-800"
+                  className="af-input px-3 py-2"
                 />
                 <input
                   required
                   type="number"
                   min="0"
-                  placeholder="Quantity"
+                  placeholder={t('financePage.qtyPlaceholder', 'Quantity')}
                   value={revForm.quantity}
                   onChange={(e) => setRevForm({ ...revForm, quantity: e.target.value })}
-                  className="px-3 py-2 rounded-xl border bg-white dark:bg-gray-800"
+                  className="af-input af-mono px-3 py-2"
                 />
                 <input
                   required
                   type="number"
                   min="0"
-                  placeholder="Price / unit"
+                  placeholder={t('financePage.pricePlaceholder', 'Price / unit')}
                   value={revForm.pricePerUnit}
                   onChange={(e) => setRevForm({ ...revForm, pricePerUnit: e.target.value })}
-                  className="px-3 py-2 rounded-xl border bg-white dark:bg-gray-800"
+                  className="af-input af-mono px-3 py-2"
                 />
                 <select
                   value={revForm.status}
                   onChange={(e) => setRevForm({ ...revForm, status: e.target.value })}
-                  className="px-3 py-2 rounded-xl border bg-white dark:bg-gray-800"
+                  className="af-input px-3 py-2"
                 >
-                  <option value="actual">Actual Sale</option>
-                  <option value="estimated">Estimated</option>
+                  <option value="actual">{t('financePage.actualSale', 'Actual Sale')}</option>
+                  <option value="estimated">{t('financePage.estimated', 'Estimated')}</option>
                 </select>
-                <button type="submit" className="btn-primary px-4 py-2 rounded-xl font-black flex items-center justify-center gap-1">
-                  <TrendingUp size={14} /> Record
+                <button
+                  type="submit"
+                  className="af-btn-primary px-4 py-2 rounded-xl flex items-center justify-center gap-1.5"
+                >
+                  <TrendingUp size={14} /> {t('financePage.recordBtn', 'Record')}
                 </button>
               </form>
               {data?.revenues.length === 0 ? (
-                <p className="text-xs text-gray-400">No harvest revenue recorded yet.</p>
+                <p className="text-xs text-[var(--af-text-muted)] py-4 text-center">
+                  {t('financePage.noRevenue', 'No harvest revenue recorded yet.')}
+                </p>
               ) : (
                 <div className="space-y-2">
                   {data?.revenues.map((r) => (
-                    <div key={r._id} className="p-2.5 rounded-xl border text-xs flex justify-between">
-                      <span>
-                        <strong>{r.crop}</strong> • {r.quantity} {r.unit} ({r.status})
+                    <div
+                      key={r._id}
+                      className="af-tile px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <span className="text-[var(--af-text-secondary)]">
+                        <strong className="text-[var(--af-text)]">{r.crop}</strong> ·{' '}
+                        <span className="af-mono">
+                          {formatLocalizedNumber(r.quantity, i18n.language)}
+                        </span>{' '}
+                        {r.unit} ({r.status})
                       </span>
-                      <span className="font-bold text-emerald-600">₹{r.totalAmount}</span>
+                      <span className="af-mono font-bold" style={{ color: 'var(--af-emerald)' }}>
+                        {formatLocalizedCurrency(r.totalAmount, i18n.language, currency)}
+                      </span>
                     </div>
                   ))}
                 </div>

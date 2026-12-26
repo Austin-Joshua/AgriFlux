@@ -5,6 +5,8 @@ import Sidebar from './Sidebar';
 import Header from './Header';
 import MobileBottomNav from './MobileBottomNav';
 import { ArrowLeft } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import '../styles/dashboard.css';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -12,9 +14,11 @@ interface LayoutProps {
 
 const Layout: React.FC<LayoutProps> = ({ children }) => {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isFromCitizenOne, setIsFromCitizenOne] = useState(false);
   const location = useLocation();
+  const isFarmerShell = (user?.role || 'farmer') === 'farmer';
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -32,11 +36,15 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
   }, [location.pathname]);
 
   return (
-    <div className="min-h-[100dvh] w-full max-w-full overflow-x-hidden bg-gray-50 dark:bg-gray-900 flex">
+    <div
+      className={`min-h-[100dvh] w-full max-w-full flex af-shell overflow-x-clip ${
+        isFarmerShell ? 'af-farmer-shell' : ''
+      }`}
+    >
       {/* Skip to Content link for accessibility */}
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 bg-primary-600 text-white px-4 py-2 rounded-lg shadow-lg z-[200] font-bold text-xs"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 af-btn-primary px-4 py-2 rounded-lg shadow-lg z-[200] font-semibold text-xs"
       >
         {t('common.skipToContent', 'Skip to main content')}
       </a>
@@ -52,7 +60,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       {isFromCitizenOne && (
         <a
           href="https://citizenone.vercel.app"
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-2 bg-gradient-to-r from-teal-500 to-primary-600 text-white px-5 py-2.5 rounded-full shadow-2xl hover:scale-105 hover:shadow-primary-500/50 transition-all font-black text-sm uppercase tracking-widest border border-white/20 backdrop-blur-md"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex items-center gap-2 bg-[#244b32] text-[#f3ebdd] px-5 py-2.5 rounded-full shadow-xl hover:opacity-95 transition-all font-semibold text-xs uppercase tracking-widest border border-white/20"
         >
           <ArrowLeft size={16} />
           {t('common.backToCitizenOne', 'Back to CitizenOne')}
@@ -62,15 +70,19 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       {/* Desktop Sidebar (Permanent and stable on lg+) */}
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      {/* Main content area */}
-      <div className="flex-1 flex flex-col min-w-0 w-full max-w-full overflow-x-hidden lg:ml-64 transition-all duration-200">
+      {/* Main content area — overflow-x-clip preserves position:sticky on the topbar */}
+      <div className="flex-1 flex flex-col min-w-0 w-full max-w-full lg:ml-64 transition-all duration-200 overflow-x-clip">
         <Header onMenuClick={() => setSidebarOpen(true)} />
         {/* Extra top padding if CitizenOne banner is visible; extra bottom padding on mobile for bottom nav */}
         <main
           id="main-content"
-          className={`flex-1 w-full max-w-full p-2.5 sm:p-4 md:p-6 overflow-x-hidden overflow-y-auto pb-32 lg:pb-8 ${isFromCitizenOne ? 'pt-16' : ''}`}
+          className={`flex-1 w-full max-w-full pb-28 lg:pb-8 p-3.5 sm:p-5 lg:p-6 overflow-x-clip ${
+            isFromCitizenOne ? 'pt-16' : ''
+          }`}
         >
-          <div className="w-full max-w-7xl mx-auto animate-fade-in">{children}</div>
+          <div className="w-full mx-auto animate-fade-in max-w-[1600px]">
+            {children}
+          </div>
         </main>
       </div>
 

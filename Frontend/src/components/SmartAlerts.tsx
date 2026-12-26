@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Bell,
   CheckCheck,
@@ -15,6 +16,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { API_URL } from '../config';
+import { getFriendlyApiError } from '../utils/apiError';
 
 interface AlertItem {
   _id: string;
@@ -68,9 +70,11 @@ const severityStyles = (severity: AlertItem['severity']) => {
 
 interface SmartAlertsProps {
   onUnreadCountChange?: (count: number) => void;
+  compact?: boolean;
 }
 
-const SmartAlerts: React.FC<SmartAlertsProps> = ({ onUnreadCountChange }) => {
+const SmartAlerts: React.FC<SmartAlertsProps> = ({ onUnreadCountChange, compact = false }) => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -97,11 +101,7 @@ const SmartAlerts: React.FC<SmartAlertsProps> = ({ onUnreadCountChange }) => {
       setUnreadCount(count);
       onUnreadCountChange?.(count);
     } catch (err: unknown) {
-      setError(
-        axios.isAxiosError(err)
-          ? err.response?.data?.message || err.message
-          : 'Could not load alerts.'
-      );
+      setError(getFriendlyApiError(err, 'Could not load alerts.'));
     } finally {
       setLoading(false);
     }
@@ -121,16 +121,12 @@ const SmartAlerts: React.FC<SmartAlertsProps> = ({ onUnreadCountChange }) => {
       const created = Number(res.data?.createdCount ?? 0);
       setSyncNote(
         created > 0
-          ? `Synced: ${created} new alert${created === 1 ? '' : 's'} added.`
-          : 'Already up to date.'
+          ? t('smartAlerts.syncedCount', 'Synced: {{count}} new alert(s) added.', { count: created })
+          : t('smartAlerts.upToDate', 'Already up to date.')
       );
       await loadAlerts();
     } catch (err: unknown) {
-      setError(
-        axios.isAxiosError(err)
-          ? err.response?.data?.message || err.message
-          : 'Could not sync alerts.'
-      );
+      setError(getFriendlyApiError(err, 'Could not sync alerts.'));
     } finally {
       setSyncing(false);
     }
@@ -189,6 +185,129 @@ const SmartAlerts: React.FC<SmartAlertsProps> = ({ onUnreadCountChange }) => {
       setError('Could not dismiss alert.');
     }
   };
+
+  if (compact) {
+    const visibleAlerts = alerts.slice(0, 3);
+    return (
+      <div className="af-panel p-4 flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-7 h-7 rounded-lg bg-[var(--af-sage-soft)] flex items-center justify-center text-[var(--af-primary)] shrink-0">
+              <Bell size={14} />
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold text-[var(--af-text)] leading-tight truncate">
+                {t('smartAlerts.title', 'Smart Alerts')}
+              </h3>
+              <p className="text-[11px] text-[var(--af-text-muted)] truncate">
+                {t('smartAlerts.subtitle', 'Evidence-backed updates')}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {unreadCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-[#c58a62]/20 text-[#c58a62] text-[10px] font-bold">
+                {t('smartAlerts.unread', '{{count}} unread', { count: unreadCount })}
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={syncing}
+              onClick={() => void handleSyncAlerts()}
+              className="af-btn-ghost px-2.5 py-1 rounded-lg text-[10px] font-semibold flex items-center gap-1 disabled:opacity-50"
+              title={t('smartAlerts.sync', 'Sync')}
+            >
+              <RefreshCw size={11} className={syncing ? 'animate-spin' : ''} />
+              {syncing ? t('smartAlerts.syncing', 'Syncing…') : t('smartAlerts.sync', 'Sync')}
+            </button>
+          </div>
+        </div>
+
+        {syncNote && !error && (
+          <div className="px-2.5 py-1.5 rounded-lg bg-[var(--af-sage-soft)] text-[11px] text-[var(--af-text)]">
+            {syncNote}
+          </div>
+        )}
+
+        {error && (
+          <div className="px-2.5 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-[11px] text-red-600 dark:text-red-300">
+            {error}
+          </div>
+        )}
+
+        {loading ? (
+          <p className="text-xs text-[var(--af-text-muted)] py-2">
+            {t('smartAlerts.loading', 'Loading alerts…')}
+          </p>
+        ) : visibleAlerts.length === 0 ? (
+          <div className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-[var(--af-surface-warm)] border border-[var(--af-border)]">
+            <Check size={15} className="text-[var(--af-primary)] shrink-0" />
+            <p className="text-xs text-[var(--af-text-secondary)] leading-snug">
+              {t(
+                'smartAlerts.allClear',
+                'All clear — no active alerts from your scans, satellite readings, devices, or market records.'
+              )}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {visibleAlerts.map((alert) => {
+              const st = severityStyles(alert.severity);
+              return (
+                <div
+                  key={alert._id}
+                  className={`p-2.5 rounded-xl border ${st.bg} ${alert.read ? 'opacity-75' : ''}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => navigate(alert.sourceRoute)}
+                      className={`text-left text-xs font-semibold ${st.text} hover:underline flex items-center gap-1 min-w-0`}
+                    >
+                      <span className="truncate">{alert.title}</span>
+                      <ChevronRight size={12} className="shrink-0" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDismiss(alert._id)}
+                      className="p-0.5 rounded text-[var(--af-text-muted)] hover:text-red-500 shrink-0"
+                      aria-label={t('common.close', 'Dismiss')}
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-[var(--af-text-secondary)] mt-0.5 line-clamp-2">
+                    {alert.description}
+                  </p>
+                  <div className="flex items-center justify-between gap-2 mt-1.5 text-[10px] text-[var(--af-text-muted)]">
+                    <span className="truncate">{alert.provenance}</span>
+                    {!alert.read && (
+                      <button
+                        type="button"
+                        onClick={() => void handleMarkRead(alert._id)}
+                        className="af-link font-semibold hover:underline shrink-0"
+                      >
+                        {t('smartAlerts.markRead', 'Mark read')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            {alerts.length > 0 && unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleMarkAllRead()}
+                className="pt-1 w-full text-[11px] font-semibold af-link hover:underline flex items-center justify-center gap-1"
+              >
+                <CheckCheck size={13} /> {t('smartAlerts.markAllRead', 'Mark all read')}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="card h-full flex flex-col">

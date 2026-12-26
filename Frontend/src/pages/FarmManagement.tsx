@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import {
   MapPin,
@@ -15,8 +16,10 @@ import {
   ChevronRight,
   CheckCircle2,
   Sprout,
+  Search,
 } from 'lucide-react';
 import { API_URL } from '../config';
+import { getFriendlyApiError } from '../utils/apiError';
 import type { FarmSummary, FieldSummary } from '../components/FieldSelector';
 import {
   getAllStateNames,
@@ -24,6 +27,8 @@ import {
   resolveCanonicalDistrict,
 } from '../data/indiaLocations';
 import { GeoJsonPolygon, hectaresToAcres, validateFieldBoundary } from '../utils/geo';
+import { localizeCrop, localizePlace } from '../utils/marketLocale';
+import { formatLocalizedDate } from '../utils/localeFormat';
 import SearchableSelect from '../components/farm/SearchableSelect';
 import FarmLocationMapPicker from '../components/farm/FarmLocationMapPicker';
 import FieldBoundaryMapEditor from '../components/farm/FieldBoundaryMapEditor';
@@ -96,10 +101,12 @@ const WIZARD_STEPS = [
 const ALL_STATES = getAllStateNames();
 
 const FarmManagement: React.FC = () => {
+  const { t, i18n } = useTranslation();
   const [farms, setFarms] = useState<FarmWithMeta[]>([]);
   const [selectedFarmId, setSelectedFarmId] = useState<string>('');
   const [fields, setFields] = useState<FieldWithMeta[]>([]);
   const [devices, setDevices] = useState<DeviceItem[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -163,9 +170,7 @@ const FarmManagement: React.FC = () => {
         prev && list.some((f) => f._id === prev) ? prev : list[0]?._id || ''
       );
     } catch (err: unknown) {
-      setError(
-        axios.isAxiosError(err) ? err.response?.data?.message || err.message : 'Failed to load farms.'
-      );
+      setError(getFriendlyApiError(err, 'Failed to load farms.'));
     } finally {
       setLoading(false);
     }
@@ -185,11 +190,7 @@ const FarmManagement: React.FC = () => {
       setFields(Array.isArray(fRes.data?.data) ? fRes.data.data : []);
       setDevices(Array.isArray(dRes.data?.data) ? dRes.data.data : []);
     } catch (err: unknown) {
-      setError(
-        axios.isAxiosError(err)
-          ? err.response?.data?.message || err.message
-          : 'Failed to load farm fields/devices.'
-      );
+      setError(getFriendlyApiError(err, 'Failed to load farm fields/devices.'));
     }
   }, []);
 
@@ -412,9 +413,7 @@ const FarmManagement: React.FC = () => {
       await loadFarms();
       await loadFarmResources(newFarmId);
     } catch (err: unknown) {
-      setError(
-        axios.isAxiosError(err) ? err.response?.data?.message || err.message : 'Could not save farm.'
-      );
+      setError(getFriendlyApiError(err, 'Could not save farm.'));
     } finally {
       setSaving(false);
     }
@@ -434,9 +433,7 @@ const FarmManagement: React.FC = () => {
       setNotice('Farm details updated.');
       await loadFarms();
     } catch (err: unknown) {
-      setError(
-        axios.isAxiosError(err) ? err.response?.data?.message || err.message : 'Could not update farm.'
-      );
+      setError(getFriendlyApiError(err, 'Could not update farm.'));
     } finally {
       setSaving(false);
     }
@@ -476,9 +473,7 @@ const FarmManagement: React.FC = () => {
       setEditingField(null);
       await loadFarmResources(selectedFarmId);
     } catch (err: unknown) {
-      setError(
-        axios.isAxiosError(err) ? err.response?.data?.message || err.message : 'Could not save field.'
-      );
+      setError(getFriendlyApiError(err, 'Could not save field.'));
     } finally {
       setSaving(false);
     }
@@ -508,11 +503,7 @@ const FarmManagement: React.FC = () => {
       setNotice('Device registered. Copy the one-time token now.');
       await loadFarmResources(selectedFarmId);
     } catch (err: unknown) {
-      setError(
-        axios.isAxiosError(err)
-          ? err.response?.data?.message || err.message
-          : 'Failed to register device.'
-      );
+      setError(getFriendlyApiError(err, 'Failed to register device.'));
     }
   };
 
@@ -532,9 +523,7 @@ const FarmManagement: React.FC = () => {
       setNotice(`Token rotated for ${deviceId}. Copy the new token now.`);
       await loadFarmResources(selectedFarmId);
     } catch (err: unknown) {
-      setError(
-        axios.isAxiosError(err) ? err.response?.data?.message || err.message : 'Failed to rotate token.'
-      );
+      setError(getFriendlyApiError(err, 'Failed to rotate token.'));
     }
   };
 
@@ -550,83 +539,167 @@ const FarmManagement: React.FC = () => {
       setNotice(`Device ${deviceId} revoked.`);
       await loadFarmResources(selectedFarmId);
     } catch (err: unknown) {
-      setError(
-        axios.isAxiosError(err) ? err.response?.data?.message || err.message : 'Failed to revoke device.'
-      );
+      setError(getFriendlyApiError(err, 'Failed to revoke device.'));
     }
   };
 
   const selectedFarm = farms.find((f) => f._id === selectedFarmId) || null;
   const searchHint = [farmVillage.trim(), farmDistrict, farmState].filter(Boolean).join(', ');
+  const q = searchTerm.trim().toLowerCase();
+  const filteredFarms = q
+    ? farms.filter(
+        (f) =>
+          f.name.toLowerCase().includes(q) ||
+          (f.location || '').toLowerCase().includes(q) ||
+          (f.region || '').toLowerCase().includes(q)
+      )
+    : farms;
+  const filteredFields = q
+    ? fields.filter(
+        (fld) =>
+          fld.name.toLowerCase().includes(q) ||
+          (fld.cropType || '').toLowerCase().includes(q) ||
+          (fld.fieldCode || '').toLowerCase().includes(q)
+      )
+    : fields;
+  const totalSelectedAreaHa = Number(
+    fields.reduce((sum, f) => sum + (f.areaHectares || 0), 0).toFixed(2)
+  );
+  const outlinedCount = fields.filter((f) => f.boundary?.type === 'Polygon').length;
+  const activeDevicesCount = devices.filter((d) => d.status === 'active').length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="af-dash space-y-4">
+      {/* Compact Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight">
-            My Farms &amp; Fields
+          <h1 className="page-header leading-tight">
+            {t('farmsPage.title', 'My Farms & Devices')}
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Add your farm, pick its spot on the map, and outline your fields by tapping their corners.
+          <p className="text-xs sm:text-sm text-[var(--af-text-secondary)] mt-0.5">
+            {t(
+              'farmsPage.subtitle',
+              'Register farms, outline field boundaries for satellite monitoring, and manage IoT sensor nodes.'
+            )}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
+            type="button"
+            disabled={loading}
             onClick={() => {
               void loadFarms();
               if (selectedFarmId) void loadFarmResources(selectedFarmId);
             }}
-            className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-600 dark:text-gray-300 flex items-center gap-1.5"
+            title={t('common.refresh', 'Refresh')}
+            aria-label={t('common.refresh', 'Refresh')}
+            className="af-btn-ghost h-9 w-9 rounded-full flex items-center justify-center shrink-0 disabled:opacity-50"
           >
-            <RefreshCw size={14} /> Refresh
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
           </button>
           <button
+            type="button"
             onClick={openNewFarmWizard}
-            className="btn-primary px-4 py-2 text-xs font-black rounded-xl flex items-center gap-1.5"
+            className="af-btn-primary h-9 px-4 text-xs font-semibold rounded-xl flex items-center gap-1.5"
           >
-            <Plus size={14} /> Add Farm
+            <Plus size={14} />
+            <span>{t('farmsPage.addFarm', 'Add Farm')}</span>
           </button>
         </div>
       </div>
 
+      {/* Compact Real-Data Summary & Search Strip */}
+      {farms.length > 0 && (
+        <div className="af-panel-secondary p-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+            <div>
+              <span className="text-[var(--af-text-muted)]">{t('farmsPage.farms', 'Farms')}: </span>
+              <strong className="af-mono text-[var(--af-text)]">{farms.length}</strong>
+            </div>
+            <div>
+              <span className="text-[var(--af-text-muted)]">{t('farmsPage.selectedFields', 'Selected Fields')}: </span>
+              <strong className="af-mono text-[var(--af-text)]">{fields.length}</strong>
+            </div>
+            <div>
+              <span className="text-[var(--af-text-muted)]">{t('farmsPage.area', 'Area')}: </span>
+              <strong className="af-mono text-[var(--af-text)]">
+                {totalSelectedAreaHa} ha ({hectaresToAcres(totalSelectedAreaHa).toFixed(1)} ac)
+              </strong>
+            </div>
+            <div>
+              <span className="text-[var(--af-text-muted)]">{t('farmsPage.outlined', 'Outlined')}: </span>
+              <strong className="af-mono" style={{ color: 'var(--af-emerald)' }}>
+                {outlinedCount}/{fields.length}
+              </strong>
+            </div>
+            <div>
+              <span className="text-[var(--af-text-muted)]">{t('farmsPage.activeNodes', 'Active Nodes')}: </span>
+              <strong className="af-mono text-[var(--af-text)]">
+                {activeDevicesCount}/{devices.length}
+              </strong>
+            </div>
+          </div>
+
+          <div className="relative w-full md:w-64 shrink-0">
+            <Search
+              size={14}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--af-text-muted)]"
+            />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder={t('farmsPage.searchPlaceholder', 'Filter farms, fields or crops…')}
+              aria-label={t('farmsPage.searchPlaceholder', 'Filter farms, fields or crops…')}
+              className="af-input w-full h-8 pl-8 pr-3 text-xs"
+            />
+          </div>
+        </div>
+      )}
+
       {error && (
-        <div className="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-xs font-bold text-red-700 dark:text-red-300">
+        <div
+          role="alert"
+          className="px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs font-semibold text-red-700 dark:text-red-300"
+        >
           {error}
         </div>
       )}
       {notice && (
-        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+        <div className="px-3.5 py-2.5 rounded-xl bg-[var(--af-sage-soft)] border border-[var(--af-primary)]/30 text-xs font-semibold text-[var(--af-text)]">
           {notice}
         </div>
       )}
 
       {oneTimeToken && (
-        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-300 dark:border-amber-700 space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-black uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+        <div className="p-4 rounded-2xl bg-[#c58a62]/15 border border-[#c58a62]/40 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--af-copper)] flex items-center gap-1.5">
               <KeyRound size={14} /> One-Time Device Token — {oneTimeToken.deviceId}
             </h3>
             <button
+              type="button"
               onClick={() => setOneTimeToken(null)}
-              className="text-xs font-bold text-amber-700 hover:underline"
+              className="text-xs font-semibold text-[var(--af-copper)] hover:underline"
             >
               Dismiss
             </button>
           </div>
-          <p className="text-xs text-amber-700 dark:text-amber-300">
+          <p className="text-xs text-[var(--af-text-secondary)]">
             Copy and store this credential securely on your ESP32 now. It is hashed server-side and
             will never be shown again.
           </p>
           <div className="flex items-center gap-2">
-            <code className="flex-1 p-2 rounded-lg bg-white dark:bg-gray-900 text-xs font-mono break-all border border-amber-200 dark:border-amber-800">
+            <code className="flex-1 p-2 rounded-lg af-tile-sub text-xs font-mono break-all text-[var(--af-text)]">
               {oneTimeToken.token}
             </code>
             <button
+              type="button"
               onClick={() => {
                 void navigator.clipboard.writeText(oneTimeToken.token);
                 setCopied(true);
               }}
-              className="px-3 py-2 rounded-lg bg-amber-600 text-white text-xs font-bold flex items-center gap-1 shrink-0"
+              className="px-3 py-2 rounded-lg bg-[#c58a62] text-[#171b19] text-xs font-bold flex items-center gap-1 shrink-0 hover:opacity-90"
             >
               {copied ? <Check size={14} /> : <Copy size={14} />}
               {copied ? 'Copied' : 'Copy'}
@@ -637,18 +710,18 @@ const FarmManagement: React.FC = () => {
 
       {/* ── 5-STEP FARM & FIELD REGISTRATION WIZARD ── */}
       {wizardOpen && (
-        <div className="card space-y-5 border-2 border-primary-200 dark:border-primary-800">
+        <div className="af-panel p-4 sm:p-5 space-y-5 border border-[var(--af-primary)]/40">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-black text-gray-900 dark:text-white">
+              <h2 className="af-display text-base font-semibold text-[var(--af-text)]">
                 Register a New Farm
               </h2>
-              <p className="text-xs text-gray-500">Step {wizardStep} of 5</p>
+              <p className="text-xs text-[var(--af-text-muted)]">Step {wizardStep} of 5</p>
             </div>
             <button
               type="button"
               onClick={() => setWizardOpen(false)}
-              className="text-xs font-bold text-gray-500 hover:text-gray-800"
+              className="text-xs font-semibold text-[var(--af-text-secondary)] hover:text-[var(--af-text)]"
             >
               Cancel
             </button>
@@ -663,16 +736,20 @@ const FarmManagement: React.FC = () => {
                 <div key={st.num} className="space-y-1">
                   <div
                     className={`h-1.5 rounded-full transition-colors ${
-                      done ? 'bg-emerald-500' : active ? 'bg-primary-600' : 'bg-gray-200 dark:bg-gray-700'
+                      done
+                        ? 'bg-[var(--af-primary)]'
+                        : active
+                          ? 'bg-[#c58a62]'
+                          : 'bg-[var(--af-surface-warm)]'
                     }`}
                   />
                   <p
-                    className={`text-[10px] font-bold truncate ${
+                    className={`text-[10px] font-semibold truncate ${
                       active
-                        ? 'text-primary-700 dark:text-primary-300'
+                        ? 'text-[var(--af-text)]'
                         : done
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-gray-400'
+                          ? 'text-[var(--af-primary)]'
+                          : 'text-[var(--af-text-muted)]'
                     }`}
                   >
                     {st.num}. {st.title}
@@ -686,16 +763,18 @@ const FarmManagement: React.FC = () => {
           {wizardStep === 1 && (
             <div className="space-y-4">
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
-                  Farm name <span className="text-red-500">*</span>
+                <label className="block text-xs font-semibold text-[var(--af-text)]">
+                  Farm name <span className="text-[#c58a62]">*</span>
                 </label>
-                <p className="text-[11px] text-gray-500">Enter the name of your farm.</p>
+                <p className="text-[11px] text-[var(--af-text-muted)]">
+                  Enter the name of your farm.
+                </p>
                 <input
                   type="text"
                   placeholder="e.g., Green Valley Farm"
                   value={farmName}
                   onChange={(e) => setFarmName(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs"
+                  className="af-input w-full px-3 py-2.5 text-xs"
                 />
               </div>
 
@@ -730,28 +809,29 @@ const FarmManagement: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
-                    Village or locality <span className="text-gray-400 font-normal">(optional)</span>
+                  <label className="block text-xs font-semibold text-[var(--af-text)]">
+                    Village or locality{' '}
+                    <span className="text-[var(--af-text-muted)] font-normal">(optional)</span>
                   </label>
                   <input
                     type="text"
                     placeholder="e.g., Kaveri Nagar"
                     value={farmVillage}
                     onChange={(e) => setFarmVillage(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs"
+                    className="af-input w-full px-3 py-2.5 text-xs"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
+                  <label className="block text-xs font-semibold text-[var(--af-text)]">
                     Additional address details{' '}
-                    <span className="text-gray-400 font-normal">(optional)</span>
+                    <span className="text-[var(--af-text-muted)] font-normal">(optional)</span>
                   </label>
                   <input
                     type="text"
                     placeholder="Landmark, taluk, or pincode"
                     value={farmAddress}
                     onChange={(e) => setFarmAddress(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs"
+                    className="af-input w-full px-3 py-2.5 text-xs"
                   />
                 </div>
               </div>
@@ -761,7 +841,7 @@ const FarmManagement: React.FC = () => {
           {/* Step 2: Farm Location Pin */}
           {wizardStep === 2 && (
             <div className="space-y-2">
-              <p className="text-xs text-gray-600 dark:text-gray-300 font-medium">
+              <p className="text-xs text-[var(--af-text-secondary)] font-medium">
                 Drop a pin near your farm entrance or center (optional — you can skip or update later).
               </p>
               <FarmLocationMapPicker
@@ -775,14 +855,14 @@ const FarmManagement: React.FC = () => {
           {/* Step 3: Field Information */}
           {wizardStep === 3 && (
             <div className="space-y-4">
-              <label className="flex items-center gap-2 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 cursor-pointer">
+              <label className="flex items-center gap-2 p-3 rounded-xl af-tile cursor-pointer">
                 <input
                   type="checkbox"
                   checked={addFirstField}
                   onChange={(e) => setAddFirstField(e.target.checked)}
-                  className="rounded border-gray-300 text-primary-600"
+                  className="rounded border-[var(--af-border-strong)] accent-[#477a46]"
                 />
-                <span className="text-xs font-bold text-gray-800 dark:text-gray-200">
+                <span className="text-xs font-semibold text-[var(--af-text)]">
                   Add my first field now (recommended)
                 </span>
               </label>
@@ -791,15 +871,15 @@ const FarmManagement: React.FC = () => {
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1">
-                      <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
-                        Field name <span className="text-red-500">*</span>
+                      <label className="block text-xs font-semibold text-[var(--af-text)]">
+                        Field name <span className="text-[#c58a62]">*</span>
                       </label>
                       <input
                         type="text"
                         placeholder="e.g., East Paddy Plot"
                         value={fieldName}
                         onChange={(e) => setFieldName(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs"
+                        className="af-input w-full px-3 py-2.5 text-xs"
                       />
                     </div>
                     <SearchableSelect
@@ -833,15 +913,15 @@ const FarmManagement: React.FC = () => {
                   </div>
 
                   <div className="space-y-1">
-                    <label className="block text-xs font-bold text-gray-800 dark:text-gray-200">
-                      Notes <span className="text-gray-400 font-normal">(optional)</span>
+                    <label className="block text-xs font-semibold text-[var(--af-text)]">
+                      Notes <span className="text-[var(--af-text-muted)] font-normal">(optional)</span>
                     </label>
                     <textarea
                       rows={2}
                       placeholder="Soil notes, irrigation source, or anything helpful to remember"
                       value={fieldNotes}
                       onChange={(e) => setFieldNotes(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs"
+                      className="af-input w-full px-3 py-2 text-xs"
                     />
                   </div>
                 </div>
@@ -862,8 +942,8 @@ const FarmManagement: React.FC = () => {
                 defaultSearchQuery={searchHint}
               />
               {!fieldBoundary && (
-                <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 space-y-1.5">
-                  <p className="text-[11px] font-bold text-gray-700 dark:text-gray-300">
+                <div className="p-3 rounded-xl af-tile space-y-1.5">
+                  <p className="text-[11px] font-semibold text-[var(--af-text)]">
                     Can&apos;t draw the outline right now? Enter approximate size instead:
                   </p>
                   <input
@@ -873,7 +953,7 @@ const FarmManagement: React.FC = () => {
                     placeholder="Approximate area in hectares (e.g., 1.5)"
                     value={manualAreaHa}
                     onChange={(e) => setManualAreaHa(e.target.value)}
-                    className="w-full sm:w-64 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs"
+                    className="af-input w-full sm:w-64 px-3 py-2 text-xs"
                   />
                 </div>
               )}
@@ -883,19 +963,19 @@ const FarmManagement: React.FC = () => {
           {/* Step 5: Review & Confirm */}
           {wizardStep === 5 && (
             <div className="space-y-3">
-              <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700 space-y-2 text-xs">
-                <p className="font-black text-gray-900 dark:text-white flex items-center gap-1.5">
-                  <CheckCircle2 size={15} className="text-emerald-600" /> Farm Summary
+              <div className="p-4 rounded-xl af-tile space-y-1.5 text-xs text-[var(--af-text-secondary)]">
+                <p className="font-semibold text-[var(--af-text)] flex items-center gap-1.5">
+                  <CheckCircle2 size={15} className="text-[var(--af-primary)]" /> Farm Summary
                 </p>
                 <p>
-                  <strong>Name:</strong> {farmName}
+                  <strong className="text-[var(--af-text)]">Name:</strong> {farmName}
                 </p>
                 <p>
-                  <strong>Location:</strong>{' '}
+                  <strong className="text-[var(--af-text)]">Location:</strong>{' '}
                   {[farmVillage.trim(), farmDistrict, farmState].filter(Boolean).join(', ')}
                 </p>
                 <p>
-                  <strong>Map pin:</strong>{' '}
+                  <strong className="text-[var(--af-text)]">Map pin:</strong>{' '}
                   {farmCoords
                     ? `Placed (${farmCoords.latitude.toFixed(5)}, ${farmCoords.longitude.toFixed(5)})`
                     : 'Not placed (you can add it later)'}
@@ -903,26 +983,27 @@ const FarmManagement: React.FC = () => {
               </div>
 
               {addFirstField && (
-                <div className="p-4 rounded-xl bg-emerald-50/60 dark:bg-emerald-900/15 border border-emerald-200 dark:border-emerald-800 space-y-2 text-xs">
-                  <p className="font-black text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
-                    <Sprout size={15} /> First Field Summary
+                <div className="p-4 rounded-xl af-panel-botanical space-y-1.5 text-xs text-[var(--af-text-secondary)]">
+                  <p className="font-semibold text-[var(--af-text)] flex items-center gap-1.5">
+                    <Sprout size={15} className="text-[var(--af-primary)]" /> First Field Summary
                   </p>
                   <p>
-                    <strong>Field name:</strong> {fieldName} (code assigned automatically)
+                    <strong className="text-[var(--af-text)]">Field name:</strong> {fieldName} (code
+                    assigned automatically)
                   </p>
                   <p>
-                    <strong>Crop:</strong> {cropType}
+                    <strong className="text-[var(--af-text)]">Crop:</strong> {cropType}
                     {season ? ` • ${season}` : ''}
                     {cropStage ? ` • ${cropStage}` : ''}
                   </p>
                   <p>
-                    <strong>Area:</strong>{' '}
+                    <strong className="text-[var(--af-text)]">Area:</strong>{' '}
                     {fieldAreaHa
                       ? `${fieldAreaHa.toFixed(2)} ha (${hectaresToAcres(fieldAreaHa).toFixed(2)} acres)`
                       : `${Number(manualAreaHa).toFixed(2)} ha (approximate)`}
                   </p>
                   <p>
-                    <strong>Boundary:</strong>{' '}
+                    <strong className="text-[var(--af-text)]">Boundary:</strong>{' '}
                     {fieldBoundary
                       ? 'Outline marked on map (ready for satellite crop monitoring)'
                       : 'No outline yet (you can draw it later)'}
@@ -933,12 +1014,12 @@ const FarmManagement: React.FC = () => {
           )}
 
           {/* Wizard navigation buttons */}
-          <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-gray-800">
+          <div className="flex items-center justify-between pt-3 border-t border-[var(--af-border)]">
             <button
               type="button"
               onClick={handleWizardBack}
               disabled={wizardStep === 1 || saving}
-              className="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-bold flex items-center gap-1 disabled:opacity-40"
+              className="af-btn-ghost px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1 disabled:opacity-40"
             >
               <ChevronLeft size={14} /> Back
             </button>
@@ -946,7 +1027,7 @@ const FarmManagement: React.FC = () => {
               <button
                 type="button"
                 onClick={handleWizardNext}
-                className="btn-primary px-5 py-2 rounded-xl text-xs font-black flex items-center gap-1"
+                className="af-btn-primary px-5 py-2 rounded-xl text-xs font-semibold flex items-center gap-1"
               >
                 Next <ChevronRight size={14} />
               </button>
@@ -955,7 +1036,7 @@ const FarmManagement: React.FC = () => {
                 type="button"
                 disabled={saving}
                 onClick={() => void handleSaveWizard()}
-                className="btn-primary px-5 py-2 rounded-xl text-xs font-black disabled:opacity-50"
+                className="af-btn-primary px-5 py-2 rounded-xl text-xs font-semibold disabled:opacity-50"
               >
                 {saving ? 'Saving…' : 'Save Farm'}
               </button>
@@ -966,25 +1047,29 @@ const FarmManagement: React.FC = () => {
 
       {/* ── EDIT FARM PANEL ── */}
       {editingFarm && (
-        <form onSubmit={handleUpdateFarm} className="card space-y-4 border-2 border-primary-200">
+        <form onSubmit={handleUpdateFarm} className="af-panel-botanical p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="section-header">Edit Farm — {editingFarm.name}</h2>
+            <h2 className="af-display text-base font-semibold text-[var(--af-text)]">
+              Edit Farm — {editingFarm.name}
+            </h2>
             <button
               type="button"
               onClick={() => setEditingFarm(null)}
-              className="text-xs font-bold text-gray-500"
+              className="text-xs font-semibold text-[var(--af-text-secondary)] hover:text-[var(--af-text)]"
             >
               Cancel
             </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="space-y-1">
-              <label className="block text-xs font-bold">Farm name *</label>
+              <label className="block text-xs font-semibold text-[var(--af-text)]">
+                Farm name *
+              </label>
               <input
                 required
                 value={farmName}
                 onChange={(e) => setFarmName(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs"
+                className="af-input w-full px-3 py-2.5 text-xs"
               />
             </div>
             <SearchableSelect
@@ -1017,14 +1102,14 @@ const FarmManagement: React.FC = () => {
             <button
               type="submit"
               disabled={saving}
-              className="btn-primary px-5 py-2 text-xs font-black rounded-xl"
+              className="af-btn-primary px-5 py-2 text-xs font-semibold rounded-xl disabled:opacity-50"
             >
               {saving ? 'Saving…' : 'Save Changes'}
             </button>
             <button
               type="button"
               onClick={() => setEditingFarm(null)}
-              className="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-bold"
+              className="af-btn-ghost px-4 py-2 rounded-xl text-xs font-semibold"
             >
               Cancel
             </button>
@@ -1033,99 +1118,144 @@ const FarmManagement: React.FC = () => {
       )}
 
       {loading ? (
-        <div className="card text-xs text-gray-400">Loading your farms…</div>
+        <div className="af-panel p-6 text-xs text-[var(--af-text-muted)]">
+          {t('farmsPage.loadingFarms', 'Loading your farms…')}
+        </div>
       ) : farms.length === 0 ? (
-        <div className="card text-center py-10 space-y-3">
-          <MapPin className="mx-auto text-gray-300" size={32} />
-          <p className="text-sm font-bold text-gray-700 dark:text-gray-300">No farms added yet</p>
-          <p className="text-xs text-gray-400 max-w-md mx-auto">
-            Click &ldquo;Add Farm&rdquo; to register your farm, place a pin on the map, and mark
-            your field boundaries in minutes.
+        <div className="af-panel text-center py-10 px-4 space-y-3">
+          <MapPin className="mx-auto text-[var(--af-text-muted)]" size={32} />
+          <p className="text-sm font-semibold text-[var(--af-text)]">
+            {t('farmsPage.noFarmsAdded', 'No farms added yet')}
+          </p>
+          <p className="text-xs text-[var(--af-text-secondary)] max-w-md mx-auto">
+            {t('dashboardPage.farmsEmptyDesc', 'Register farms and field boundaries to track crops')}
           </p>
           <button
+            type="button"
             onClick={openNewFarmWizard}
-            className="btn-primary px-5 py-2 text-xs font-black rounded-xl inline-flex items-center gap-1.5"
+            className="af-btn-primary px-5 py-2 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5"
           >
-            <Plus size={14} /> Add Your First Farm
+            <Plus size={14} /> {t('farmsPage.addFarm', 'Add Farm')}
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Farms List */}
-          <div className="card space-y-3">
-            <h2 className="section-header">Your Farms ({farms.length})</h2>
-            {farms.map((farm) => (
-              <div
-                key={farm._id}
-                onClick={() => setSelectedFarmId(farm._id)}
-                className={`p-3 rounded-xl border cursor-pointer transition-all ${
-                  selectedFarmId === farm._id
-                    ? 'border-primary-500 bg-primary-50/50 dark:bg-primary-900/10'
-                    : 'border-gray-200 dark:border-gray-700 hover:border-primary-300'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-bold text-gray-900 dark:text-white">{farm.name}</p>
-                    <p className="text-xs text-gray-500">
-                      {[farm.location, farm.region].filter(Boolean).join(', ')}
-                    </p>
-                    {farm.coordinates && (
-                      <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1">
-                        <MapPin size={10} /> Map pin saved
-                      </p>
-                    )}
-                  </div>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openEditFarmPanel(farm);
-                    }}
-                    className="p-1.5 rounded-lg text-gray-400 hover:text-primary-600"
-                    title="Edit farm"
-                  >
-                    <Edit3 size={14} />
-                  </button>
-                </div>
+          <section className="lg:col-span-4 af-panel-warm p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="af-display text-sm font-semibold text-[var(--af-text)]">
+                {t('farmsPage.yourFarms', 'Your Farms')} ({filteredFarms.length})
+              </h2>
+            </div>
+            {filteredFarms.length === 0 ? (
+              <p className="text-xs text-[var(--af-text-muted)] py-2">
+                {t('search.noMatches', 'No matches for "{{query}}"', { query: searchTerm })}
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {filteredFarms.map((farm) => {
+                  const isSelected = selectedFarmId === farm._id;
+                  return (
+                    <div
+                      key={farm._id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setSelectedFarmId(farm._id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelectedFarmId(farm._id);
+                        }
+                      }}
+                      className={`p-3 cursor-pointer ${
+                        isSelected ? 'af-selectable-active' : 'af-selectable'
+                      } rounded-xl`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[var(--af-text)] truncate">
+                            {farm.name}
+                          </p>
+                          <p className="text-xs text-[var(--af-text-secondary)] truncate">
+                            {[farm.location, farm.region]
+                              .filter(Boolean)
+                              .map((seg) => localizePlace(seg, i18n.language))
+                              .join(', ')}
+                          </p>
+                          {farm.coordinates ? (
+                            <p className="text-[10.5px] text-[var(--af-teal)] mt-1 flex items-center gap-1 font-medium">
+                              <MapPin size={10} /> {t('farmsPage.mapPinSaved', 'Map pin saved')}
+                            </p>
+                          ) : (
+                            <p className="text-[10.5px] text-[var(--af-text-muted)] mt-1">
+                              {t('farmsPage.noMapPin', 'No map pin yet')}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEditFarmPanel(farm);
+                          }}
+                          className="p-1.5 rounded-lg text-[var(--af-text-muted)] hover:text-[var(--af-primary)] hover:bg-[var(--af-surface)] transition-colors"
+                          title={t('farmsPage.editFarm', 'Edit farm')}
+                          aria-label={`${t('farmsPage.editFarm', 'Edit farm')} ${farm.name}`}
+                        >
+                          <Edit3 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            ))}
-          </div>
+            )}
+            <p className="text-[10px] text-[var(--af-text-muted)] pt-1 border-t border-[var(--af-border)]">
+              {t('farmsPage.customNameNote', 'Custom farm & field names are shown exactly as you saved them.')}
+            </p>
+          </section>
 
           {/* Fields & Devices for Selected Farm */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="lg:col-span-8 space-y-4">
             {selectedFarm && (
               <>
-                <div className="card space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h2 className="section-header flex items-center gap-2">
-                      <Layers size={16} className="text-primary-500" /> Fields — {selectedFarm.name}{' '}
-                      ({fields.length})
+                {/* Fields Explorer */}
+                <section className="af-panel p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="section-header text-base text-[var(--af-heading-primary)] flex items-center gap-2">
+                      <Layers size={16} style={{ color: 'var(--af-teal)' }} />
+                      <span>
+                        {t('farmsPage.fieldsHeading', 'Fields')} — {selectedFarm.name} ({filteredFields.length})
+                      </span>
                     </h2>
                     <button
+                      type="button"
                       onClick={openAddFieldPanel}
-                      className="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-xs font-bold flex items-center gap-1"
+                      className="af-btn-primary px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1"
                     >
-                      <Plus size={13} /> Add Field
+                      <Plus size={13} /> {t('farmsPage.addField', 'Add Field')}
                     </button>
                   </div>
 
                   {fieldPanelOpen && (
                     <form
                       onSubmit={handleSaveStandaloneField}
-                      className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 space-y-4"
+                      className="p-4 rounded-xl af-panel-botanical space-y-4"
                     >
-                      <h3 className="text-xs font-black text-gray-900 dark:text-white">
+                      <h3 className="text-xs font-semibold text-[var(--af-text)]">
                         {editingField ? `Edit Field — ${editingField.name}` : 'Add a New Field'}
                       </h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="space-y-1">
-                          <label className="block text-xs font-bold">Field name *</label>
+                          <label className="block text-xs font-semibold text-[var(--af-text)]">
+                            Field name *
+                          </label>
                           <input
                             required
                             placeholder="e.g., West Cotton Field"
                             value={fieldName}
                             onChange={(e) => setFieldName(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs"
+                            className="af-input w-full px-3 py-2 text-xs"
                           />
                         </div>
                         <SearchableSelect
@@ -1172,7 +1302,7 @@ const FarmManagement: React.FC = () => {
                           placeholder="Approximate area in hectares (if not drawing)"
                           value={manualAreaHa}
                           onChange={(e) => setManualAreaHa(e.target.value)}
-                          className="w-full sm:w-72 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs"
+                          className="af-input w-full sm:w-72 px-3 py-2 text-xs"
                         />
                       )}
 
@@ -1180,7 +1310,7 @@ const FarmManagement: React.FC = () => {
                         <button
                           type="submit"
                           disabled={saving}
-                          className="btn-primary px-4 py-2 text-xs font-black rounded-xl"
+                          className="af-btn-primary px-4 py-2 text-xs font-semibold rounded-xl disabled:opacity-50"
                         >
                           {saving ? 'Saving…' : editingField ? 'Save Field' : 'Create Field'}
                         </button>
@@ -1190,7 +1320,7 @@ const FarmManagement: React.FC = () => {
                             setFieldPanelOpen(false);
                             setEditingField(null);
                           }}
-                          className="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-bold"
+                          className="af-btn-ghost px-4 py-2 rounded-xl text-xs font-semibold"
                         >
                           Cancel
                         </button>
@@ -1198,65 +1328,94 @@ const FarmManagement: React.FC = () => {
                     </form>
                   )}
 
-                  {fields.length === 0 ? (
-                    <p className="text-xs text-gray-400">
-                      No fields registered under this farm yet.
-                    </p>
+                  {filteredFields.length === 0 ? (
+                    <div className="af-tile p-4 text-xs text-[var(--af-text-secondary)]">
+                      {fields.length === 0
+                        ? t('farmsPage.noFieldsYet', 'No fields registered under this farm yet.')
+                        : t('search.noMatches', 'No matches for "{{query}}"', { query: searchTerm })}
+                    </div>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {fields.map((field) => (
-                        <div
-                          key={field._id}
-                          className="p-3 rounded-xl border border-gray-200 dark:border-gray-700 space-y-1"
-                        >
-                          <div className="flex items-start justify-between">
-                            <div>
-                              <p className="text-sm font-bold text-gray-900 dark:text-white">
-                                {field.name}
+                      {filteredFields.map((field) => (
+                        <div key={field._id} className="af-tile p-3 space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[var(--af-text)] truncate">
+                                {field.name}{' '}
+                                <span className="text-[10px] font-normal text-[var(--af-text-muted)]">
+                                  ({field.fieldCode})
+                                </span>
                               </p>
-                              <p className="text-[11px] text-gray-500">
-                                {field.areaHectares} ha ({hectaresToAcres(field.areaHectares)} ac)
-                                {field.cropType ? ` • ${field.cropType}` : ''}
+                              <p className="text-[11px] text-[var(--af-text-secondary)]">
+                                {field.areaHectares} {t('fieldSelector.ha', 'ha')} ({hectaresToAcres(field.areaHectares).toFixed(2)} ac)
+                                {field.cropType ? ` · ${localizeCrop(field.cropType, i18n.language)}` : ''}
                               </p>
                             </div>
                             <button
+                              type="button"
                               onClick={() => openEditFieldPanel(field)}
-                              className="p-1 text-gray-400 hover:text-primary-600"
-                              title="Edit field"
+                              className="p-1.5 rounded-lg text-[var(--af-text-muted)] hover:text-[var(--af-primary)] hover:bg-[var(--af-surface)] transition-colors"
+                              title={t('farmsPage.editField', 'Edit field')}
+                              aria-label={`${t('farmsPage.editField', 'Edit field')} ${field.name}`}
                             >
                               <Edit3 size={13} />
                             </button>
                           </div>
-                          <p className="text-[10px] font-bold text-gray-400">
-                            {field.boundary?.type === 'Polygon'
-                              ? 'Field outline saved (ready for satellite monitoring)'
-                              : 'No field outline saved yet'}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                                field.boundary?.type === 'Polygon'
+                                  ? 'bg-[var(--af-sage-soft)] text-[var(--af-text)]'
+                                  : 'bg-[var(--af-surface)] text-[var(--af-text-muted)]'
+                              }`}
+                            >
+                              {field.boundary?.type === 'Polygon'
+                                ? t('farmsPage.boundaryOutlined', 'Boundary outlined')
+                                : t('farmsPage.noOutline', 'No outline yet')}
+                            </span>
+                            {field.season && (
+                              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[var(--af-surface)] text-[var(--af-text-secondary)]">
+                                {t(`farmsPage.seasons.${field.season}`, field.season)}
+                              </span>
+                            )}
+                            {field.cropStage && (
+                              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[var(--af-copper-soft)] text-[var(--af-copper)]">
+                                {t(`farmsPage.stages.${field.cropStage}`, field.cropStage)}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>
                   )}
-                </div>
+                </section>
 
-                {/* Devices */}
-                <div className="card space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h2 className="section-header flex items-center gap-2">
-                      <Cpu size={16} className="text-primary-500" /> IoT Devices ({devices.length})
-                    </h2>
+                {/* IoT Devices Panel */}
+                <section className="af-panel-secondary p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="section-header text-base text-[var(--af-heading-primary)] flex items-center gap-2">
+                        <Cpu size={16} style={{ color: 'var(--af-gold)' }} />
+                        <span>{t('farmsPage.iotDevices', 'IoT Devices')} ({devices.length})</span>
+                      </h2>
+                      <p className="text-[11px] text-[var(--af-text-muted)] mt-0.5">
+                        {t('farmsPage.iotPairedWith', 'ESP32 soil telemetry nodes paired with {{farm}}', { farm: selectedFarm.name })}
+                      </p>
+                    </div>
                     <button
+                      type="button"
                       disabled={fields.length === 0}
                       onClick={() => setShowDeviceForm((v) => !v)}
-                      className="px-3 py-1.5 rounded-lg bg-primary-600 text-white text-xs font-bold flex items-center gap-1 disabled:opacity-40"
+                      className="af-btn-primary px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1 disabled:opacity-40"
                     >
-                      <Plus size={13} /> Register Device
+                      <Plus size={13} /> {t('farmsPage.registerDevice', 'Register Device')}
                     </button>
                   </div>
 
                   {showDeviceForm && (
                     <form
                       onSubmit={handleRegisterDevice}
-                      className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800/50 space-y-3"
+                      className="p-3.5 rounded-xl af-panel-botanical space-y-3"
                     >
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <input
@@ -1266,7 +1425,7 @@ const FarmManagement: React.FC = () => {
                           onChange={(e) =>
                             setDeviceForm({ ...deviceForm, deviceId: e.target.value })
                           }
-                          className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs"
+                          className="af-input px-3 py-2 text-xs"
                         />
                         <select
                           required
@@ -1274,7 +1433,7 @@ const FarmManagement: React.FC = () => {
                           onChange={(e) =>
                             setDeviceForm({ ...deviceForm, fieldId: e.target.value })
                           }
-                          className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs"
+                          className="af-input px-3 py-2 text-xs"
                         >
                           <option value="">Select field</option>
                           {fields.map((f) => (
@@ -1288,12 +1447,12 @@ const FarmManagement: React.FC = () => {
                           onChange={(e) =>
                             setDeviceForm({ ...deviceForm, deviceType: e.target.value })
                           }
-                          className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-xs"
+                          className="af-input px-3 py-2 text-xs"
                         />
                       </div>
                       <button
                         type="submit"
-                        className="btn-primary px-4 py-2 text-xs font-black rounded-xl"
+                        className="af-btn-primary px-4 py-2 text-xs font-semibold rounded-xl"
                       >
                         Register &amp; Generate Token
                       </button>
@@ -1301,58 +1460,70 @@ const FarmManagement: React.FC = () => {
                   )}
 
                   {devices.length === 0 ? (
-                    <p className="text-xs text-gray-400">
-                      No IoT hardware registered for this farm. Register an ESP32 node after adding
-                      a field.
-                    </p>
+                    <div className="af-tile-sub p-4 text-xs text-[var(--af-text-secondary)]">
+                      {t(
+                        'farmsPage.noDevicesYet',
+                        'No IoT hardware registered for this farm. Register an ESP32 node after adding a field to start live telemetry.'
+                      )}
+                    </div>
                   ) : (
                     <div className="space-y-2">
-                      {devices.map((dev) => (
-                        <div
-                          key={dev.deviceId}
-                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-gray-200 dark:border-gray-700"
-                        >
-                          <div>
-                            <p className="text-xs font-black text-gray-900 dark:text-white flex items-center gap-2">
-                              {dev.deviceId}
-                              <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                                  dev.status === 'active'
-                                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400'
-                                    : dev.status === 'revoked'
-                                      ? 'bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-400'
-                                      : 'bg-gray-100 text-gray-600'
-                                }`}
-                              >
-                                {dev.status}
-                              </span>
-                            </p>
-                            <p className="text-[11px] text-gray-500">
-                              {dev.deviceType} • Last seen:{' '}
-                              {dev.lastSeenAt ? new Date(dev.lastSeenAt).toLocaleString() : 'Never'}
-                            </p>
-                          </div>
-                          {dev.status !== 'revoked' && (
-                            <div className="flex items-center gap-2">
-                              <button
-                                onClick={() => void handleRotateToken(dev.deviceId)}
-                                className="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-[11px] font-bold flex items-center gap-1"
-                              >
-                                <KeyRound size={12} /> Rotate Token
-                              </button>
-                              <button
-                                onClick={() => void handleRevokeDevice(dev.deviceId)}
-                                className="px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-800 text-red-600 text-[11px] font-bold flex items-center gap-1"
-                              >
-                                <ShieldAlert size={12} /> Revoke
-                              </button>
+                      {devices.map((dev) => {
+                        const fieldLabel = fields.find((f) => f._id === dev.fieldId)?.name || t('dashboardPage.unassigned', 'Unassigned');
+                        return (
+                          <div
+                            key={dev.deviceId}
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl af-tile-sub"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-[var(--af-text)] flex flex-wrap items-center gap-2">
+                                <span>{dev.deviceId}</span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
+                                    dev.status === 'active'
+                                      ? 'bg-[var(--af-sage-soft)] text-[var(--af-primary)]'
+                                      : dev.status === 'revoked'
+                                        ? 'bg-red-500/15 text-red-600 dark:text-red-300'
+                                        : 'bg-[var(--af-surface-warm)] text-[var(--af-text-muted)]'
+                                  }`}
+                                >
+                                  {dev.status === 'active'
+                                    ? t('farmsPage.onlineActive', 'Online / Active')
+                                    : dev.status}
+                                </span>
+                              </p>
+                              <p className="text-[11px] text-[var(--af-text-secondary)] mt-0.5">
+                                {dev.deviceType} · {t('farmsPage.fieldLabel', 'Field')}: {fieldLabel} ·{' '}
+                                {t('farmsPage.lastSeen', 'Last seen')}:{' '}
+                                {dev.lastSeenAt
+                                  ? formatLocalizedDate(dev.lastSeenAt, i18n.language)
+                                  : t('farmsPage.never', 'Never')}
+                              </p>
                             </div>
-                          )}
-                        </div>
-                      ))}
+                            {dev.status !== 'revoked' && (
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRotateToken(dev.deviceId)}
+                                  className="af-btn-ghost px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1"
+                                >
+                                  <KeyRound size={12} /> {t('farmsPage.rotateToken', 'Rotate Token')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRevokeDevice(dev.deviceId)}
+                                  className="px-2.5 py-1.5 rounded-lg border border-red-500/30 text-red-600 dark:text-red-300 hover:bg-red-500/10 text-[11px] font-semibold flex items-center gap-1"
+                                >
+                                  <ShieldAlert size={12} /> {t('farmsPage.revoke', 'Revoke')}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
-                </div>
+                </section>
               </>
             )}
           </div>

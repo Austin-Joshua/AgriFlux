@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, Lock, User, Phone, MapPin, Wheat, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Mail, Lock, User, Phone, MapPin, Wheat, AlertCircle, CheckCircle2, UserPlus } from 'lucide-react';
 import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
@@ -11,15 +11,7 @@ import logo from '../assets/logo-icon.png';
 
 const Register: React.FC = () => {
   const { t } = useTranslation();
-  const {
-    register,
-    loginWithProvider,
-    sendOtp,
-    verifyOtp,
-    isLoading,
-    isAuthenticated,
-    user,
-  } = useAuth();
+  const { register, loginWithProvider, sendOtp, verifyOtp, isLoading } = useAuth();
   const navigate = useNavigate();
 
   const [form, setForm] = useState({
@@ -42,7 +34,6 @@ const Register: React.FC = () => {
   const [error, setError] = useState('');
   const [socialLoading, setSocialLoading] = useState<string | null>(null);
 
-  // Countdown timer for OTP resend
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (resendTimer > 0) {
@@ -75,9 +66,7 @@ const Register: React.FC = () => {
       const res = await sendOtp(form.phone);
       setIsOtpSent(true);
       setResendTimer(60);
-      if (res.otp) {
-        setOtp(res.otp); // Seamless auto-fill for instant user experience
-      }
+      if (res.otp) setOtp(res.otp);
       toast.success('Verification code sent to your mobile phone.');
     } catch (err: unknown) {
       const msg =
@@ -170,101 +159,55 @@ const Register: React.FC = () => {
   };
 
   return (
-    <div className="w-full h-full flex flex-col justify-center py-1 max-w-xl mx-auto">
+    <div className="w-full">
       <SEO title={t('auth.createAccount', 'Create Account')} />
 
-      {/* Mobile Branding Logo */}
-      <Link
-        to="/"
-        id="register-mobile-logo-link"
-        className="lg:hidden inline-flex items-center gap-2.5 mb-3 group cursor-pointer w-fit"
-        title={t('common.backToHome', 'Back to Home')}
-      >
-        <div className="w-8 h-8 rounded-xl overflow-hidden shadow-sm shadow-primary-500/20 group-hover:scale-105 transition-transform flex-shrink-0">
-          <img src={logo} alt="AgriFlux Logo" className="h-full w-full object-cover" />
-        </div>
-        <div className="flex flex-col text-left">
-          <span className="text-base font-black text-gray-900 dark:text-white leading-none tracking-tight">
-            Agri<span className="text-primary-600 dark:text-primary-400">Flux</span>
-          </span>
-          <span className="text-[9px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mt-0.5">
-            {t('common.intelligencePlatform', 'Intelligence Platform')}
-          </span>
-        </div>
+      {/* Mobile Branding */}
+      <Link to="/" className="lg:hidden inline-flex items-center gap-2.5 mb-5">
+        <img
+          src={logo}
+          alt="AgriFlux"
+          className="w-8 h-8 rounded-xl object-cover border border-[var(--af-auth-border)]"
+        />
+        <span className="af-display text-lg font-semibold text-[var(--af-auth-text)]">AgriFlux</span>
       </Link>
 
-      {/* Header */}
-      <div className="mb-3.5">
-        <h2 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white font-display tracking-tight leading-tight">
+      <div className="mb-5">
+        <h2 className="af-display text-3xl font-semibold text-[var(--af-auth-text)]">
           {t('auth.createAccount', 'Create Account')}
         </h2>
-        <p className="text-gray-500 dark:text-gray-400 mt-0.5 text-xs">
+        <p className="text-sm text-[var(--af-auth-muted)] mt-1">
           {t('auth.registerDesktopDesc', 'Join AgriFlux to manage crop health, soil, and farm insights')}
         </p>
       </div>
 
-      {/* Existing Session Notice */}
-      {isAuthenticated && user && (
-        <div className="mb-3.5 p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl flex items-center justify-between text-xs animate-fade-in shadow-xs">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-            <span className="text-emerald-800 dark:text-emerald-200 truncate">
-              {t('auth.signedInAs', 'Active session')}: <strong>{user.name}</strong> ({user.role})
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              navigate(
-                user.role === 'admin'
-                  ? '/admin'
-                  : user.role === 'agronomist'
-                    ? '/agronomist'
-                    : '/dashboard'
-              )
-            }
-            className="text-emerald-700 dark:text-emerald-300 font-bold hover:underline shrink-0 ml-2"
-          >
-            {t('auth.continueToWorkspace', 'Go to Workspace →')}
-          </button>
-        </div>
-      )}
-
-      {/* Error Alert */}
       {error && (
         <div
           role="alert"
           aria-live="polite"
-          className="mb-3 p-2.5 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl flex items-center gap-2 text-red-600 dark:text-red-400 text-xs font-medium"
+          className="mb-3.5 p-3 rounded-xl bg-red-50 dark:bg-red-950/35 border border-red-200 dark:border-red-800/60 flex items-center gap-2 text-red-700 dark:text-red-300 text-xs font-medium"
         >
-          <AlertCircle size={14} className="flex-shrink-0" />
+          <AlertCircle size={14} className="shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Form */}
-      <form onSubmit={handleSubmit} className="space-y-2.5" autoComplete="off">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {/* Full Name */}
+      <form onSubmit={handleSubmit} className="space-y-3" autoComplete="off">
+        {/* Identity */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
-            <label
-              htmlFor="register-name"
-              className="text-xs font-bold text-gray-700 dark:text-gray-300 ml-1 block cursor-pointer"
-            >
+            <label htmlFor="register-name" className="text-xs font-semibold text-[var(--af-auth-text)] block">
               {t('auth.fullName', 'Full Name')} *
             </label>
-            <div className="relative group">
-              <User
-                size={14}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500"
-              />
+            <div className="relative">
+              <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]" />
               <input
                 id="register-name"
                 type="text"
                 name="name"
                 value={form.name}
                 onChange={handleChange}
-                className="input-field pl-9 h-10 bg-white/60 dark:bg-gray-900/40 border-gray-200 dark:border-white/10 hover:border-primary-400 text-xs sm:text-sm w-full rounded-xl"
+                className="af-auth-input pl-9 pr-3 h-10"
                 placeholder={t('auth.placeholderName', 'Your full name')}
                 autoComplete="name"
                 required
@@ -272,62 +215,48 @@ const Register: React.FC = () => {
             </div>
           </div>
 
-          {/* Email Address */}
           <div className="space-y-1">
-            <label
-              htmlFor="register-email"
-              className="text-xs font-bold text-gray-700 dark:text-gray-300 ml-1 block cursor-pointer"
-            >
-              {t('auth.email', 'Email Address')} ({t('auth.optional', 'Optional')})
+            <label htmlFor="register-email" className="text-xs font-semibold text-[var(--af-auth-text)] block">
+              {t('auth.email', 'Email')} ({t('auth.optional', 'Optional')})
             </label>
-            <div className="relative group">
-              <Mail
-                size={14}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500"
-              />
+            <div className="relative">
+              <Mail size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]" />
               <input
                 id="register-email"
                 type="email"
                 name="email"
                 value={form.email}
                 onChange={handleChange}
-                className="input-field pl-9 h-10 bg-white/60 dark:bg-gray-900/40 border-gray-200 dark:border-white/10 hover:border-primary-400 text-xs sm:text-sm w-full rounded-xl"
-                placeholder={t('auth.placeholderEmail', 'e.g. farmer@agriflux.com')}
+                className="af-auth-input pl-9 pr-3 h-10"
+                placeholder={t('auth.placeholderEmail', 'name@example.com')}
                 autoComplete="email"
               />
             </div>
           </div>
         </div>
 
-        {/* Mobile Phone & Verification Code */}
-        <div className="p-3 rounded-2xl bg-gray-50/70 dark:bg-gray-800/50 border border-gray-200/80 dark:border-gray-700/60 space-y-2">
+        {/* Phone & OTP */}
+        <div className="p-3 rounded-2xl bg-[var(--af-auth-surface-muted)]/65 border border-[var(--af-auth-border)] space-y-2">
           <div className="flex items-center justify-between">
-            <label
-              htmlFor="register-phone"
-              className="text-xs font-bold text-gray-700 dark:text-gray-300 block cursor-pointer"
-            >
+            <label htmlFor="register-phone" className="text-xs font-semibold text-[var(--af-auth-text)]">
               {t('auth.phone', 'Mobile Phone Number')} *
             </label>
             {isOtpVerified && (
-              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+              <span className="text-[11px] font-semibold text-[#477a46] dark:text-[#a6d83e] flex items-center gap-1">
                 <CheckCircle2 size={13} /> {t('auth.verified', 'Verified')}
               </span>
             )}
           </div>
-
           <div className="flex items-center gap-2">
-            <div className="relative flex-1 group">
-              <Phone
-                size={14}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500"
-              />
+            <div className="relative flex-1">
+              <Phone size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]" />
               <input
                 id="register-phone"
                 type="tel"
                 name="phone"
                 value={form.phone}
                 onChange={handleChange}
-                className="input-field pl-9 h-10 bg-white dark:bg-gray-900/60 border-gray-200 dark:border-gray-700 text-xs sm:text-sm w-full rounded-xl"
+                className="af-auth-input pl-9 pr-3 h-10"
                 placeholder={t('auth.placeholderPhone', '+91 98765 43210')}
                 autoComplete="tel"
                 required
@@ -337,13 +266,7 @@ const Register: React.FC = () => {
               type="button"
               onClick={handleSendOtp}
               disabled={otpLoading || resendTimer > 0 || isOtpVerified}
-              className={`h-10 px-3.5 min-h-[40px] rounded-xl text-xs font-bold transition-all flex items-center justify-center whitespace-nowrap ${
-                isOtpVerified
-                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400 cursor-default'
-                  : resendTimer > 0
-                    ? 'bg-gray-100 dark:bg-gray-800 text-gray-400 cursor-not-allowed'
-                    : 'bg-primary-600 hover:bg-primary-700 text-white shadow-xs active:scale-[0.98]'
-              }`}
+              className="af-auth-btn-primary h-10 px-4 text-xs whitespace-nowrap disabled:opacity-55"
             >
               {otpLoading
                 ? t('common.loading', 'Sending...')
@@ -354,7 +277,6 @@ const Register: React.FC = () => {
                     : t('auth.sendCode', 'Send Code')}
             </button>
           </div>
-
           {(isOtpSent || isOtpVerified) && (
             <div className="flex items-center gap-2 pt-0.5">
               <input
@@ -365,7 +287,7 @@ const Register: React.FC = () => {
                 onChange={(e) => setOtp(e.target.value.replace(/[^\d]/g, ''))}
                 disabled={isOtpVerified}
                 aria-label="6-digit mobile verification code"
-                className="input-field h-9.5 px-3 bg-white dark:bg-gray-900/60 border-gray-200 dark:border-gray-700 text-xs font-mono font-bold tracking-widest text-center rounded-xl flex-1"
+                className="af-auth-input h-9 px-3 font-mono font-bold tracking-widest text-center flex-1"
                 placeholder={t('auth.enterCode', '6-digit code')}
               />
               {!isOtpVerified && (
@@ -373,7 +295,7 @@ const Register: React.FC = () => {
                   type="button"
                   onClick={handleVerifyOtp}
                   disabled={otpLoading || otp.length < 6}
-                  className="h-9.5 px-4 min-h-[38px] rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-xs transition-all active:scale-[0.98]"
+                  className="af-auth-btn-primary h-9 px-4 text-xs disabled:opacity-55"
                 >
                   {t('auth.verify', 'Verify')}
                 </button>
@@ -382,78 +304,60 @@ const Register: React.FC = () => {
           )}
         </div>
 
-        {/* Farm Name & Location */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {/* Optional Farm Context */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
-            <label
-              htmlFor="register-farm"
-              className="text-xs font-bold text-gray-700 dark:text-gray-300 ml-1 block cursor-pointer"
-            >
+            <label htmlFor="register-farm" className="text-xs font-semibold text-[var(--af-auth-text)] block">
               {t('auth.farmNameOptional', 'Farm Name (Optional)')}
             </label>
-            <div className="relative group">
-              <Wheat
-                size={14}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500"
-              />
+            <div className="relative">
+              <Wheat size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]" />
               <input
                 id="register-farm"
                 type="text"
                 name="farmName"
                 value={form.farmName}
                 onChange={handleChange}
-                className="input-field pl-9 h-10 bg-white/60 dark:bg-gray-900/40 border-gray-200 dark:border-white/10 hover:border-primary-400 text-xs sm:text-sm w-full rounded-xl"
-                placeholder={t('auth.placeholderFarm', 'Name of your agricultural estate')}
+                className="af-auth-input pl-9 pr-3 h-10"
+                placeholder={t('auth.placeholderFarm', 'Name of your farm')}
               />
             </div>
           </div>
 
           <div className="space-y-1">
-            <label
-              htmlFor="register-location"
-              className="text-xs font-bold text-gray-700 dark:text-gray-300 ml-1 block cursor-pointer"
-            >
+            <label htmlFor="register-location" className="text-xs font-semibold text-[var(--af-auth-text)] block">
               {t('auth.districtState', 'District / State')} ({t('auth.optional', 'Optional')})
             </label>
-            <div className="relative group">
-              <MapPin
-                size={14}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500"
-              />
+            <div className="relative">
+              <MapPin size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]" />
               <input
                 id="register-location"
                 type="text"
                 name="location"
                 value={form.location}
                 onChange={handleChange}
-                className="input-field pl-9 h-10 bg-white/60 dark:bg-gray-900/40 border-gray-200 dark:border-white/10 hover:border-primary-400 text-xs sm:text-sm w-full rounded-xl"
-                placeholder={t('auth.placeholderLocation', 'State, Country')}
+                className="af-auth-input pl-9 pr-3 h-10"
+                placeholder={t('auth.placeholderLocation', 'District, State')}
               />
             </div>
           </div>
         </div>
 
-        {/* Password & Confirm */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        {/* Passwords */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
-            <label
-              htmlFor="register-password"
-              className="text-xs font-bold text-gray-700 dark:text-gray-300 ml-1 block cursor-pointer"
-            >
+            <label htmlFor="register-password" className="text-xs font-semibold text-[var(--af-auth-text)] block">
               {t('auth.password', 'Password')} *
             </label>
-            <div className="relative group">
-              <Lock
-                size={14}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500"
-              />
+            <div className="relative">
+              <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]" />
               <input
                 id="register-password"
                 type={showPassword ? 'text' : 'password'}
                 name="password"
                 value={form.password}
                 onChange={handleChange}
-                className="input-field pl-9 h-10 bg-white/60 dark:bg-gray-900/40 border-gray-200 dark:border-white/10 hover:border-primary-400 text-xs sm:text-sm w-full rounded-xl"
+                className="af-auth-input pl-9 pr-3 h-10"
                 placeholder="••••••••"
                 autoComplete="new-password"
                 required
@@ -462,24 +366,18 @@ const Register: React.FC = () => {
           </div>
 
           <div className="space-y-1">
-            <label
-              htmlFor="register-confirm-password"
-              className="text-xs font-bold text-gray-700 dark:text-gray-300 ml-1 block cursor-pointer"
-            >
+            <label htmlFor="register-confirm-password" className="text-xs font-semibold text-[var(--af-auth-text)] block">
               {t('auth.confirmPassword', 'Confirm Password')} *
             </label>
-            <div className="relative group">
-              <Lock
-                size={14}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-primary-500"
-              />
+            <div className="relative">
+              <Lock size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]" />
               <input
                 id="register-confirm-password"
                 type={showPassword ? 'text' : 'password'}
                 name="confirmPassword"
                 value={form.confirmPassword}
                 onChange={handleChange}
-                className="input-field pl-9 h-10 bg-white/60 dark:bg-gray-900/40 border-gray-200 dark:border-white/10 hover:border-primary-400 text-xs sm:text-sm w-full rounded-xl"
+                className="af-auth-input pl-9 pr-3 h-10"
                 placeholder="••••••••"
                 autoComplete="new-password"
                 required
@@ -488,53 +386,54 @@ const Register: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center justify-end px-1">
+        <div className="flex justify-end">
           <button
             type="button"
             onClick={() => setShowPassword(!showPassword)}
             aria-label={showPassword ? t('auth.hidePassword', 'Hide password') : t('auth.showPassword', 'Show password')}
             aria-pressed={showPassword}
-            className="text-xs text-primary-600 dark:text-primary-400 font-semibold hover:underline flex items-center"
+            className="text-xs font-semibold af-auth-link hover:underline"
           >
             {showPassword ? t('auth.hidePassword', 'Hide Password') : t('auth.showPassword', 'Show Password')}
           </button>
         </div>
 
-        {/* Submit */}
         <button
           id="register-submit-btn"
           type="submit"
           disabled={isLoading}
-          className="btn-primary w-full h-10 sm:h-10.5 text-xs sm:text-sm font-bold uppercase tracking-wider shadow-md shadow-primary-500/15 mt-1 active:scale-[0.99] transition-all flex items-center justify-center gap-2"
+          className="af-auth-btn-primary w-full h-11 text-sm flex items-center justify-center gap-2 disabled:opacity-60"
         >
           {isLoading ? (
             <>
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
               <span>{t('auth.creatingAccount', 'Creating account...')}</span>
             </>
           ) : (
-            <span>{t('auth.createAccount', 'Create Account')}</span>
+            <>
+              <UserPlus size={16} />
+              <span>{t('auth.createAccount', 'Create Account')}</span>
+            </>
           )}
         </button>
       </form>
 
-      {/* Google Sign Up */}
-      <div className="mt-3.5">
-        <div className="relative flex items-center gap-4 mb-2.5">
-          <div className="flex-1 h-px bg-gray-200 dark:bg-white/10" />
-          <span className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold leading-none">
+      <div className="mt-4">
+        <div className="relative flex items-center gap-3 mb-3">
+          <div className="flex-1 h-px bg-[var(--af-auth-border)]" />
+          <span className="text-[10px] text-[var(--af-auth-muted)] uppercase tracking-wider font-medium">
             {t('auth.orContinueWith', 'or continue with')}
           </span>
-          <div className="flex-1 h-px bg-gray-200 dark:bg-white/10" />
+          <div className="flex-1 h-px bg-[var(--af-auth-border)]" />
         </div>
         <button
           type="button"
           onClick={handleGoogleSignup}
           disabled={!!socialLoading || isLoading}
-          className="w-full flex items-center justify-center gap-2 h-10 border border-gray-200 dark:border-gray-700 rounded-xl bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-750 text-gray-700 dark:text-gray-200 font-semibold text-xs shadow-xs hover:shadow-sm transition-all active:scale-[0.99]"
+          className="af-auth-btn-secondary w-full h-10 text-xs flex items-center justify-center gap-2 disabled:opacity-60"
         >
           {socialLoading === 'google' ? (
-            <div className="w-4 h-4 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+            <div className="w-4 h-4 border-2 border-[#477a46] border-t-transparent rounded-full animate-spin" />
           ) : (
             <GoogleIcon />
           )}
@@ -542,13 +441,12 @@ const Register: React.FC = () => {
         </button>
       </div>
 
-      {/* Footer */}
-      <p className="mt-3 text-center text-xs text-gray-500 dark:text-gray-400">
+      <p className="mt-4 text-center text-xs text-[var(--af-auth-muted)]">
         {t('auth.hasAccount', 'Already have an account?')}{' '}
         <Link
           id="register-signin-link"
           to="/login"
-          className="text-primary-600 dark:text-primary-400 font-bold hover:underline ml-1"
+          className="af-auth-link font-semibold hover:underline ml-1"
         >
           {t('auth.login', 'Sign In')}
         </Link>

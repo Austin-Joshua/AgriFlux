@@ -1,532 +1,402 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import axios from 'axios';
 import {
   Calendar,
-  Clock,
-  MessageSquare,
-  User,
-  Video,
   CheckCircle,
-  ShieldCheck,
+  Clock,
+  Loader2,
+  MapPin,
   PhoneCall,
+  RefreshCw,
+  ShieldCheck,
+  User,
 } from 'lucide-react';
-import axios from 'axios';
 import { toast } from 'react-toastify';
-import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../config';
 import SEO from '../components/SEO';
+import { formatLocalizedDate } from '../utils/localeFormat';
 
-interface Expert {
+interface LiveExpert {
   id: string;
   name: string;
   specialization: string;
+  location: string;
   expertise: string;
-  avatar: string;
-  rating: number;
 }
 
-const experts: Expert[] = [
-  {
-    id: 'exp1',
-    name: 'Dr. Ramesh Chandra',
-    specialization: 'Soil Science',
-    expertise: 'Soil nutrient management and land reclamation.',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Ramesh',
-    rating: 4.9,
-  },
-  {
-    id: 'exp2',
-    name: 'Dr. Priya Sharma',
-    specialization: 'Crop Pathology',
-    expertise: 'Pest control and disease prevention in cereals.',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Priya',
-    rating: 4.7,
-  },
-  {
-    id: 'exp3',
-    name: 'Er. Suresh Patel',
-    specialization: 'Irrigation Engineering',
-    expertise: 'Drip and sprinkler system design and optimization.',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Suresh',
-    rating: 4.8,
-  },
-  {
-    id: 'exp4',
-    name: 'Dr. Anjali Verma',
-    specialization: 'Sustainable Farming',
-    expertise: 'Organic farming and climate-resilient crop switching.',
-    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Anjali',
-    rating: 4.9,
-  },
-];
+interface BookingRow {
+  _id: string;
+  expertName?: string;
+  specialization?: string;
+  date?: string;
+  time?: string;
+  status?: string;
+}
 
 const BookConsultation: React.FC = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { user, token } = useAuth();
 
-  const [step, setStep] = useState(1);
-  const [selectedExpert, setSelectedExpert] = useState<Expert | null>(null);
+  const [experts, setExperts] = useState<LiveExpert[]>([]);
+  const [loadingExperts, setLoadingExperts] = useState(true);
+  const [expertsError, setExpertsError] = useState<string | null>(null);
+  const [selectedExpert, setSelectedExpert] = useState<LiveExpert | null>(null);
+
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
   const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
+  const [myBookings, setMyBookings] = useState<BookingRow[]>([]);
+
+  const loadData = React.useCallback(async () => {
+    if (!token) {
+      setLoadingExperts(false);
+      return;
+    }
+    setLoadingExperts(true);
+    setExpertsError(null);
+    const headers = { Authorization: `Bearer ${token}` };
+    try {
+      const [expRes, bookRes] = await Promise.allSettled([
+        axios.get(`${API_URL}/consultations/experts`, { headers, timeout: 8000 }),
+        axios.get(`${API_URL}/consultations/my-bookings`, { headers, timeout: 8000 }),
+      ]);
+      if (expRes.status === 'fulfilled') {
+        const list = Array.isArray(expRes.value.data?.data) ? expRes.value.data.data : [];
+        setExperts(list);
+      } else {
+        setExperts([]);
+        setExpertsError(
+          t(
+            'consultationPage.expertsLoadError',
+            'Could not load the live agronomist directory right now.'
+          )
+        );
+      }
+      if (bookRes.status === 'fulfilled' && Array.isArray(bookRes.value.data?.data)) {
+        setMyBookings(bookRes.value.data.data);
+      }
+    } finally {
+      setLoadingExperts(false);
+    }
+  }, [token, t]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedExpert) return;
-
-    setLoading(true);
+    if (query.trim().length < 10) {
+      setBookingError(
+        t('consultationPage.errQueryLen', 'Please describe your issue in at least 10 characters.')
+      );
+      return;
+    }
+    setSubmitting(true);
+    setBookingError(null);
     try {
-      // Simulated API delay for smooth UX feedback
-      await new Promise((r) => setTimeout(r, 600));
-
-      const newBooking = {
-        _id: 'booking-' + Date.now(),
-        userId: {
-          name: user?.name || 'Ravi Kumar',
-          farmName: user?.farmName || 'Green Valley Farm',
-          location: user?.location || 'Karnataka, India',
+      const res = await axios.post(
+        `${API_URL}/consultations/book`,
+        {
+          expertId: selectedExpert.id,
+          expertName: selectedExpert.name,
+          specialization: selectedExpert.specialization,
+          date,
+          time,
+          query: query.trim(),
+          userId: user?.id,
         },
-        expertId: selectedExpert.id,
-        expertName: selectedExpert.name,
-        specialization: selectedExpert.specialization,
-        date,
-        time,
-        query,
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-      };
-
-      // Always save to local store so Agronomist portal reflects it immediately
-      const existing = JSON.parse(localStorage.getItem('agriflux_local_consultations') || '[]');
-      existing.unshift(newBooking);
-      localStorage.setItem('agriflux_local_consultations', JSON.stringify(existing));
-
-      // Also dispatch to API backend if available
-      try {
-        await axios.post(
-          `${API_URL}/consultations/book`,
-          {
-            expertId: selectedExpert.id,
-            expertName: selectedExpert.name,
-            specialization: selectedExpert.specialization,
-            date,
-            time,
-            query,
-            userId: user?.id,
-          },
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-      } catch {
-        // Backend offline/demo fallback handled
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 10000,
+        }
+      );
+      if (res.data?.success !== false) {
+        setSubmitted(true);
+        toast.success(t('consultationPage.successToast', 'Consultation request submitted.'));
+      } else {
+        throw new Error(res.data?.message || 'Request could not be confirmed.');
       }
-
-      setSubmitted(true);
-      toast.success('Consultation booked successfully!');
-      setTimeout(() => navigate('/dashboard'), 4000);
-    } catch {
-      toast.error('Failed to book consultation. Please try again.');
+    } catch (err: unknown) {
+      const msg = axios.isAxiosError(err)
+        ? err.response?.data?.message ||
+          t(
+            'consultationPage.serviceUnavailable',
+            'Live consultation booking service is unavailable. Please try again later.'
+          )
+        : t('consultationPage.serviceUnavailable', 'Failed to submit consultation request.');
+      setBookingError(msg);
+      toast.error(msg);
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
   if (submitted) {
     return (
-      <motion.div
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="flex flex-col items-center justify-center min-h-[70vh] text-center px-4"
-      >
-        <SEO title={t('consultation.bookingConfirmed')} />
-        <div className="w-24 h-24 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center text-primary-600 mb-6 shadow-glow-green">
-          <CheckCircle size={56} />
+      <div className="af-dash max-w-xl mx-auto py-12 text-center space-y-5">
+        <SEO title={`${t('consultationPage.confirmedTitle', 'Request Submitted')} — AgriFlux`} />
+        <div
+          className="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center"
+          style={{ backgroundColor: 'var(--af-emerald-soft)', color: 'var(--af-emerald)' }}
+        >
+          <CheckCircle size={32} />
         </div>
-        <h1 className="text-4xl font-black text-gray-900 dark:text-white mb-4">
-          {t('consultation.consultationBooked')}
+        <h1 className="page-header">
+          {t('consultationPage.confirmedTitle', 'Consultation Request Submitted')}
         </h1>
-        <div className="max-w-lg bg-gray-50 dark:bg-gray-800/50 p-8 rounded-3xl border border-gray-100 dark:border-gray-700 shadow-xl">
-          <p className="text-gray-600 dark:text-gray-400 mb-6 text-lg leading-relaxed">
-            {t('consultation.scheduledFor', 'Your 1-to-1 video call with {{expert}} has been scheduled for {{date}} at {{time}}.', {
-              expert: selectedExpert?.name,
-              date,
-              time,
-            })}
-          </p>
-          <div className="flex items-center justify-center gap-2 text-primary-500 font-bold text-sm bg-primary-50 dark:bg-primary-900/20 py-3 rounded-xl">
-            <Video size={18} />
-            {t('consultation.whatsappSent')}
-          </div>
-        </div>
-        <button onClick={() => navigate('/dashboard')} className="btn-primary mt-10 px-12 py-4">
-          {t('consultation.backToDashboard')}
+        <p className="text-sm text-[var(--af-text-secondary)]">
+          {t(
+            'consultationPage.confirmedDesc',
+            'Your request with {{expert}} for {{date}} at {{time}} is recorded in-app with pending status. External SMS/WhatsApp reminders are not configured.',
+            { expert: selectedExpert?.name, date, time }
+          )}
+        </p>
+        <button
+          type="button"
+          onClick={() => navigate('/dashboard')}
+          className="af-btn-primary px-6 py-2.5 rounded-xl text-xs"
+        >
+          {t('consultationPage.backDashboard', 'Back to Dashboard')}
         </button>
-      </motion.div>
+      </div>
     );
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8 pb-10 px-4 animate-fade-in">
-      <SEO title={t('nav.bookConsultation')} />
+    <div className="af-dash space-y-6">
+      <SEO
+        title={`${t('consultationPage.title', 'Expert Consultation')} — AgriFlux`}
+        description="Connect with verified registered agronomists on AgriFlux."
+      />
 
-      {/* Header — Standardized */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="page-header flex items-center gap-3">
-            <PhoneCall className="text-primary-600 dark:text-primary-400" />
-            {t('nav.bookConsultation')}
+          <h1 className="page-header flex items-center gap-2.5">
+            <PhoneCall size={24} style={{ color: 'var(--af-heading-secondary)' }} />
+            <span>{t('consultationPage.title', 'Expert Consultation')}</span>
           </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm font-medium">
-            {t('consultation.subtitle')}
+          <p className="text-sm text-[var(--af-text-secondary)] mt-1">
+            {t(
+              'consultationPage.subtitle',
+              'Book requests strictly with live registered agronomist accounts. No placeholder or fictional doctors are displayed.'
+            )}
           </p>
         </div>
-        <div className="hidden lg:flex items-center gap-2 px-4 py-2 bg-primary-50 dark:bg-primary-900/20 rounded-xl border border-primary-100 dark:border-primary-800/50">
-          <ShieldCheck size={18} className="text-primary-600" />
-          <span className="text-xs font-bold text-primary-700 dark:text-primary-400">
-            {t('consultation.verifiedNetwork')}
+        <button
+          type="button"
+          disabled={loadingExperts}
+          onClick={() => void loadData()}
+          title={t('common.refresh', 'Refresh')}
+          aria-label={t('common.refresh', 'Refresh')}
+          className="af-btn-ghost h-9 w-9 rounded-full flex items-center justify-center shrink-0 self-start sm:self-auto disabled:opacity-50"
+        >
+          <RefreshCw size={15} className={loadingExperts ? 'animate-spin' : ''} />
+        </button>
+      </div>
+
+      {/* Live Agronomist Directory */}
+      <section className="af-panel p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="section-header text-base text-[var(--af-heading-primary)] flex items-center gap-2">
+            <ShieldCheck size={17} style={{ color: 'var(--af-emerald)' }} />
+            <span>{t('consultationPage.liveDirectory', 'Registered Live Agronomists')}</span>
+          </h2>
+          <span className="af-mono text-xs text-[var(--af-text-muted)]">
+            {t('consultationPage.expertCount', '{{count}} live account(s)', {
+              count: experts.length,
+            })}
           </span>
         </div>
-      </div>
 
-      {/* Custom Progress Stepper */}
-      <div className="flex justify-between items-center max-w-xl mx-auto mb-10 relative">
-        <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-gray-200 dark:bg-gray-700 -translate-y-1/2 z-0" />
-        <div
-          className="absolute top-1/2 left-0 h-0.5 bg-primary-500 -translate-y-1/2 z-0 transition-all duration-300"
-          style={{ width: `${((step - 1) / 2) * 100}%` }}
-        />
-        {[
-          { number: 1, label: t('consultation.selectExpert') },
-          { number: 2, label: t('consultation.scheduleQuery') },
-          { number: 3, label: t('consultation.reviewConfirm') },
-        ].map((s) => (
-          <div key={s.number} className="relative z-10 flex flex-col items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (
-                  s.number < step ||
-                  (s.number === 2 && selectedExpert) ||
-                  (s.number === 3 && selectedExpert && date && time && query.trim())
-                ) {
-                  setStep(s.number);
-                }
-              }}
-              className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all duration-300 border-2
-                                ${
-                                  step === s.number
-                                    ? 'bg-primary-600 border-primary-600 text-white shadow-glow-green scale-110'
-                                    : step > s.number
-                                      ? 'bg-primary-100 dark:bg-primary-900 border-primary-500 text-primary-700 dark:text-primary-300'
-                                      : 'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-500'
-                                }`}
-            >
-              {s.number}
-            </button>
-            <span
-              className={`text-[10px] font-black uppercase tracking-wider ${step === s.number ? 'text-primary-600 dark:text-primary-400 font-extrabold' : 'text-gray-400'}`}
-            >
-              {s.label}
-            </span>
-          </div>
-        ))}
-      </div>
-
-      <form onSubmit={handleSubmit} className="items-start">
-        {/* STEP 1: Select Expert */}
-        {step === 1 && (
-          <div className="max-w-4xl mx-auto space-y-6">
-            <div className="card space-y-6 shadow-2xl relative overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-b from-primary-500/5 to-transparent opacity-50 pointer-events-none" />
-              <h3 className="section-header flex items-center gap-3">
-                <User size={20} className="text-primary-500" /> {t('consultation.selectExpert')}
-              </h3>
-              <p className="text-xs text-gray-500 -mt-3">
-                {t('consultation.chooseExpertDesc')}
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {experts.map((expert) => (
-                  <motion.div
-                    key={expert.id}
-                    whileHover={{ y: -4 }}
-                    onClick={() => setSelectedExpert(expert)}
-                    className={`p-5 rounded-3xl border-2 transition-all cursor-pointer group relative overflow-hidden flex flex-col justify-between ${selectedExpert?.id === expert.id ? 'border-primary-500 bg-primary-50/40 dark:bg-primary-900/10 shadow-lg' : 'border-gray-100 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700 bg-white/50 dark:bg-transparent'}`}
-                  >
-                    <div className="flex items-start gap-4">
-                      <div className="relative">
-                        <img
-                          src={expert.avatar}
-                          alt={expert.name}
-                          className="w-14 h-14 rounded-2xl bg-white dark:bg-gray-800 shadow-sm border border-gray-100 dark:border-gray-700 group-hover:scale-105 transition-transform"
-                        />
-                        {selectedExpert?.id === expert.id && (
-                          <div className="absolute -top-1 -right-1 w-5 h-5 bg-primary-500 rounded-full border-2 border-white dark:border-gray-900 flex items-center justify-center">
-                            <CheckCircle size={10} className="text-white" />
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <p className="text-sm font-black text-gray-900 dark:text-white group-hover:text-primary-600 transition-colors uppercase tracking-tight">
-                          {expert.name}
-                        </p>
-                        <p className="text-[10px] text-primary-600 font-bold uppercase tracking-widest mt-0.5">
-                          {expert.specialization}
-                        </p>
-                        <div className="mt-2 flex items-center gap-1.5">
-                          <div className="flex items-center gap-0.5">
-                            {[...Array(5)].map((_, i) => (
-                              <div
-                                key={i}
-                                className={`w-1.5 h-1.5 rounded-full ${i < Math.floor(expert.rating) ? 'bg-primary-500' : 'bg-gray-200'}`}
-                              />
-                            ))}
-                          </div>
-                          <span className="text-[10px] font-black text-gray-400">
-                            {expert.rating}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-800">
-                      <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed font-semibold italic">
-                        "{expert.expertise}"
-                      </p>
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            </div>
-            <div className="flex justify-end pt-4">
-              <button
-                type="button"
-                disabled={!selectedExpert}
-                onClick={() => setStep(2)}
-                className="btn-primary px-8 py-3.5 flex items-center gap-2 text-sm font-bold uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {t('common.nextStep')}
-              </button>
-            </div>
+        {expertsError && (
+          <div
+            role="alert"
+            className="p-3 rounded-xl border text-xs font-semibold"
+            style={{
+              backgroundColor: 'var(--af-burgundy-soft)',
+              borderColor: 'var(--af-burgundy-highlight)',
+            }}
+          >
+            {expertsError}
           </div>
         )}
 
-        {/* STEP 2: Session Details */}
-        {step === 2 && (
-          <div className="max-w-4xl mx-auto space-y-6">
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="card !p-8 space-y-8 shadow-2xl relative overflow-hidden"
-            >
-              <div className="absolute top-0 right-0 w-32 h-32 bg-primary-500/5 blur-3xl -mr-16 -mt-16" />
-              <h3 className="section-header flex items-center gap-3">
-                <MessageSquare size={20} className="text-primary-500" /> {t('consultation.sessionDetails')}
-              </h3>
-
-              <div className="space-y-6">
-                <div className="space-y-2">
-                  <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">
-                    {t('consultation.describeQuery')}
-                  </label>
-                  <textarea
-                    className="input-field min-h-[100px] resize-y text-sm bg-gray-50/50 dark:bg-gray-800/30"
-                    placeholder={t('consultation.queryPlaceholder')}
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    required
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1 flex items-center gap-2">
-                      <Calendar size={14} /> {t('consultation.preferredDate')}
-                    </label>
-                    <input
-                      type="date"
-                      className="input-field"
-                      min={new Date().toISOString().split('T')[0]}
-                      value={date}
-                      onChange={(e) => setDate(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1 flex items-center gap-2">
-                      <Clock size={14} /> {t('consultation.preferredTimeSlot')}
-                    </label>
-                    <input
-                      type="time"
-                      className="input-field"
-                      value={time}
-                      onChange={(e) => setTime(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-            <div className="flex justify-between pt-4">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="btn-outline px-8 py-3.5 text-sm font-bold uppercase tracking-widest"
-              >
-                {t('common.back')}
-              </button>
-              <button
-                type="button"
-                disabled={!date || !time || !query.trim()}
-                onClick={() => setStep(3)}
-                className="btn-primary px-8 py-3.5 flex items-center gap-2 text-sm font-bold uppercase tracking-widest disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {t('common.nextStep')}
-              </button>
-            </div>
+        {loadingExperts ? (
+          <div className="py-10 flex items-center justify-center gap-2 text-xs text-[var(--af-text-muted)]">
+            <Loader2 size={16} className="animate-spin" />
+            <span>{t('consultationPage.loadingExperts', 'Loading live agronomists…')}</span>
           </div>
-        )}
-
-        {/* STEP 3: Mode & Review Confirmation */}
-        {step === 3 && (
-          <div className="max-w-4xl mx-auto space-y-6">
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="space-y-6"
-            >
-              {/* Summary of Selection */}
-              <div className="card p-6 border border-primary-500/20 bg-primary-50/10 dark:bg-primary-900/5 space-y-4">
-                <h4 className="text-xs font-black text-primary-600 dark:text-primary-400 uppercase tracking-widest">
-                  {t('consultation.selectedDetails')}
-                </h4>
-                <div className="flex gap-4 items-center">
-                  <img
-                    src={selectedExpert?.avatar}
-                    alt={selectedExpert?.name}
-                    className="w-14 h-14 rounded-2xl bg-white dark:bg-gray-800 border"
-                  />
-                  <div>
-                    <p className="font-black text-gray-900 dark:text-white uppercase text-sm">
-                      {selectedExpert?.name}
-                    </p>
-                    <p className="text-xs text-primary-600 font-bold uppercase tracking-wider">
-                      {selectedExpert?.specialization}
-                    </p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4 text-sm pt-2 border-t dark:border-gray-800">
-                  <div>
-                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-wider block">
-                      {t('consultation.scheduledDate')}
-                    </span>
-                    <span className="font-bold text-gray-800 dark:text-gray-200">{date}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-wider block">
-                      {t('consultation.timeSlot')}
-                    </span>
-                    <span className="font-bold text-gray-800 dark:text-gray-200">{time}</span>
-                  </div>
-                </div>
-                <div className="pt-2">
-                  <span className="text-[10px] font-black text-gray-400 uppercase tracking-wider block">
-                    {t('consultation.yourQuery')}
-                  </span>
-                  <p className="text-sm text-gray-700 dark:text-gray-300 font-medium italic mt-1 bg-white/40 dark:bg-gray-900/30 p-3 rounded-xl">
-                    "{query}"
-                  </p>
-                </div>
-              </div>
-
-              {/* Mode Selection */}
-              <div className="card !p-8 space-y-6 shadow-xl border-b-4 border-primary-500">
-                <div className="flex items-center justify-between">
-                  <h3 className="section-header flex items-center gap-3">
-                    <Video size={20} className="text-primary-500" /> {t('consultation.modeOfConsultation')}
-                  </h3>
-                  <span className="text-[10px] font-black uppercase tracking-widest text-primary-600 bg-primary-100 dark:bg-primary-900/30 px-3 py-1 rounded-full">
-                    {t('consultation.includedInPremium')}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="p-5 rounded-3xl border-2 border-primary-500 bg-primary-50/30 dark:bg-primary-900/10 flex items-center gap-4 transition-all hover:shadow-lg">
-                    <div className="w-14 h-14 bg-primary-100 dark:bg-primary-900/30 rounded-2xl flex items-center justify-center text-primary-600 ring-4 ring-primary-500/10">
-                      <Video size={24} />
-                    </div>
-                    <div>
-                      <p className="font-black text-gray-900 dark:text-white uppercase tracking-tight">
-                        {t('consultation.videoCall')}
-                      </p>
-                      <p className="text-xs text-gray-500 font-medium">
-                        {t('consultation.sessionDuration')}
-                      </p>
-                    </div>
-                    <CheckCircle size={24} className="ml-auto text-primary-500" />
-                  </div>
-                  <div className="p-5 rounded-3xl border-2 border-transparent bg-gray-50 dark:bg-gray-800/50 flex items-center gap-4 opacity-70 grayscale cursor-not-allowed">
-                    <div className="w-14 h-14 bg-gray-100 dark:bg-gray-700 rounded-2xl flex items-center justify-center text-gray-400">
-                      <User size={24} />
-                    </div>
-                    <div>
-                      <p className="font-black text-gray-900 dark:text-white uppercase tracking-tight">
-                        {t('consultation.onSiteVisit')}
-                      </p>
-                      <p className="text-xs text-gray-500 font-medium">
-                        {t('consultation.comingSoon')}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Fee and Submit */}
-              <div className="card bg-gray-900 dark:bg-white text-white dark:text-gray-900 !p-6 space-y-4 shadow-3xl">
-                <div className="flex justify-between items-center text-xs font-bold uppercase tracking-widest opacity-70">
-                  <span>{t('consultation.fee')}</span>
-                  <span className="line-through text-red-400">₹499</span>
-                </div>
-                <div className="flex justify-between items-end">
-                  <span className="text-sm font-black">{t('consultation.totalAmount')}</span>
-                  <span className="text-3xl font-black text-primary-400 dark:text-primary-600">
-                    {t('consultation.free')}
-                  </span>
-                </div>
-                <p className="text-[10px] opacity-60 font-medium text-gray-300 dark:text-gray-600">
-                  {t('consultation.limitedOffer')}
-                </p>
+        ) : experts.length === 0 ? (
+          <div className="af-tile p-8 text-center space-y-2">
+            <User className="mx-auto text-[var(--af-text-muted)]" size={28} />
+            <p className="text-sm font-bold text-[var(--af-text)]">
+              {t('consultationPage.noExpertsTitle', 'No verified agronomists are currently registered')}
+            </p>
+            <p className="text-xs text-[var(--af-text-secondary)] max-w-lg mx-auto leading-relaxed">
+              {t(
+                'consultationPage.noExpertsDesc',
+                'AgriFlux never displays fabricated doctor names, cartoon avatars, phone numbers, or star ratings. Real registered agronomist accounts will appear here automatically.'
+              )}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {experts.map((exp) => {
+              const active = selectedExpert?.id === exp.id;
+              return (
                 <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-4 bg-primary-600 hover:bg-primary-500 text-white rounded-2xl text-sm font-black tracking-widest shadow-xl shadow-primary-500/20 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed transition-all mt-4"
+                  key={exp.id}
+                  type="button"
+                  onClick={() => setSelectedExpert(exp)}
+                  className={`p-4 rounded-xl border text-left space-y-2 transition-colors ${
+                    active ? 'af-selectable-active' : 'af-selectable'
+                  }`}
                 >
-                  {loading ? (
-                    <div className="flex items-center justify-center gap-3">
-                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>{t('common.processing')}</span>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-sm text-[var(--af-text)] truncate">{exp.name}</p>
+                      <p className="text-xs font-medium" style={{ color: 'var(--af-gold)' }}>
+                        {exp.specialization}
+                      </p>
                     </div>
-                  ) : (
-                    t('consultation.confirmBooking')
+                    <span className="af-badge-gold px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase shrink-0">
+                      {t('consultationPage.liveBadge', 'Live Account')}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--af-text-secondary)] leading-relaxed">
+                    {exp.expertise}
+                  </p>
+                  {exp.location && (
+                    <p className="text-[11px] text-[var(--af-text-muted)] flex items-center gap-1">
+                      <MapPin size={12} /> {exp.location}
+                    </p>
                   )}
                 </button>
-              </div>
-            </motion.div>
-            <div className="flex justify-start pt-4">
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="btn-outline px-8 py-3.5 text-sm font-bold uppercase tracking-widest"
-              >
-                {t('common.back')}
-              </button>
-            </div>
+              );
+            })}
           </div>
         )}
-      </form>
+      </section>
+
+      {/* Request Form (only active when a real agronomist is selected) */}
+      {selectedExpert && (
+        <form onSubmit={handleSubmit} className="af-panel p-5 space-y-4 text-xs">
+          <h2 className="section-header text-base text-[var(--af-heading-primary)]">
+            {t('consultationPage.requestWith', 'Request Session with {{name}}', {
+              name: selectedExpert.name,
+            })}
+          </h2>
+
+          {bookingError && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl border font-semibold"
+              style={{
+                backgroundColor: 'var(--af-burgundy-soft)',
+                borderColor: 'var(--af-burgundy-highlight)',
+              }}
+            >
+              {bookingError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label className="space-y-1">
+              <span className="font-semibold flex items-center gap-1.5">
+                <Calendar size={13} /> {t('consultationPage.preferredDate', 'Preferred Date')}
+              </span>
+              <input
+                type="date"
+                required
+                min={new Date().toISOString().slice(0, 10)}
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="af-input w-full px-3 py-2"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="font-semibold flex items-center gap-1.5">
+                <Clock size={13} /> {t('consultationPage.preferredTime', 'Preferred Time')}
+              </span>
+              <input
+                type="time"
+                required
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                className="af-input w-full px-3 py-2"
+              />
+            </label>
+          </div>
+
+          <label className="block space-y-1">
+            <span className="font-semibold">
+              {t('consultationPage.issueLabel', 'Describe your crop or field question')}
+            </span>
+            <textarea
+              required
+              rows={3}
+              maxLength={500}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t(
+                'consultationPage.issuePlaceholder',
+                'Share crop variety, observed symptoms, recent weather, or soil findings (min 10 chars)…'
+              )}
+              className="af-input w-full p-3"
+            />
+          </label>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="af-btn-primary px-5 py-2.5 rounded-xl inline-flex items-center gap-2 disabled:opacity-50"
+          >
+            {submitting && <Loader2 size={14} className="animate-spin" />}
+            <span>
+              {submitting
+                ? t('consultationPage.submitting', 'Submitting…')
+                : t('consultationPage.submitBtn', 'Submit Request')}
+            </span>
+          </button>
+        </form>
+      )}
+
+      {/* Existing Real Bookings */}
+      <section className="af-panel p-5 space-y-3">
+        <h2 className="section-header text-base text-[var(--af-heading-primary)]">
+          {t('consultationPage.myBookings', 'My Consultation Requests')}
+        </h2>
+        {myBookings.length === 0 ? (
+          <p className="text-xs text-[var(--af-text-muted)]">
+            {t('consultationPage.noBookings', 'No consultation requests recorded yet.')}
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {myBookings.map((b) => (
+              <div key={b._id} className="af-tile p-3.5 text-xs flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-bold text-[var(--af-text)]">{b.expertName || 'Agronomist'}</p>
+                  <p className="text-[11px] text-[var(--af-text-secondary)] af-mono">
+                    {formatLocalizedDate(b.date, i18n.language)} · {b.time || '—'}
+                  </p>
+                </div>
+                <span className="af-badge-gold px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase">
+                  {b.status || 'pending'}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 };

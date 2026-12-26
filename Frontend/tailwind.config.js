@@ -5,8 +5,9 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['Inter', 'system-ui', 'sans-serif'],
-                display: ['Outfit', 'Inter', 'sans-serif'],
+                sans: ['DM Sans', 'system-ui', '-apple-system', 'sans-serif'],
+                display: ['Manrope', 'DM Sans', 'system-ui', 'sans-serif'],
+                mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
             },
             colors: {
                 // AgriFlux design system — green & earth tones

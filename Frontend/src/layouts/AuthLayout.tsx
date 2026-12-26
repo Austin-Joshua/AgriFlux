@@ -1,248 +1,211 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { useLocation, Outlet, Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react';
-import logo from '../assets/logo-icon.png';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, Outlet, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Globe, Moon, Sun } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useTheme } from '../context/ThemeContext';
+import logo from '../assets/logo-icon.png';
+import '../styles/auth.css';
 
 const LANGUAGES = [
-  { code: 'en', label: 'English', flag: '🇬🇧' },
-  { code: 'hi', label: 'हिंदी', flag: '🇮🇳' },
-  { code: 'ta', label: 'தமிழ்', flag: '🇮🇳' },
-  { code: 'te', label: 'తెలుగు', flag: '🇮🇳' },
-  { code: 'kn', label: 'ಕನ್ನಡ', flag: '🇮🇳' },
-  { code: 'ml', label: 'മലയാളം', flag: '🇮🇳' },
+  { code: 'en', label: 'English' },
+  { code: 'hi', label: 'हिंदी' },
+  { code: 'ta', label: 'தமிழ்' },
+  { code: 'te', label: 'తెలుగు' },
+  { code: 'kn', label: 'ಕನ್ನಡ' },
+  { code: 'ml', label: 'മലയാളം' },
 ];
+
+const SLIDE_EASE = [0.22, 1, 0.36, 1] as const;
 
 const AuthLayout: React.FC = () => {
   const location = useLocation();
-  const { t, i18n } = useTranslation();
-  const isLogin = location.pathname === '/login';
+  const { i18n } = useTranslation();
+  const { theme, toggleTheme } = useTheme();
+  const isRegister = location.pathname === '/register';
+  const isForgot = location.pathname === '/forgot-password';
+  const panelOnLeft = !isRegister;
+
+  const [isDesktop, setIsDesktop] = useState(
+    () => (typeof window !== 'undefined' ? window.innerWidth >= 1024 : true)
+  );
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
 
-  const currentLang = LANGUAGES.find((l) => l.code === i18n.language) || LANGUAGES[0];
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
+    const onOutside = (e: MouseEvent) => {
       if (langRef.current && !langRef.current.contains(e.target as Node)) {
         setLangOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClick);
-    return () => document.removeEventListener('mousedown', handleClick);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLangOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('keydown', onKey);
+    };
   }, []);
 
+  const panelCopy = isRegister
+    ? {
+        key: 'register-copy',
+        title: 'Start managing every acre with clarity.',
+        body: 'Create your AgriFlux account for field mapping, leaf disease screening, weather context, and advisory tools.',
+      }
+    : isForgot
+      ? {
+          key: 'forgot-copy',
+          title: 'Restore access without losing momentum.',
+          body: 'Enter your registered email address and we will send a secure link to help you regain access to your AgriFlux account.',
+        }
+      : {
+          key: 'login-copy',
+          title: 'Welcome back to your living fields.',
+          body: 'Sign in to review field conditions, satellite crop context, weather insights, and scheduled operations.',
+        };
+
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-3 sm:p-6 py-6 sm:py-10 bg-gray-50 dark:bg-gray-900 transition-colors duration-300 overflow-x-hidden overflow-y-auto relative font-sans">
-      {/* Floating Language Switcher for Auth Pages */}
-      <div ref={langRef} className="absolute top-4 right-4 sm:top-6 sm:right-6 z-50">
+    <div className="af-auth relative min-h-screen w-full grid grid-cols-1 lg:grid-cols-12">
+      {/* Top Floating Controls — Language Icon + Theme Icon */}
+      <div className="fixed top-4 right-4 sm:top-5 sm:right-6 z-[120] flex items-center gap-2">
+        <div ref={langRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setLangOpen((v) => !v)}
+            aria-label="Change language"
+            aria-expanded={langOpen}
+            aria-haspopup="menu"
+            title="Change language"
+            className="af-auth-icon-btn h-9 w-9 flex items-center justify-center"
+          >
+            <Globe size={16} />
+          </button>
+          {langOpen && (
+            <div
+              role="menu"
+              aria-label="Select language"
+              className="af-auth-dropdown absolute right-0 top-full mt-2 w-48 rounded-2xl p-1.5 z-[130]"
+            >
+              {LANGUAGES.map((lang) => (
+                <button
+                  key={lang.code}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    i18n.changeLanguage(lang.code);
+                    setLangOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-medium transition-colors ${
+                    i18n.language === lang.code
+                      ? 'bg-[var(--af-auth-botanical)] text-[var(--af-auth-text)] font-semibold'
+                      : 'text-[var(--af-auth-muted)] hover:text-[var(--af-auth-text)] hover:bg-[var(--af-auth-surface-muted)]'
+                  }`}
+                >
+                  <span>{lang.label}</span>
+                  <span className="opacity-70">{lang.code.toUpperCase()}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
-          onClick={() => setLangOpen(!langOpen)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/80 dark:bg-gray-800/80 backdrop-blur-md border border-gray-200/80 dark:border-gray-700 shadow-sm text-xs font-bold text-gray-700 dark:text-gray-200 hover:scale-105 transition-all"
-          aria-label="Change Language"
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+          className="af-auth-icon-btn h-9 w-9 flex items-center justify-center"
         >
-          <span className="text-sm">{currentLang.flag}</span>
-          <span>{currentLang.label}</span>
-          <ChevronDown size={12} className={`transition-transform ${langOpen ? 'rotate-180' : ''}`} />
+          {theme === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
         </button>
-
-        {langOpen && (
-          <div className="absolute right-0 top-full mt-1.5 w-44 bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-100 dark:border-gray-700 overflow-hidden z-[100] animate-slide-down">
-            {LANGUAGES.map((lang) => (
-              <button
-                key={lang.code}
-                type="button"
-                onClick={() => {
-                  i18n.changeLanguage(lang.code);
-                  setLangOpen(false);
-                }}
-                className={`w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-semibold text-left transition-colors hover:bg-primary-50 dark:hover:bg-primary-950/40 ${
-                  i18n.language === lang.code
-                    ? 'text-primary-600 dark:text-primary-400 bg-primary-50/50 dark:bg-primary-900/20'
-                    : 'text-gray-700 dark:text-gray-300'
-                }`}
-              >
-                <span>{lang.flag}</span>
-                <span>{lang.label}</span>
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
-      {/* Dynamic Background Splashes to match Website Pages */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden lg:block hidden">
-        <motion.div
-          animate={{
-            scale: [1, 1.2, 1],
-            opacity: [0.1, 0.2, 0.1],
-          }}
-          transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-primary-500/30 blur-[130px] rounded-full"
+      {/* Sliding Full-Viewport Agricultural Imagery Panel (Desktop) */}
+      <motion.aside
+        initial={false}
+        animate={{ x: panelOnLeft ? '0%' : '100%' }}
+        transition={{ duration: 0.6, ease: SLIDE_EASE }}
+        className="hidden lg:flex lg:fixed lg:inset-y-0 lg:left-0 lg:w-1/2 z-20 flex-col justify-between p-10 xl:p-14 overflow-hidden bg-[#173322] dark:bg-[#171b19] text-[#f3ebdd] border-r border-transparent dark:border-[rgba(243,235,221,0.08)]"
+      >
+        <img
+          src="/hero-fields.jpg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-55 dark:opacity-45"
         />
-        <motion.div
-          animate={{
-            scale: [1.2, 1, 1.2],
-            opacity: [0.1, 0.15, 0.1],
-          }}
-          transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-teal-500/20 blur-[130px] rounded-full"
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-[#173322]/95 via-[#173322]/55 to-[#173322]/75 dark:from-[#171b19]/96 dark:via-[#171b19]/62 dark:to-[#171b19]/80"
         />
-      </div>
 
-      {/* Main Glass Container (Matching Website Glassmorphism) */}
-      <div className="relative w-full max-w-[1050px] my-auto bg-white/80 dark:bg-gray-800/70 backdrop-blur-2xl rounded-[2.5rem] sm:rounded-[3rem] shadow-[0_20px_60px_rgba(0,0,0,0.08)] dark:shadow-[0_20px_60px_rgba(0,0,0,0.35)] border border-white/50 dark:border-white/10 flex overflow-hidden ring-1 ring-black/5">
-        {/* The "Sliding" Branding Panel (Ditto Repo Style) */}
-        <motion.div
-          className="absolute top-0 w-1/2 h-full z-30 hidden lg:block overflow-hidden"
-          initial={false}
-          animate={{
-            left: isLogin ? '0%' : '50%',
-            borderRadius: isLogin ? '2.5rem 0 0 2.5rem' : '0 2.5rem 2.5rem 0',
-          }}
-          transition={{ type: 'spring', stiffness: 260, damping: 30 }}
-        >
-          <div className="w-full h-full relative">
-            {/* Visual background for branding */}
-            <div className="absolute inset-0 bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900 dark:from-primary-800 dark:via-[#0a2318] dark:to-black">
-              {/* Liquid Wave Effect Mockup */}
-              <div className="absolute inset-0 opacity-20 transition-opacity duration-1000">
-                <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_50%_50%,rgba(34,197,94,0.4),transparent_70%)] animate-pulse-slow" />
-              </div>
-            </div>
-
-            <div className="relative w-full h-full p-8 lg:p-12 flex flex-col justify-between text-white z-10">
-              <div className="space-y-6">
-                <Link
-                  to="/"
-                  id="auth-brand-logo-link"
-                  className="flex items-center gap-3.5 group cursor-pointer w-fit"
-                  title={t('common.backToHome', 'Back to Home')}
-                >
-                  <motion.div
-                    whileHover={{ scale: 1.05, rotate: 3 }}
-                    className="w-12 h-12 rounded-2xl overflow-hidden shadow-2xl flex-shrink-0"
-                  >
-                    <img src={logo} alt="AgriFlux Logo" className="w-full h-full object-cover" />
-                  </motion.div>
-                  <div className="flex flex-col text-left">
-                    <span className="text-xl font-black text-white leading-none tracking-tight group-hover:text-primary-200 transition-colors">
-                      {t('common.agriflux', 'AgriFlux')}
-                    </span>
-                    <span className="text-[10px] font-black text-gold-400 uppercase tracking-widest mt-1">
-                      {t('common.intelligencePlatform', 'Intelligence Platform')}
-                    </span>
-                  </div>
-                </Link>
-
-                <div className="space-y-3">
-                  <motion.div
-                    key={isLogin ? 'login-text' : 'reg-text'}
-                    initial={{ opacity: 0, y: 15 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.15 }}
-                  >
-                    <h2 className="text-3xl sm:text-4xl font-black font-display leading-[1.12] tracking-tight mb-3">
-                      {isLogin
-                        ? t('common.smartFarming', 'Smart Farming Starts Here.')
-                        : t('common.growBetter', 'Grow Better With AI.')}
-                    </h2>
-                    <p className="text-primary-100/90 text-sm sm:text-base font-medium leading-relaxed max-w-[340px]">
-                      {isLogin
-                        ? t(
-                            'common.smartFarmingDesc',
-                            'Access your precision agriculture insights and manage your farm with intelligence.'
-                          )
-                        : t(
-                            'common.growBetterDesc',
-                            'Join the next generation of digital agriculture and optimize your farm resources.'
-                          )}
-                    </p>
-                  </motion.div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-6 border-t border-white/10">
-                <div className="space-y-0.5">
-                  <p className="text-[9px] font-black uppercase tracking-[0.25em] text-primary-200/70">
-                    AGRIFLUX INTELLIGENCE
-                  </p>
-                  <div className="h-1 w-10 bg-teal-400 rounded-full" />
-                </div>
-
-                <Link
-                  id="auth-sliding-toggle-btn"
-                  to={isLogin ? '/register' : '/login'}
-                  className="group flex items-center gap-2 bg-white/15 hover:bg-white/25 backdrop-blur-md px-4 py-2 rounded-xl border border-white/20 transition-all font-bold text-xs sm:text-sm tracking-wide shadow-sm"
-                >
-                  {isLogin ? (
-                    <>
-                      {t('auth.register', 'Sign Up')}{' '}
-                      <ArrowRight
-                        size={15}
-                        className="group-hover:translate-x-1 transition-transform"
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <ArrowLeft
-                        size={15}
-                        className="group-hover:-translate-x-1 transition-transform"
-                      />{' '}
-                      {t('auth.login', 'Sign In')}
-                    </>
-                  )}
-                </Link>
-              </div>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Form Content Areas */}
-        <div className="flex w-full h-full relative">
-          {/* Left Slot (Shows Register Form when Register, or empty when Login) */}
-          <div
-            className={`lg:w-1/2 h-full flex items-center justify-center p-5 sm:p-7 lg:p-8 order-2 lg:order-1 ${!isLogin ? 'flex-1' : 'hidden lg:flex'}`}
-          >
-            <AnimatePresence mode="wait">
-              {!isLogin && (
-                <motion.div
-                  key="register-content"
-                  initial={{ opacity: 0, x: -30 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -30 }}
-                  transition={{ duration: 0.3, ease: 'easeOut' }}
-                  className="w-full max-w-md py-2"
-                >
-                  <Outlet />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-
-          {/* Right Slot (Shows Login Form when Login, or empty when Register) */}
-          <div
-            className={`lg:w-1/2 h-full flex items-center justify-center p-5 sm:p-7 lg:p-8 order-1 lg:order-2 ${isLogin ? 'flex-1' : 'hidden lg:flex'}`}
-          >
-            <AnimatePresence mode="wait">
-              {isLogin && (
-                <motion.div
-                  key="login-content"
-                  initial={{ opacity: 0, x: 30 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 30 }}
-                  transition={{ duration: 0.3, ease: 'easeOut' }}
-                  className="w-full max-w-sm py-2"
-                >
-                  <Outlet />
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+        <div className="relative z-10 flex items-center">
+          <Link to="/" className="inline-flex items-center gap-2.5 group">
+            <img
+              src={logo}
+              alt="AgriFlux"
+              className="w-9 h-9 rounded-xl object-cover border border-white/25"
+            />
+            <span className="af-display text-xl font-semibold text-[#f3ebdd]">AgriFlux</span>
+          </Link>
         </div>
-      </div>
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={panelCopy.key}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.35, ease: SLIDE_EASE }}
+            className="relative z-10 max-w-md"
+          >
+            <h1 className="af-display text-3xl xl:text-4xl font-semibold leading-[1.1] text-[#f3ebdd]">
+              {panelCopy.title}
+            </h1>
+            <p className="mt-4 text-sm leading-relaxed text-[#d9cbb5] dark:text-[#c1b9a8]">
+              {panelCopy.body}
+            </p>
+          </motion.div>
+        </AnimatePresence>
+
+        <p className="relative z-10 text-xs text-[#b8d0a5]/85">
+          © {new Date().getFullYear()} AgriFlux · English, हिंदी, தமிழ், తెలుగు, ಕನ್ನಡ, മലയാളം
+        </p>
+      </motion.aside>
+
+      {/* Form Column — glides smoothly opposite the imagery panel on desktop */}
+      <motion.main
+        initial={false}
+        animate={{
+          marginLeft: isDesktop ? (panelOnLeft ? '50%' : '0%') : '0%',
+        }}
+        transition={{ duration: 0.6, ease: SLIDE_EASE }}
+        className="lg:col-span-12 lg:w-1/2 min-h-screen flex items-center justify-center px-5 py-20 sm:px-10 lg:px-12"
+      >
+        <div className="w-full max-w-md">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, x: panelOnLeft ? -18 : 18 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: panelOnLeft ? 18 : -18 }}
+              transition={{ duration: 0.34, ease: SLIDE_EASE }}
+            >
+              <Outlet />
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </motion.main>
     </div>
   );
 };

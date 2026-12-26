@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Leaf, Mail, ArrowLeft, CheckCircle, AlertCircle } from 'lucide-react';
+import { Mail, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import { API_URL } from '../config';
+import SEO from '../components/SEO';
+import logo from '../assets/logo-icon.png';
 
 const ForgotPassword: React.FC = () => {
   const { t } = useTranslation();
@@ -35,87 +37,115 @@ const ForgotPassword: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center gradient-hero dark:bg-gradient-to-br dark:from-gray-900 dark:to-gray-800 p-6">
-      <div className="w-full max-w-md animate-slide-up">
-        <div className="text-center mb-6">
-          <div className="w-14 h-14 gradient-green rounded-2xl flex items-center justify-center shadow-lg mx-auto mb-3">
-            <Leaf size={28} className="text-white" />
+    <div className="w-full">
+      <SEO title={t('auth.forgotPassword', 'Forgot Password')} />
+
+      {/* Mobile Branding */}
+      <Link to="/" className="lg:hidden inline-flex items-center gap-2.5 mb-6">
+        <img
+          src={logo}
+          alt="AgriFlux"
+          className="w-8 h-8 rounded-xl object-cover border border-[var(--af-auth-border)]"
+        />
+        <span className="af-display text-lg font-semibold text-[var(--af-auth-text)]">AgriFlux</span>
+      </Link>
+
+      {sent ? (
+        <div className="rounded-2xl p-6 sm:p-8 bg-[var(--af-auth-surface)] border border-[var(--af-auth-border)] text-center">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--af-auth-botanical)]">
+            <CheckCircle2 size={24} className="af-auth-link" />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white font-display">
-            {t('common.agriflux', 'AgriFlux')}
-          </h1>
+          <h2 className="af-display text-2xl font-semibold text-[var(--af-auth-text)] mb-2">
+            {t('auth.checkYourEmail', 'Check Your Email')}
+          </h2>
+          <p className="text-sm text-[var(--af-auth-muted)] leading-relaxed mb-6">
+            {t('auth.sentResetLinkTo', 'We sent a password reset link to')}{' '}
+            <strong className="text-[var(--af-auth-text)] font-semibold">{email}</strong>
+          </p>
+          <Link
+            to="/login"
+            className="af-auth-btn-primary inline-flex items-center justify-center gap-2 h-11 px-6 text-sm"
+          >
+            <ArrowLeft size={16} />
+            <span>{t('auth.backToLogin', 'Back to Sign In')}</span>
+          </Link>
         </div>
+      ) : (
+        <>
+          <div className="mb-6">
+            <h2 className="af-display text-3xl font-semibold text-[var(--af-auth-text)]">
+              {t('auth.forgotPassword', 'Forgot Password?')}
+            </h2>
+            <p className="text-sm text-[var(--af-auth-muted)] mt-1.5">
+              {t('auth.enterEmailReset', 'Enter your email to receive a reset link')}
+            </p>
+          </div>
 
-        <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-100 dark:border-gray-700 p-8">
-          {sent ? (
-            <div className="text-center">
-              <CheckCircle size={48} className="text-primary-500 mx-auto mb-4" />
-              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                {t('auth.checkYourEmail', 'Check Your Email')}
-              </h2>
-              <p className="text-gray-500 dark:text-gray-400 mb-6">
-                {t('auth.sentResetLinkTo', 'We sent a password reset link to')} <strong>{email}</strong>
-              </p>
-              <Link to="/login" className="btn-primary inline-flex items-center gap-2">
-                <ArrowLeft size={16} /> {t('auth.backToLogin', 'Back to Sign In')}
-              </Link>
+          {error && (
+            <div
+              role="alert"
+              aria-live="polite"
+              className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/35 border border-red-200 dark:border-red-800/60 flex items-center gap-2 text-red-700 dark:text-red-300 text-xs font-medium"
+            >
+              <AlertCircle size={15} className="shrink-0" />
+              <span>{error}</span>
             </div>
-          ) : (
-            <>
-              <h2 className="text-2xl font-bold text-gray-900 dark:text-white font-display mb-1">
-                {t('auth.forgotPassword', 'Forgot Password?')}
-              </h2>
-              <p className="text-gray-500 dark:text-gray-400 text-sm mb-6">
-                {t('auth.enterEmailReset', 'Enter your email to receive a reset link')}
-              </p>
-
-              {error && (
-                <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-xl flex items-start gap-2 text-sm text-red-600 dark:text-red-400">
-                  <AlertCircle size={16} className="mt-0.5 shrink-0" />
-                  <span>{error}</span>
-                </div>
-              )}
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <label className="label">{t('auth.email', 'Email Address')}</label>
-                  <div className="relative">
-                    <Mail
-                      size={16}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                    />
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="input-field pl-10"
-                      placeholder={t('auth.placeholderEmail', 'farmer@agriflux.com')}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="btn-primary w-full py-3 flex items-center justify-center gap-2 disabled:opacity-50"
-                >
-                  {isLoading ? t('common.loading', 'Sending Link...') : t('auth.sendResetLink', 'Send Reset Link')}
-                </button>
-              </form>
-
-              <div className="mt-4 text-center">
-                <Link
-                  to="/login"
-                  className="text-sm text-primary-600 dark:text-primary-400 hover:underline flex items-center justify-center gap-1"
-                >
-                  <ArrowLeft size={14} /> {t('auth.backToLogin', 'Back to Sign In')}
-                </Link>
-              </div>
-            </>
           )}
-        </div>
-      </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="forgot-email-input"
+                className="text-xs font-semibold text-[var(--af-auth-text)] block"
+              >
+                {t('auth.email', 'Email Address')}
+              </label>
+              <div className="relative">
+                <Mail
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]"
+                />
+                <input
+                  id="forgot-email-input"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="af-auth-input pl-10 pr-3 h-11"
+                  placeholder={t('auth.placeholderEmail', 'farmer@agriflux.com')}
+                  autoComplete="email"
+                  required
+                />
+              </div>
+            </div>
+
+            <button
+              id="forgot-submit"
+              type="submit"
+              disabled={isLoading}
+              className="af-auth-btn-primary w-full h-11 text-sm flex items-center justify-center gap-2 mt-2 disabled:opacity-60"
+            >
+              {isLoading ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                  <span>{t('common.loading', 'Sending Link...')}</span>
+                </>
+              ) : (
+                <span>{t('auth.sendResetLink', 'Send Reset Link')}</span>
+              )}
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-xs sm:text-sm text-[var(--af-auth-muted)]">
+            <Link
+              to="/login"
+              className="af-auth-link font-semibold hover:underline inline-flex items-center gap-1.5"
+            >
+              <ArrowLeft size={14} />
+              <span>{t('auth.backToLogin', 'Back to Sign In')}</span>
+            </Link>
+          </p>
+        </>
+      )}
     </div>
   );
 };

@@ -1,0 +1,170 @@
+/* AgriFlux Phase 03.1 — Scoped Full-Viewport Sliding Authentication Identity
+ * Strictly scoped to .af-auth — zero bleed into landing or authenticated dashboards.
+ * Light: Warm Ivory / Botanical Green | Dark: Midnight Botanical
+ */
+
+.af-auth {
+  --af-auth-bg: #f4efe6;
+  --af-auth-surface: #fffcf6;
+  --af-auth-surface-muted: #f3e6e9;
+  --af-auth-surface-border: #d8cebe;
+  --af-auth-text: #514b43;
+  --af-auth-muted: #70685d;
+  --af-auth-primary: #8a641e;
+  --af-auth-primary-deep: #29384f;
+  --af-auth-accent: #7a3146;
+  --af-auth-gold: #8a641e;
+  --af-auth-burgundy: #7a3146;
+  --af-auth-botanical: #e8eee7;
+  --af-auth-link: #7a3146;
+  --af-auth-border: #d8cebe;
+  --af-auth-border-strong: #c3b6a1;
+  --af-auth-input-bg: #fffcf6;
+  --af-auth-dropdown-bg: rgba(255, 252, 246, 0.98);
+  --af-auth-focus: #8a641e;
+  --af-auth-focus-ring: rgba(196, 155, 72, 0.22);
+  --af-auth-btn-primary-bg: #29384f;
+  --af-auth-btn-primary-hover: #7a3146;
+  --af-auth-btn-primary-text: #fffcf6;
+  --af-auth-tab-active-bg: #29384f;
+  --af-auth-tab-active-text: #fffcf6;
+
+  background-color: var(--af-auth-bg);
+  color: var(--af-auth-text);
+  font-family: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  min-height: 100vh;
+  overflow-x: clip;
+  transition: background-color 240ms ease, color 240ms ease;
+}
+
+.dark .af-auth {
+  --af-auth-bg: #171d2b;
+  --af-auth-surface: #202a3b;
+  --af-auth-surface-muted: #29364b;
+  --af-auth-surface-border: #47556c;
+  --af-auth-text: #f6f1e8;
+  --af-auth-muted: #cdd3df;
+  --af-auth-muted-subtle: #a9b2c1;
+  --af-auth-primary: #e9c66e;
+  --af-auth-primary-deep: #f6f1e8;
+  --af-auth-accent: #a5b9ec;
+  --af-auth-gold: #e9c66e;
+  --af-auth-burgundy: #d58aa0;
+  --af-auth-warm: #e9c66e;
+  --af-auth-teal: #79c9b8;
+  --af-auth-botanical: #261f34;
+  --af-auth-link: #e9c66e;
+  --af-auth-border: #47556c;
+  --af-auth-border-strong: #5c6d87;
+  --af-auth-input-bg: #202a3b;
+  --af-auth-dropdown-bg: rgba(32, 42, 59, 0.98);
+  --af-auth-focus: #e9c66e;
+  --af-auth-focus-ring: rgba(233, 198, 110, 0.25);
+  --af-auth-btn-primary-bg: #e9c66e;
+  --af-auth-btn-primary-hover: #f3d78e;
+  --af-auth-btn-primary-text: #171d2b;
+  --af-auth-tab-active-bg: #e9c66e;
+  --af-auth-tab-active-text: #171d2b;
+}
+
+.af-auth h1,
+.af-auth h2,
+.af-auth h3,
+.af-auth .af-display {
+  font-family: 'Manrope', 'DM Sans', system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.af-auth :is(a, button, input):focus-visible {
+  outline: 2px solid var(--af-auth-focus);
+  outline-offset: 2px;
+}
+
+.af-auth .af-auth-input {
+  width: 100%;
+  background-color: var(--af-auth-input-bg);
+  color: var(--af-auth-text);
+  border: 1px solid var(--af-auth-border);
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+
+.af-auth .af-auth-input::placeholder {
+  color: var(--af-auth-muted);
+  opacity: 0.72;
+}
+
+.af-auth .af-auth-input:hover {
+  border-color: var(--af-auth-border-strong);
+}
+
+.af-auth .af-auth-input:focus {
+  outline: none;
+  border-color: var(--af-auth-primary);
+  box-shadow: 0 0 0 3px var(--af-auth-focus-ring);
+}
+
+.af-auth .af-auth-btn-primary {
+  background-color: var(--af-auth-btn-primary-bg);
+  color: var(--af-auth-btn-primary-text);
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  font-weight: 600;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.af-auth .af-auth-btn-primary:hover:not(:disabled) {
+  background-color: var(--af-auth-btn-primary-hover);
+  transform: translateY(-1px);
+}
+
+.af-auth .af-auth-btn-secondary {
+  background-color: var(--af-auth-surface);
+  color: var(--af-auth-text);
+  border: 1px solid var(--af-auth-border);
+  border-radius: 9999px;
+  font-weight: 600;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.af-auth .af-auth-btn-secondary:hover:not(:disabled) {
+  background-color: var(--af-auth-surface-muted);
+  border-color: var(--af-auth-border-strong);
+}
+
+.af-auth .af-auth-icon-btn {
+  background-color: var(--af-auth-surface);
+  color: var(--af-auth-text);
+  border: 1px solid var(--af-auth-border);
+  border-radius: 9999px;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.af-auth .af-auth-icon-btn:hover {
+  background-color: var(--af-auth-surface-muted);
+  border-color: var(--af-auth-border-strong);
+}
+
+.af-auth .af-auth-dropdown {
+  background: var(--af-auth-dropdown-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid var(--af-auth-border-strong);
+  box-shadow: 0 22px 44px -18px rgba(10, 16, 12, 0.45);
+}
+
+.af-auth .af-auth-link {
+  color: var(--af-auth-link);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-auth,
+  .af-auth *,
+  .af-auth *::before,
+  .af-auth *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

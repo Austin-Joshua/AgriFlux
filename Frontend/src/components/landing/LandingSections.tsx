@@ -1,305 +1,204 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
-  ArrowRight,
   Check,
   Globe2,
+  Handshake,
   Lock,
+  Map,
+  Microscope,
   ShieldCheck,
-  Sparkles,
   UserCheck,
 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import logo from '../../assets/logo-icon.png';
 
-interface LandingSectionsProps {
-  isAuthenticated: boolean;
-  dashboardRoute: string;
-}
-
-const LandingSections: React.FC<LandingSectionsProps> = ({
-  isAuthenticated,
-  dashboardRoute,
-}) => {
-  const { t } = useTranslation();
-  const [roleTab, setRoleTab] = useState<'farmer' | 'agronomist' | 'admin'>('farmer');
-
-  const capabilities = [
-    {
-      tag: t('landing.f1Tag', 'FIELD & OPERATIONS'),
-      title: t('landing.f1Title', 'Unified farm records without GIS jargon'),
-      desc: t(
-        'landing.f1Desc',
-        'Register farms on an interactive map, track cultivation cycles, inputs, expenses, and scheduled reminders per field.'
-      ),
-      points: [
-        t('landing.f1B1', 'Owner-scoped farms and fields'),
-        t('landing.f1B2', 'Calendar-based cultivation & alert schedules'),
-      ],
-    },
-    {
-      tag: t('landing.f2Tag', 'INTELLIGENCE & ADVISORY'),
-      title: t('landing.f2Title', 'Evidence-backed crop diagnostics'),
-      desc: t(
-        'landing.f2Desc',
-        'Pair paddy leaf disease classification with Sentinel-2 vegetation context and downloadable PDF advisory reports.'
-      ),
-      points: [
-        t('landing.f2B1', 'Selective confidence thresholds & disclaimers'),
-        t('landing.f2B2', 'Grounded agricultural guidance in 6 languages'),
-      ],
-    },
-    {
-      tag: t('landing.f3Tag', 'CONNECTED ECOSYSTEM'),
-      title: t('landing.f3Title', 'From soil advice to market access'),
-      desc: t(
-        'landing.f3Desc',
-        'Coordinate expert consultations, browse verified agricultural schemes, check market prices, and rent farm equipment.'
-      ),
-      points: [
-        t('landing.f3B1', 'Expert agronomy consultation workflow'),
-        t('landing.f3B2', 'Database-backed marketplace & rentals'),
-      ],
-    },
-  ];
-
-  const steps = [
+const LandingSections: React.FC = () => {
+  const editorialRows = [
     {
       num: '01',
-      title: t('landing.step1Title', 'Register your farm'),
-      desc: t(
-        'landing.step1Desc',
-        'Pin your field location and outline boundaries visually — no latitude, longitude, or JSON required.'
-      ),
+      tag: 'FIELD & OPERATIONS',
+      title: 'Practical farm & field records',
+      desc: 'Pin farm locations on an interactive map, track sowing-to-harvest cycles, log inputs and expenses, and receive scheduled reminders tied to each field.',
+      points: ['Owner-scoped farms and fields', 'Calendar-based cultivation & alert schedules'],
+      icon: Map,
+      panelClass: 'bg-[var(--af-botanical)] text-[var(--af-text)] af-editorial-dots border border-[var(--af-border)]',
+      iconBoxClass: 'bg-[var(--af-bg)] text-[#244b32] dark:text-[#dcebcf] border border-[var(--af-border)] shadow-sm',
+      numClass: 'text-[#244b32] dark:text-[#b8d0a5]',
     },
     {
       num: '02',
-      title: t('landing.step2Title', 'Monitor & diagnose'),
-      desc: t(
-        'landing.step2Desc',
-        'Review crop health signals, weather context, soil guidance, and leaf disease checks scoped to your fields.'
-      ),
+      tag: 'INTELLIGENCE & ADVISORY',
+      title: 'Evidence-backed crop diagnostics',
+      desc: 'Combine paddy leaf disease classification with Sentinel-2 vegetation context, selective confidence thresholds, and downloadable PDF advisory reports.',
+      points: [
+        'Honest inconclusive & review states',
+        'Grounded agricultural guidance in 6 languages',
+      ],
+      icon: Microscope,
+      panelClass: 'bg-[#244b32] text-[#f3ebdd]',
+      iconBoxClass: 'bg-[#8baf63]/20 text-[#dcebcf] border border-[#8baf63]/35',
+      numClass: 'text-[#dcebcf]',
     },
     {
       num: '03',
-      title: t('landing.step3Title', 'Act with clarity'),
-      desc: t(
-        'landing.step3Desc',
-        'Log field activities, track expenses, export advisory reports, and consult an agronomist whenever needed.'
-      ),
+      tag: 'CONNECTED ECOSYSTEM',
+      title: 'Soil guidance to market access',
+      desc: 'Coordinate expert agronomy consultations, discover verified government schemes, inspect market prices, and book equipment rentals.',
+      points: ['Expert consultation workflow', 'Database-backed marketplace & rentals'],
+      icon: Handshake,
+      panelClass: 'bg-[var(--af-surface)] text-[var(--af-text)] af-editorial-dots border border-[var(--af-border)]',
+      iconBoxClass: 'bg-[var(--af-bg)] text-[#244b32] dark:text-[#dcebcf] border border-[var(--af-border)] shadow-sm',
+      numClass: 'text-[#244b32] dark:text-[#b8d0a5]',
     },
   ];
-
-  const roleDetails = {
-    farmer: {
-      heading: t('landing.tabFarmer', 'Farmer Workspace'),
-      desc: 'Focused daily decision support for field management, disease diagnosis, irrigation, finance, reminders, marketplace, and consultations.',
-      items: [
-        'Dashboard & smart alerts',
-        'Farm & field mapping',
-        'Disease diagnosis & PDF reports',
-        'Expenses, inventory & reminders',
-      ],
-    },
-    agronomist: {
-      heading: t('landing.tabAgronomist', 'Agronomist Workspace'),
-      desc: 'Dedicated review environment for field recommendations, consultations, soil reports, climate risk, and sustainability assessment.',
-      items: [
-        'Field decision review queue',
-        'Farmer consultation management',
-        'Climate risk & simulator tools',
-        'Yield & sustainability views',
-      ],
-    },
-    admin: {
-      heading: 'Administrator Console',
-      desc: 'Operational governance for users, platform health, cryptographic audit verification, and actuator safety controls.',
-      items: [
-        'Role & user governance',
-        'Audit ledger verification',
-        'System health visibility',
-        'Actuator safety oversight',
-      ],
-    },
-  }[roleTab];
 
   const trustPillars = [
     {
       icon: Lock,
       title: 'Role-Based Access',
-      desc: 'Protected routes and owner-scoped field data enforce strict separation across farmer, agronomist, and admin accounts.',
+      desc: 'Protected routes and owner-scoped field records enforce separation across accounts.',
+      iconClass:
+        'bg-[#244b32] text-[#f3ebdd] dark:bg-[#303a32] dark:text-[#b8d0a5] dark:border dark:border-[#b8d0a5]/25',
     },
     {
       icon: ShieldCheck,
       title: 'Tamper-Evident Audits',
-      desc: 'Critical review and governance records are sealed in a versioned, hash-linked MongoDB audit ledger.',
+      desc: 'Critical review and governance records are sealed in a versioned, hash-linked ledger.',
+      iconClass:
+        'bg-[#244b32] text-[#f3ebdd] dark:bg-[#303a32] dark:text-[#c58a62] dark:border dark:border-[#c58a62]/25',
     },
     {
       icon: Globe2,
       title: 'Six Languages',
       desc: 'Full translation key parity across English, Hindi, Tamil, Telugu, Kannada, and Malayalam.',
+      iconClass:
+        'bg-[#244b32] text-[#f3ebdd] dark:bg-[#303a32] dark:text-[#6fa69a] dark:border dark:border-[#6fa69a]/25',
     },
     {
       icon: UserCheck,
       title: 'Honest Intelligence',
-      desc: 'Unavailable services and missing observations are surfaced explicitly rather than replaced with fabricated numbers.',
+      desc: 'Unavailable services and missing observations are surfaced explicitly — never fabricated.',
+      iconClass:
+        'bg-[#244b32] text-[#f3ebdd] dark:bg-[#303a32] dark:text-[#8baf63] dark:border dark:border-[#8baf63]/25',
     },
   ];
 
   return (
     <>
-      {/* Capabilities */}
-      <section
-        id="capabilities"
-        className="py-20 sm:py-28 border-t border-[var(--af-border)] bg-[var(--af-surface)]/45"
-      >
+      {/* Warm Ivory Alternating Editorial Capabilities */}
+      <section id="capabilities" className="py-16 sm:py-24 bg-[var(--af-bg)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl mb-14">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--af-accent)] mb-2.5">
-              {t('landing.mvpTag', 'Capabilities')}
-            </p>
-            <h2 className="af-display text-3xl sm:text-4xl font-semibold text-[var(--af-text)]">
-              {t('landing.mvpTitle', 'Thoughtful software for real agricultural decisions.')}
+            <h2 className="af-display text-3xl sm:text-5xl font-semibold leading-[1.08] text-[var(--af-text)]">
+              Designed for Real-World Agricultural Impact
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {capabilities.map((cap) => (
-              <div key={cap.title} className="af-glass-card rounded-3xl p-7 flex flex-col">
-                <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--af-olive)]">
-                  {cap.tag}
-                </span>
-                <h3 className="af-display text-xl font-semibold mt-3 text-[var(--af-text)]">
-                  {cap.title}
-                </h3>
-                <p className="mt-3 text-sm leading-relaxed text-[var(--af-muted)] flex-1">
-                  {cap.desc}
-                </p>
-                <ul className="mt-6 pt-5 border-t border-[var(--af-border)] space-y-2.5">
-                  {cap.points.map((pt) => (
-                    <li key={pt} className="flex items-start gap-2.5 text-xs text-[var(--af-text)]">
-                      <Check size={14} className="mt-0.5 shrink-0 text-[var(--af-secondary)]" />
-                      <span>{pt}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+          <div className="space-y-12 sm:space-y-16">
+            {editorialRows.map((row, idx) => {
+              const Icon = row.icon;
+              const reversed = idx % 2 === 1;
+              return (
+                <motion.div
+                  key={row.num}
+                  initial={{ opacity: 0, y: 18 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                  className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center"
+                >
+                  <div className={`lg:col-span-6 ${reversed ? 'lg:order-2' : ''}`}>
+                    <div className="flex items-center gap-3 mb-4">
+                      <span className="af-display text-sm font-semibold text-[#477a46]">
+                        {row.num}
+                      </span>
+                      <span className="h-px w-8 bg-[#b8d0a5]" />
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--af-muted)]">
+                        {row.tag}
+                      </span>
+                    </div>
+                    <h3 className="af-display text-2xl sm:text-4xl font-semibold text-[var(--af-text)] leading-tight">
+                      {row.title}
+                    </h3>
+                    <p className="mt-4 text-sm sm:text-base leading-relaxed text-[var(--af-muted)]">
+                      {row.desc}
+                    </p>
+                    <ul className="mt-6 space-y-2.5">
+                      {row.points.map((pt) => (
+                        <li
+                          key={pt}
+                          className="flex items-center gap-2.5 text-sm font-medium text-[var(--af-text)]"
+                        >
+                          <Check size={15} className="shrink-0 text-[#477a46]" />
+                          <span>{pt}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className={`lg:col-span-6 ${reversed ? 'lg:order-1' : ''}`}>
+                    <div
+                      className={`relative rounded-[2rem] p-8 sm:p-10 ${row.panelClass} min-h-[230px] flex flex-col justify-between overflow-hidden`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span
+                          className={`w-14 h-14 rounded-2xl flex items-center justify-center ${row.iconBoxClass}`}
+                        >
+                          <Icon size={26} />
+                        </span>
+                        <span
+                          className={`af-display text-5xl sm:text-6xl font-semibold opacity-20 ${row.numClass}`}
+                        >
+                          {row.num}
+                        </span>
+                      </div>
+                      <p className="mt-8 af-display text-lg sm:text-xl font-semibold">
+                        {row.title}
+                      </p>
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* How It Works */}
-      <section id="how-it-works" className="py-20 sm:py-28 border-t border-[var(--af-border)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mb-14">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--af-accent)] mb-2.5">
-              {t('landing.navHowItWorks', 'How It Works')}
-            </p>
-            <h2 className="af-display text-3xl sm:text-4xl font-semibold text-[var(--af-text)]">
-              From field boundary to daily action in three calm steps.
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {steps.map((s) => (
-              <div key={s.num} className="border-t-2 border-[var(--af-border-strong)] pt-6">
-                <span className="af-display text-sm font-semibold text-[var(--af-accent)]">
-                  {s.num}
-                </span>
-                <h3 className="af-display text-xl font-semibold mt-2 text-[var(--af-text)]">
-                  {s.title}
-                </h3>
-                <p className="mt-2.5 text-sm leading-relaxed text-[var(--af-muted)]">{s.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Role Ecosystem */}
+      {/* Architecture & Trust — Botanical Surface + Warm Hairline Grid */}
       <section
-        id="workspaces"
-        className="py-20 sm:py-28 border-t border-[var(--af-border)] bg-[var(--af-surface)]/45"
+        id="trust"
+        className="py-16 sm:py-24 bg-[var(--af-trust-bg)] border-t border-[var(--af-border)]"
       >
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center max-w-2xl mx-auto mb-10">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--af-accent)] mb-2.5">
-              {t('landing.workspaceTag', 'User Ecosystem')}
-            </p>
-            <h2 className="af-display text-3xl sm:text-4xl font-semibold text-[var(--af-text)]">
-              {t('landing.workspaceTitle', 'One platform, three focused workspaces.')}
-            </h2>
-          </div>
-
-          <div
-            role="tablist"
-            aria-label="Workspace roles"
-            className="flex flex-wrap justify-center gap-2 mb-8"
-          >
-            {(['farmer', 'agronomist', 'admin'] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                role="tab"
-                aria-selected={roleTab === r}
-                onClick={() => setRoleTab(r)}
-                className={`h-10 px-5 rounded-full text-xs font-semibold capitalize transition-all ${
-                  roleTab === r ? 'af-btn-primary' : 'af-glass-pill text-[var(--af-text)]'
-                }`}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
-
-          <div className="af-glass-card rounded-3xl p-8 sm:p-10">
-            <div className="flex flex-col md:flex-row md:items-start justify-between gap-8">
-              <div className="max-w-lg">
-                <h3 className="af-display text-2xl font-semibold text-[var(--af-text)]">
-                  {roleDetails.heading}
-                </h3>
-                <p className="mt-3 text-sm sm:text-base leading-relaxed text-[var(--af-muted)]">
-                  {roleDetails.desc}
-                </p>
-              </div>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 gap-3 shrink-0">
-                {roleDetails.items.map((item) => (
-                  <li key={item} className="flex items-center gap-2.5 text-sm text-[var(--af-text)]">
-                    <Sparkles size={14} className="text-[var(--af-accent)] shrink-0" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Trust Pillars (verified architecture only — zero invented stats) */}
-      <section className="py-20 sm:py-28 border-t border-[var(--af-border)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl mb-12">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--af-accent)] mb-2.5">
-              {t('landing.securityTag', 'Architecture & Trust')}
-            </p>
-            <h2 className="af-display text-3xl sm:text-4xl font-semibold text-[var(--af-text)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+          <div className="lg:col-span-4">
+            <h2 className="af-display text-3xl sm:text-4xl font-semibold leading-tight text-[var(--af-text)]">
               Designed for transparency and data integrity.
             </h2>
+            <p className="mt-4 text-sm leading-relaxed text-[var(--af-muted)]">
+              Every capability is grounded in verified persistence, explicit error states, and
+              strict ownership controls.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5">
             {trustPillars.map((p) => {
               const Icon = p.icon;
               return (
-                <div key={p.title} className="af-glass-card rounded-3xl p-6">
-                  <span className="w-10 h-10 rounded-xl bg-[var(--af-surface)] border border-[var(--af-border)] flex items-center justify-center text-[var(--af-secondary)] mb-5">
-                    <Icon size={18} />
+                <div
+                  key={p.title}
+                  className="rounded-[20px] p-7 border border-[var(--af-border)] shadow-[var(--af-shadow-sm)] transition-all duration-200 hover:-translate-y-1 hover:border-[var(--af-border-strong)] dark:hover:bg-[#303a32]"
+                  style={{ backgroundColor: 'var(--af-trust-cell-bg)' }}
+                >
+                  <span
+                    className={`w-11 h-11 rounded-2xl flex items-center justify-center mb-5 ${p.iconClass}`}
+                  >
+                    <Icon size={19} />
                   </span>
-                  <h3 className="af-display text-base font-semibold text-[var(--af-text)]">
+                  <h3 className="af-display text-lg font-semibold text-[var(--af-text)]">
                     {p.title}
                   </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-[var(--af-muted)]">{p.desc}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--af-muted)]">{p.desc}</p>
                 </div>
               );
             })}
@@ -307,73 +206,41 @@ const LandingSections: React.FC<LandingSectionsProps> = ({
         </div>
       </section>
 
-      {/* Final CTA */}
-      <section className="py-20 sm:py-28 border-t border-[var(--af-border)]">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="af-glass-card rounded-[2rem] p-10 sm:p-14">
-            <h2 className="af-display text-3xl sm:text-4xl font-semibold text-[var(--af-text)]">
-              Begin with one field. Grow with clarity.
-            </h2>
-            <p className="mt-4 max-w-xl mx-auto text-sm sm:text-base text-[var(--af-muted)]">
-              Create your account to access role-scoped farm management, weather insights, and
-              advisory tools in your preferred language.
-            </p>
-            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <Link
-                to={isAuthenticated ? dashboardRoute : '/register'}
-                className="af-btn-primary w-full sm:w-auto h-12 px-7 rounded-full inline-flex items-center justify-center gap-2 text-sm font-semibold"
-              >
-                <span>
-                  {isAuthenticated
-                    ? t('landing.goToWorkspace', 'Go to Workspace')
-                    : t('landing.getStarted', 'Get Started')}
-                </span>
-                <ArrowRight size={16} />
-              </Link>
-              {!isAuthenticated && (
-                <Link
-                  to="/login"
-                  className="af-btn-secondary w-full sm:w-auto h-12 px-7 rounded-full inline-flex items-center justify-center text-sm font-semibold"
-                >
-                  {t('landing.signIn', 'Sign In')}
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="border-t border-[var(--af-border)] py-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+      {/* Compact High-Contrast Footer */}
+      <footer
+        className="py-6 border-t border-white/10"
+        style={{ backgroundColor: 'var(--af-footer-bg)', color: 'var(--af-footer-text)' }}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <img
               src={logo}
               alt="AgriFlux"
-              className="w-7 h-7 rounded-lg object-cover border border-[var(--af-border)]"
+              className="w-6 h-6 rounded-md object-cover border border-white/20"
             />
-            <span className="af-display text-sm font-semibold text-[var(--af-text)]">AgriFlux</span>
-            <span className="text-xs text-[var(--af-muted)]">·</span>
-            <span className="text-xs text-[var(--af-muted)]">
-              {t('landing.brandTagline', 'Climate-Smart Agriculture Platform')}
-            </span>
+            <span className="af-display text-sm font-semibold text-[#f3ebdd]">AgriFlux</span>
+            <span className="text-white/25">·</span>
+            <span className="text-xs">© {new Date().getFullYear()} AgriFlux</span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-[var(--af-muted)]">
-            <a href="#gallery" className="hover:text-[var(--af-text)] transition-colors">
-              {t('landing.navPlatform', 'Platform')}
+          <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-medium">
+            <a href="#gallery" className="hover:text-[#f3ebdd] transition-colors">
+              Modules
             </a>
-            <a href="#capabilities" className="hover:text-[var(--af-text)] transition-colors">
-              {t('landing.navFeatures', 'Capabilities')}
+            <a href="#capabilities" className="hover:text-[#f3ebdd] transition-colors">
+              Capabilities
             </a>
-            <Link to="/about" className="hover:text-[var(--af-text)] transition-colors">
-              {t('nav.about', 'About AgriFlux')}
+            <a href="#trust" className="hover:text-[#f3ebdd] transition-colors">
+              Trust
+            </a>
+            <Link to="/about" className="hover:text-[#f3ebdd] transition-colors">
+              About
             </Link>
-            <Link to="/login" className="hover:text-[var(--af-text)] transition-colors">
-              {t('landing.signIn', 'Sign In')}
+            <Link to="/login" className="hover:text-[#f3ebdd] transition-colors">
+              Sign In
             </Link>
-            <Link to="/register" className="hover:text-[var(--af-text)] transition-colors">
-              {t('landing.getStarted', 'Get Started')}
+            <Link to="/register" className="hover:text-[#f3ebdd] transition-colors">
+              Sign Up
             </Link>
           </div>
         </div>
