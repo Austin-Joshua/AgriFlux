@@ -40,6 +40,7 @@ import { runSprintKFarmOperationsTests } from './sprint-k-farm-operations.test';
 import { runSprintLMFinanceKnowledgeTests } from './sprint-lm-finance-knowledge.test';
 import { runSprintNMarketplaceEquipmentTests } from './sprint-n-marketplace-equipment.test';
 import { runSprintOSchedulerTests } from './sprint-o-scheduler.test';
+import { runItem1PumpOwnershipTests } from './item1-pump-ownership.test';
 
 async function main() {
   console.log('================================================================');
@@ -180,6 +181,10 @@ async function main() {
     {
       name: 'Suite 34: Sprint O — Automated Scheduler & Smart Notification System',
       runner: runSprintOSchedulerTests,
+    },
+    {
+      name: 'Suite 35: Security Item 1 — Pump Ownership & Device-Field Binding',
+      runner: runItem1PumpOwnershipTests,
     },
   ];
 

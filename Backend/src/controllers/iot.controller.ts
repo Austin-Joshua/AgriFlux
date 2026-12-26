@@ -4,7 +4,10 @@ import mongoose from 'mongoose';
 import { getIO } from '../socket';
 import IoTReading from '../../../Database/Models/IoTReading';
 import ActuatorCommandModel from '../../../Database/Models/ActuatorCommand';
+import Device from '../../../Database/Models/Device';
+import Field from '../../../Database/Models/Field';
 import { isDBConnected } from '../config/db';
+import { canUserAccessField } from '../services/iot-domain.service';
 import { evaluateTelemetryQuality } from '../types/telemetry';
 
 const COMMAND_EXPIRY_MS = Math.max(
@@ -126,13 +129,80 @@ export const issueActuatorCommand = async (
     };
   }
 
+  const dbReady =
+    isDBConnected || mongoose.connection.readyState === 1 || Device.db?.readyState === 1;
+  const rawDeviceId = input.deviceId ? String(input.deviceId).trim() : '';
+  const rawFieldId = input.fieldId ? String(input.fieldId).trim() : '';
+
+  if (dbReady && actorRole !== 'admin') {
+    if (!rawFieldId || !rawDeviceId) {
+      return {
+        statusCode: 400,
+        body: {
+          success: false,
+          message:
+            'Both fieldId and deviceId are required for actuator commands. Default device fallback is disabled.',
+        },
+      };
+    }
+
+    const canAccess = await canUserAccessField(input.user, rawFieldId);
+    if (!canAccess) {
+      return {
+        statusCode: 403,
+        body: {
+          success: false,
+          message: 'Forbidden: you do not have access to the target field.',
+        },
+      };
+    }
+
+    const fieldQuery: Record<string, any> = { $or: [{ fieldCode: rawFieldId }] };
+    if (mongoose.isValidObjectId(rawFieldId)) fieldQuery.$or.push({ _id: rawFieldId });
+    const fieldDoc: any = await Field.findOne(fieldQuery).select('_id ownerId').lean();
+    if (!fieldDoc) {
+      return {
+        statusCode: 404,
+        body: { success: false, message: `Field "${rawFieldId}" not found.` },
+      };
+    }
+
+    const deviceDoc: any = await Device.findOne({ deviceId: rawDeviceId })
+      .select('deviceId ownerId fieldId status')
+      .lean();
+    if (!deviceDoc) {
+      return {
+        statusCode: 404,
+        body: { success: false, message: `Device "${rawDeviceId}" not found.` },
+      };
+    }
+
+    if (String(deviceDoc.ownerId) !== String(input.user?.id)) {
+      return {
+        statusCode: 403,
+        body: {
+          success: false,
+          message: 'Forbidden: you do not own the target device.',
+        },
+      };
+    }
+
+    if (String(deviceDoc.fieldId) !== String(fieldDoc._id)) {
+      return {
+        statusCode: 403,
+        body: {
+          success: false,
+          message: 'Forbidden: the specified device does not belong to the target field.',
+        },
+      };
+    }
+  }
+
   const targetPumpStatus = Boolean(input.pumpStatus);
-  const targetDeviceId = input.deviceId ? String(input.deviceId) : 'esp32-node-01';
-  const targetFieldId = input.fieldId
-    ? String(input.fieldId)
-    : targetDeviceId === 'esp32-node-01'
-      ? 'field-01'
-      : undefined;
+  const targetDeviceId = rawDeviceId || 'esp32-node-01';
+  const targetFieldId = rawFieldId || (targetDeviceId === 'esp32-node-01' ? 'field-01' : undefined);
+  const requestedOverride = input.forceOverride === true || input.bypassSafetyInterlock === true;
+  const allowOverride = requestedOverride && actorRole === 'admin';
 
   if (targetPumpStatus === true) {
     let relevantReading: any = null;
@@ -158,7 +228,6 @@ export const issueActuatorCommand = async (
     }
 
     const quality = evaluateTelemetryQuality(relevantReading);
-    const requestedOverride = input.forceOverride === true || input.bypassSafetyInterlock === true;
 
     // Security rule: farmers are NEVER allowed to bypass the irrigation safety interlock
     if (requestedOverride && actorRole !== 'admin') {
@@ -172,8 +241,6 @@ export const issueActuatorCommand = async (
         },
       };
     }
-
-    const allowOverride = requestedOverride && actorRole === 'admin';
 
     if (
       !allowOverride &&
@@ -237,7 +304,13 @@ export const issueActuatorCommand = async (
             at: new Date(issuedAt),
             note: `Issued via ${input.channel || 'rest'}`,
           },
-          { status: 'VALIDATED', at: new Date(issuedAt), note: 'Safety interlock passed' },
+          {
+            status: 'VALIDATED',
+            at: new Date(issuedAt),
+            note: allowOverride
+              ? `Admin safety override by ${issuedBy}`
+              : 'Safety interlock passed',
+          },
           { status: 'SENT', at: new Date(issuedAt), note: 'Dispatched to device room' },
         ],
       });
