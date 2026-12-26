@@ -41,6 +41,7 @@ import { runSprintLMFinanceKnowledgeTests } from './sprint-lm-finance-knowledge.
 import { runSprintNMarketplaceEquipmentTests } from './sprint-n-marketplace-equipment.test';
 import { runSprintOSchedulerTests } from './sprint-o-scheduler.test';
 import { runItem1PumpOwnershipTests } from './item1-pump-ownership.test';
+import { runItem2DataIsolationTests } from './item2-data-isolation.test';
 
 async function main() {
   console.log('================================================================');
@@ -185,6 +186,10 @@ async function main() {
     {
       name: 'Suite 35: Security Item 1 — Pump Ownership & Device-Field Binding',
       runner: runItem1PumpOwnershipTests,
+    },
+    {
+      name: 'Suite 36: Security Item 2 — IoT Data Isolation & Assigned Agronomist Access',
+      runner: runItem2DataIsolationTests,
     },
   ];
 

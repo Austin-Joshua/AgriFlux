@@ -205,9 +205,6 @@ io.on('connection', (socket) => {
     if (user.role === 'admin' || user.role === 'agronomist') {
       socket.join(`role:${user.role}`);
     }
-    // Join default pilot field room for scoped updates
-    socket.join('field:field-01');
-    socket.join('device:esp32-node-01');
     console.log(
       `🔌 [SOCKET] Client connected: ${socket.id} (user: ${user.id}, role: ${user.role})`
     );

@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import mongoose from 'mongoose';
 import Device from '../../../Database/Models/Device';
 import Field from '../../../Database/Models/Field';
+import Consultation from '../../../Database/Models/Consultation';
 import IoTReading from '../../../Database/Models/IoTReading';
 import IoTAggregate, { AggregateGranularity } from '../../../Database/Models/IoTAggregate';
 import { isDBConnected } from '../config/db';
@@ -102,14 +103,14 @@ export async function verifyDeviceCredential(
  * Checks whether an authenticated user may access a given field room or record.
  */
 export async function canUserAccessField(
-  user: { id?: string; role?: string } | undefined,
+  user: { id?: string; email?: string; role?: string } | undefined,
   fieldIdentifier: string
 ): Promise<boolean> {
   if (!user?.id) return false;
-  if (user.role === 'admin' || user.role === 'agronomist') return true;
+  if (user.role === 'admin') return true;
   if (!fieldIdentifier || !/^[a-zA-Z0-9_-]{1,64}$/.test(fieldIdentifier)) return false;
 
-  if (!isDBConnected && mongoose.connection.readyState !== 1) {
+  if (!isDBConnected && mongoose.connection.readyState !== 1 && Field.db?.readyState !== 1) {
     // Allow default pilot field in offline dev/test mode only
     return fieldIdentifier === 'field-01';
   }
@@ -123,7 +124,22 @@ export async function canUserAccessField(
 
   const field = await Field.findOne(query).select('ownerId').lean();
   if (!field) return false;
-  return String((field as any).ownerId) === String(user.id);
+  const ownerStr = String((field as any).ownerId);
+  if (ownerStr === String(user.id)) return true;
+
+  if (user.role === 'agronomist') {
+    const expertKeys = [String(user.id), user.email].filter((k): k is string => Boolean(k));
+    const assigned = await Consultation.findOne({
+      userId: { $in: [ownerStr, (field as any).ownerId] },
+      expertId: { $in: expertKeys },
+      status: { $ne: 'cancelled' },
+    })
+      .select('_id')
+      .lean();
+    return Boolean(assigned);
+  }
+
+  return false;
 }
 
 export interface RawTelemetrySample {

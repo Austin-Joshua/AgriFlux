@@ -554,10 +554,53 @@ export const postIoTData = async (req: Request, res: Response) => {
  * GET /api/iot-data
  * Sends latest sensor reading to frontend
  */
+const authorizeIoTRead = async (
+  user: { id?: string; email?: string; role?: string } | undefined,
+  fieldId?: string,
+  deviceId?: string
+): Promise<{ ok: true } | { ok: false; statusCode: number; message: string }> => {
+  const dbReady =
+    isDBConnected || mongoose.connection.readyState === 1 || Device.db?.readyState === 1;
+  if (!dbReady || user?.role === 'admin') return { ok: true };
+  if (!user?.id) {
+    return { ok: false, statusCode: 401, message: 'Authentication required.' };
+  }
+  if (!fieldId && !deviceId) {
+    return {
+      ok: false,
+      statusCode: 400,
+      message: 'Query parameter fieldId or deviceId is required.',
+    };
+  }
+  if (fieldId) {
+    const allowed = await canUserAccessField(user, fieldId);
+    if (!allowed) {
+      return { ok: false, statusCode: 403, message: 'Forbidden: field access denied.' };
+    }
+  }
+  if (deviceId) {
+    const dev: any = await Device.findOne({ deviceId }).select('ownerId fieldId').lean();
+    if (!dev) {
+      return { ok: false, statusCode: 404, message: `Device "${deviceId}" not found.` };
+    }
+    if (String(dev.ownerId) !== String(user.id)) {
+      const canViaField = await canUserAccessField(user, String(dev.fieldId));
+      if (!canViaField) {
+        return { ok: false, statusCode: 403, message: 'Forbidden: device access denied.' };
+      }
+    }
+  }
+  return { ok: true };
+};
+
 export const getIoTData = async (req: Request, res: Response) => {
   try {
     const fieldId = req.query?.fieldId ? String(req.query.fieldId) : undefined;
     const deviceId = req.query?.deviceId ? String(req.query.deviceId) : undefined;
+    const authCheck = await authorizeIoTRead((req as any).user, fieldId, deviceId);
+    if (!authCheck.ok) {
+      return res.status(authCheck.statusCode).json({ success: false, message: authCheck.message });
+    }
 
     if (fieldId || deviceId) {
       let dbRec: any = null;
@@ -645,6 +688,10 @@ export const getIoTHistory = async (req: Request, res: Response) => {
     const limit = Math.min(100, Math.max(5, Number(req.query?.limit) || 20));
     const fieldId = req.query?.fieldId ? String(req.query.fieldId) : undefined;
     const deviceId = req.query?.deviceId ? String(req.query.deviceId) : undefined;
+    const authCheck = await authorizeIoTRead((req as any).user, fieldId, deviceId);
+    if (!authCheck.ok) {
+      return res.status(authCheck.statusCode).json({ success: false, message: authCheck.message });
+    }
 
     const filter: any = {};
     if (fieldId) {
@@ -907,8 +954,47 @@ export const acknowledgeActuator = async (req: Request, res: Response) => {
  * GET /api/iot-data/actuator-state
  * Returns real-time actuator state machine diagnostic
  */
-export const getActuatorState = async (_req: Request, res: Response) => {
+export const getActuatorState = async (req: Request, res: Response) => {
   try {
+    const fieldId = req.query?.fieldId ? String(req.query.fieldId) : undefined;
+    const deviceId = req.query?.deviceId ? String(req.query.deviceId) : undefined;
+    const authCheck = await authorizeIoTRead((req as any).user, fieldId, deviceId);
+    if (!authCheck.ok) {
+      return res.status(authCheck.statusCode).json({ success: false, message: authCheck.message });
+    }
+
+    const dbReady =
+      isDBConnected ||
+      mongoose.connection.readyState === 1 ||
+      ActuatorCommandModel.db?.readyState === 1;
+    if (dbReady && (fieldId || deviceId)) {
+      const cmdFilter: Record<string, any> = {};
+      if (fieldId) cmdFilter.fieldId = fieldId;
+      if (deviceId) cmdFilter.deviceId = deviceId;
+      const latestCmd: any = await ActuatorCommandModel.findOne(cmdFilter)
+        .sort({ issuedAt: -1 })
+        .lean();
+      const readingFilter: Record<string, any> = {};
+      if (fieldId) readingFilter.$or = [{ fieldId }, { deviceId: fieldId }];
+      else if (deviceId) readingFilter.deviceId = deviceId;
+      const latestRec: any = await IoTReading.findOne(readingFilter).sort({ createdAt: -1 }).lean();
+      const lastSeenAt = latestRec
+        ? new Date(latestRec.createdAt || latestRec.rawTimestamp).toISOString()
+        : null;
+      return res.status(200).json({
+        success: true,
+        actuator: {
+          physicalPumpStatus: Boolean(latestRec?.pumpStatus),
+          isHardwareOnline: lastSeenAt
+            ? Date.now() - new Date(lastSeenAt).getTime() < 30000
+            : false,
+          lastSeenAt,
+          activeCommand: latestCmd || null,
+          recentCommandsCount: latestCmd ? 1 : 0,
+        },
+      });
+    }
+
     const now = Date.now();
     // Auto-timeout check (if command pending > 15s without ack)
     if (
