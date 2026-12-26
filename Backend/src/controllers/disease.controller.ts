@@ -30,12 +30,32 @@ const getMlConfig = () => ({
 /**
  * GET /api/disease/status
  * Reports truthful ML service & model artifact availability without exposing internal keys.
+ * Probes /health first (fast liveness), and when checkpointExists is true but modelLoaded
+ * is still false (e.g. cold ONNX container before first inference), probes /ready once.
  */
 export const getDiseaseServiceStatus = async (_req: Request, res: Response) => {
   const { url } = getMlConfig();
   try {
     const resp = await axios.get(`${url}/health`, { timeout: 3000 });
-    return res.status(200).json({ success: true, serviceReachable: true, ...resp.data });
+    let data = resp.data || {};
+    if (data.modelLoaded === false && data.checkpointExists === true) {
+      try {
+        const readyResp = await axios.get(`${url}/ready`, { timeout: 10000 });
+        if (readyResp.data?.ready === true && readyResp.data?.integrityVerified === true) {
+          data = {
+            ...data,
+            status: 'ok',
+            modelLoaded: true,
+            ready: true,
+            integrityVerified: true,
+            modelVersion: readyResp.data.modelVersion || data.modelVersion,
+          };
+        }
+      } catch {
+        // Keep truthful modelLoaded: false status from /health when /ready returns 503
+      }
+    }
+    return res.status(200).json({ success: true, serviceReachable: true, ...data });
   } catch {
     return res.status(200).json({
       success: true,

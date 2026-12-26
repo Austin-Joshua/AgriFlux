@@ -16,6 +16,7 @@ from typing import Optional
 
 import numpy as np
 from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
 from PIL import Image, UnidentifiedImageError
 
 MAX_UPLOAD_BYTES = int(os.getenv("DISEASE_MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
@@ -164,6 +165,22 @@ def _check_internal_auth(x_ml_api_key: Optional[str], request: Optional[Request]
     provided = x_ml_api_key or ""
     if not hmac.compare_digest(provided, expected):
         raise HTTPException(status_code=401, detail="Unauthorized ML service request.")
+
+
+@app.middleware("http")
+async def _enforce_auth_before_body_validation(request: Request, call_next):
+    """Reject unauthenticated requests before FastAPI parses multipart bodies or returns 422."""
+    path = request.url.path.rstrip("/") or "/"
+    must_auth = (
+        (path == "/predict/disease" and request.method.upper() == "POST")
+        or (path == "/model/info" and request.method.upper() == "GET" and _is_production_env())
+    )
+    if must_auth:
+        try:
+            _check_internal_auth(request.headers.get("x-ml-api-key"), request)
+        except HTTPException as exc:
+            return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+    return await call_next(request)
 
 
 async def _read_bounded(file: UploadFile, max_bytes: int) -> bytes:

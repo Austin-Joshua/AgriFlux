@@ -239,3 +239,36 @@ def test_onnx_format_http_200_atomic_activation(monkeypatch, tmp_path: Path):
     assert active.name == "disease_model.onnx"
     assert active.read_bytes() == m_bytes
     assert (active.parent / "disease_model.onnx.json").read_bytes() == j_bytes
+
+
+@pytest.mark.parametrize(
+    "missing_var",
+    [
+        "GITHUB_MODEL_REPO",
+        "GITHUB_MODEL_RELEASE_TAG",
+        "GITHUB_MODEL_TOKEN",
+        "EXPECTED_MODEL_SHA256",
+        "EXPECTED_MODEL_METADATA_SHA256",
+    ],
+)
+def test_main_rejects_each_missing_required_env_var(monkeypatch, capsys, missing_var: str):
+    valid = {
+        "GITHUB_MODEL_REPO": "Austin-Joshua/AgriFlux-Model-Assets",
+        "GITHUB_MODEL_RELEASE_TAG": "efficientnet-b0-paddy-v1-onnx",
+        "GITHUB_MODEL_TOKEN": "syn-read-only-pat-secret",
+        "EXPECTED_MODEL_SHA256": "0" * 64,
+        "EXPECTED_MODEL_METADATA_SHA256": "1" * 64,
+    }
+    for k, v in valid.items():
+        if k == missing_var:
+            monkeypatch.delenv(k, raising=False)
+        else:
+            monkeypatch.setenv(k, v)
+    # Wrong legacy doc names must NOT silently satisfy GITHUB_MODEL_REPO / GITHUB_MODEL_RELEASE_TAG
+    monkeypatch.setenv("MODEL_RELEASE_REPO", "Austin-Joshua/AgriFlux-Model-Assets")
+    monkeypatch.setenv("MODEL_RELEASE_TAG", "efficientnet-b0-paddy-v1-onnx")
+
+    assert fm.main() == 1
+    err = capsys.readouterr().err
+    assert f"Missing required environment variable: {missing_var}." in err
+    assert "syn-read-only-pat-secret" not in err

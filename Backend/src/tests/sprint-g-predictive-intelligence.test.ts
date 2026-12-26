@@ -2,12 +2,17 @@
  * Automated Test Suite: Sprint G — Predictive Agricultural Intelligence (Suite 26)
  */
 import assert from 'assert';
+import axios from 'axios';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import {
   evaluateFieldRisksFromRecords,
   evaluateSatelliteTrend,
   getModelAndDataReadiness,
   INSUFFICIENT_DATA_MSG,
 } from '../services/predictive-intelligence.service';
+import { getDiseaseServiceStatus } from '../controllers/disease.controller';
 import { getIntelligenceOverview } from '../controllers/intelligence.controller';
 import * as dbConfig from '../config/db';
 import mongoose from 'mongoose';
@@ -18,29 +23,85 @@ export async function runSprintGPredictiveIntelligenceTests(): Promise<
 > {
   const results: { name: string; passed: boolean; error?: string }[] = [];
 
-  // 1. Model registry & data readiness accurately report real EfficientNet-B0 metrics and block yield training
+  // 1. Model registry & data readiness accurately report real EfficientNet-B0 metrics,
+  //    keep yield model blocked, and reflect both incomplete and complete weather cache states
+  let tmpIncomplete: string | null = null;
+  let tmpComplete: string | null = null;
   try {
     const readiness = getModelAndDataReadiness();
     const diseaseModel = readiness.models.find((m) => m.id === 'paddy_disease_classifier');
     const yieldModel = readiness.models.find((m) => m.id === 'rice_yield_predictor');
+    const weatherItem = readiness.dataReadiness.find((d) => d.id === 'open_meteo_cache');
     assert.ok(diseaseModel);
     assert.strictEqual(diseaseModel.status, 'operational');
     assert.strictEqual(diseaseModel.metrics?.accuracy, 0.9484);
     assert.strictEqual(diseaseModel.metrics?.macro_f1, 0.9437);
     assert.ok(yieldModel);
     assert.strictEqual(yieldModel.status, 'blocked');
-    assert.strictEqual(readiness.yieldTrainingReady, false);
-    assert.ok(readiness.weatherCacheCount < 38);
+    assert.ok(Number.isInteger(readiness.weatherCacheCount) && readiness.weatherCacheCount >= 0);
+    assert.ok(weatherItem);
+    assert.strictEqual(
+      weatherItem.status,
+      readiness.weatherCacheCount >= 38 ? 'ready' : 'blocked',
+      'open_meteo_cache status must truthfully match weatherCacheCount >= 38'
+    );
+    if (readiness.weatherCacheCount < 38) {
+      assert.strictEqual(readiness.yieldTrainingReady, false);
+    }
+
+    // Isolated incomplete cache state (< 38 districts)
+    tmpIncomplete = fs.mkdtempSync(path.join(os.tmpdir(), 'agriflux-s26-inc-'));
+    for (let i = 1; i <= 3; i++) {
+      fs.writeFileSync(path.join(tmpIncomplete, `district_${i}.json`), '{}');
+    }
+    fs.writeFileSync(
+      path.join(tmpIncomplete, 'progress_manifest.json'),
+      JSON.stringify({
+        districts: [
+          { district: 'D1', status: 'valid' },
+          { district: 'D2', status: 'missing' },
+        ],
+      })
+    );
+    const incReadiness = getModelAndDataReadiness({ weatherCacheDir: tmpIncomplete });
+    const incWeather = incReadiness.dataReadiness.find((d) => d.id === 'open_meteo_cache');
+    assert.strictEqual(incReadiness.weatherCacheCount, 3);
+    assert.strictEqual(incWeather?.status, 'blocked');
+    assert.strictEqual(incReadiness.yieldTrainingReady, false);
+    assert.deepStrictEqual(incReadiness.missingDistricts, ['D2']);
+
+    // Isolated complete cache state (38 districts)
+    tmpComplete = fs.mkdtempSync(path.join(os.tmpdir(), 'agriflux-s26-full-'));
+    const fullDistricts: { district: string; status: string }[] = [];
+    for (let i = 1; i <= 38; i++) {
+      fs.writeFileSync(path.join(tmpComplete, `district_${i}.json`), '{}');
+      fullDistricts.push({ district: `D${i}`, status: 'valid' });
+    }
+    fs.writeFileSync(
+      path.join(tmpComplete, 'progress_manifest.json'),
+      JSON.stringify({ districts: fullDistricts })
+    );
+    const fullReadiness = getModelAndDataReadiness({ weatherCacheDir: tmpComplete });
+    const fullWeather = fullReadiness.dataReadiness.find((d) => d.id === 'open_meteo_cache');
+    const fullYield = fullReadiness.models.find((m) => m.id === 'rice_yield_predictor');
+    assert.strictEqual(fullReadiness.weatherCacheCount, 38);
+    assert.strictEqual(fullWeather?.status, 'ready');
+    assert.strictEqual(fullReadiness.missingDistricts.length, 0);
+    assert.strictEqual(fullYield?.status, 'blocked');
+
     results.push({
-      name: 'Readiness matrix: Reports real EfficientNet-B0 metrics & blocks yield model pending weather cache',
+      name: 'Readiness matrix: Reports real EfficientNet-B0 metrics, blocks yield model, & verifies complete/incomplete weather caches',
       passed: true,
     });
   } catch (e: any) {
     results.push({
-      name: 'Readiness matrix: Reports real EfficientNet-B0 metrics & blocks yield model pending weather cache',
+      name: 'Readiness matrix: Reports real EfficientNet-B0 metrics, blocks yield model, & verifies complete/incomplete weather caches',
       passed: false,
       error: e.message,
     });
+  } finally {
+    if (tmpIncomplete) fs.rmSync(tmpIncomplete, { recursive: true, force: true });
+    if (tmpComplete) fs.rmSync(tmpComplete, { recursive: true, force: true });
   }
 
   // 2. Satellite trend refuses to compute trend from 0 or 1 observation; computes delta from >= 2
@@ -192,6 +253,75 @@ export async function runSprintGPredictiveIntelligenceTests(): Promise<
         value: origReady,
         configurable: true,
       });
+    }
+  }
+
+  // 6. Express /api/disease/status cold-start /ready probe requires BOTH ready === true AND integrityVerified === true
+  {
+    const origGet = axios.get;
+    try {
+      const makeRes = () => {
+        let payload: any = null;
+        let code = 200;
+        return {
+          res: {
+            status(c: number) {
+              code = c;
+              return this;
+            },
+            json(body: any) {
+              payload = body;
+              return this;
+            },
+          } as any,
+          getCode: () => code,
+          getPayload: () => payload,
+        };
+      };
+
+      // Case A: ready=true, integrityVerified=false -> MUST stay modelLoaded: false
+      (axios as any).get = async (u: string) => {
+        if (u.endsWith('/health')) {
+          return { data: { status: 'model_missing', modelLoaded: false, checkpointExists: true } };
+        }
+        return {
+          data: { ready: true, integrityVerified: false, modelVersion: 'efficientnet_b0-paddy-v1' },
+        };
+      };
+      const a = makeRes();
+      await getDiseaseServiceStatus({} as any, a.res);
+      assert.strictEqual(a.getCode(), 200);
+      assert.strictEqual(a.getPayload().modelLoaded, false);
+      assert.strictEqual(a.getPayload().status, 'model_missing');
+
+      // Case B: ready=true, integrityVerified=true -> promotes to modelLoaded: true
+      (axios as any).get = async (u: string) => {
+        if (u.endsWith('/health')) {
+          return { data: { status: 'model_missing', modelLoaded: false, checkpointExists: true } };
+        }
+        return {
+          data: { ready: true, integrityVerified: true, modelVersion: 'efficientnet_b0-paddy-v1' },
+        };
+      };
+      const b = makeRes();
+      await getDiseaseServiceStatus({} as any, b.res);
+      assert.strictEqual(b.getCode(), 200);
+      assert.strictEqual(b.getPayload().modelLoaded, true);
+      assert.strictEqual(b.getPayload().integrityVerified, true);
+      assert.strictEqual(b.getPayload().status, 'ok');
+
+      results.push({
+        name: 'Disease status fallback: Requires both ready=true and integrityVerified=true to promote modelLoaded',
+        passed: true,
+      });
+    } catch (e: any) {
+      results.push({
+        name: 'Disease status fallback: Requires both ready=true and integrityVerified=true to promote modelLoaded',
+        passed: false,
+        error: e.message,
+      });
+    } finally {
+      (axios as any).get = origGet;
     }
   }
 
