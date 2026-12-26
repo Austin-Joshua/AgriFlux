@@ -217,7 +217,10 @@ export const issueActuatorCommand = async (
 
   if (targetPumpStatus === true) {
     let relevantReading: any = null;
-    if (isDBConnected && (targetFieldId || targetDeviceId)) {
+    if (
+      (isDBConnected || mongoose.connection.readyState === 1 || IoTReading.db?.readyState === 1) &&
+      (targetFieldId || targetDeviceId)
+    ) {
       try {
         const filter: any = {};
         if (targetFieldId) filter.$or = [{ fieldId: targetFieldId }, { deviceId: targetFieldId }];
@@ -444,19 +447,49 @@ export const postIoTData = async (req: Request, res: Response) => {
       });
     }
 
-    const targetDeviceId = String(deviceId || 'esp32-node-01');
-    const targetFieldId = fieldId
-      ? String(fieldId)
-      : targetDeviceId === 'esp32-node-01'
-        ? 'field-01'
-        : undefined;
-    const targetFarmId = farmId ? String(farmId) : undefined;
+    const targetDeviceId = String(deviceId || (req as any).device?.deviceId || 'esp32-node-01');
+    let targetFieldId = fieldId ? String(fieldId).trim() : undefined;
+    let targetFarmId = farmId ? String(farmId).trim() : undefined;
+    const authDevice = (req as any).device;
+    let deviceOwnerId: string | undefined;
+
+    // Resolve linked field/farm/owner from authenticated device or Device collection when omitted
+    if (authDevice && String(authDevice.deviceId) === targetDeviceId) {
+      if (!targetFieldId && authDevice.fieldId) targetFieldId = String(authDevice.fieldId);
+      if (!targetFarmId && authDevice.farmId) targetFarmId = String(authDevice.farmId);
+      if (authDevice.ownerId) deviceOwnerId = String(authDevice.ownerId);
+    }
+    if (
+      (!targetFieldId || !targetFarmId) &&
+      (isDBConnected || mongoose.connection.readyState === 1 || Device.db?.readyState === 1)
+    ) {
+      try {
+        const devRecord: any = await Device.findOne({ deviceId: targetDeviceId })
+          .select('fieldId farmId ownerId')
+          .lean();
+        if (devRecord) {
+          if (!targetFieldId && devRecord.fieldId) targetFieldId = String(devRecord.fieldId);
+          if (!targetFarmId && devRecord.farmId) targetFarmId = String(devRecord.farmId);
+          if (devRecord.ownerId) deviceOwnerId = String(devRecord.ownerId);
+        }
+      } catch {
+        /* keep explicit values only */
+      }
+    }
+    if (
+      !targetFieldId &&
+      targetDeviceId === 'esp32-node-01' &&
+      !isDBConnected &&
+      Device.db?.readyState !== 1
+    ) {
+      targetFieldId = 'field-01';
+    }
     const targetPumpStatus = Boolean(pumpStatus);
     const targetSimulated = Boolean(isSimulated);
 
     // Identity binding: if JWT authenticated, bind userId and reject cross-user farm spoofing
     const authUser = (req as any).user;
-    let targetUserId = userId ? String(userId) : undefined;
+    let targetUserId = userId ? String(userId) : deviceOwnerId;
     if (authUser) {
       if (authUser.role === 'farmer' && targetUserId && targetUserId !== authUser.id) {
         return res.status(403).json({

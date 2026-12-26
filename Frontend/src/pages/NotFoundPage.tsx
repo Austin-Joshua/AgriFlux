@@ -8,7 +8,10 @@ const NotFoundPage: React.FC = () => {
   const { t } = useTranslation();
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 via-white to-primary-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 p-6">
+    <div
+      data-testid="not-found-page"
+      className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-50 via-white to-primary-50 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 p-6"
+    >
       <div className="max-w-lg w-full text-center space-y-8 animate-fade-in-up">
         {/* Illustration */}
         <div className="relative mx-auto w-40 h-40">

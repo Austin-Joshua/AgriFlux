@@ -1,6 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { API_URL } from '../config';
+import {
+  AckState,
+  INITIAL_ACK_STATE,
+  onAckTimeout,
+  onActuatorAck,
+  onCommandSent,
+  onTelemetryPumpStatus,
+} from './iotAckState';
 
 export interface UseIoTOptions {
   fieldId?: string;
@@ -12,7 +20,7 @@ const ACK_TIMEOUT_MS = 15000;
 /**
  * useIoT Hook (Scoped Real-Time WebSocket Edition)
  * Subscribes strictly to the selected field/device, sends explicit identifiers on
- * REST and Socket.IO pump commands, and times out pending hardware ACKs cleanly.
+ * REST and Socket.IO pump commands, marks state UNKNOWN on ACK timeout, and handles late ACKs.
  */
 export const useIoT = (options: UseIoTOptions = {}) => {
   const { fieldId, deviceId } = options;
@@ -28,11 +36,9 @@ export const useIoT = (options: UseIoTOptions = {}) => {
   const [moisture, setMoisture] = useState<number | null>(null);
   const [temperature, setTemperature] = useState<number | null>(null);
   const [humidity, setHumidity] = useState<number | null>(null);
-  const [pumpActive, setPumpActive] = useState(false);
+  const [ackState, setAckState] = useState<AckState>(INITIAL_ACK_STATE);
   const [lastSync, setLastSync] = useState<Date | null>(null);
   const [isStale, setIsStale] = useState(false);
-  const [pendingAck, setPendingAck] = useState(false);
-  const [controlError, setControlError] = useState<string | null>(null);
 
   const socketRef = useRef<Socket | null>(null);
   const pollingInterval = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -47,11 +53,9 @@ export const useIoT = (options: UseIoTOptions = {}) => {
 
   const startAckTimer = useCallback(() => {
     clearAckTimer();
+    setAckState((prev) => onCommandSent(prev));
     ackTimeoutRef.current = setTimeout(() => {
-      setPendingAck(false);
-      setControlError(
-        'Timed out waiting for hardware acknowledgement (15s). Pump state was not changed; check device connectivity.'
-      );
+      setAckState((prev) => onAckTimeout(prev));
     }, ACK_TIMEOUT_MS);
   }, [clearAckTimer]);
 
@@ -62,19 +66,14 @@ export const useIoT = (options: UseIoTOptions = {}) => {
     setMoisture(null);
     setTemperature(null);
     setHumidity(null);
-    setPumpActive(false);
+    setAckState(INITIAL_ACK_STATE);
     setLastSync(null);
     setIsOnline(false);
     setIsStale(false);
     setRoomError(null);
-    setControlError(null);
-    setPendingAck(false);
     clearAckTimer();
   }, [fieldId, deviceId, clearAckTimer]);
 
-  /**
-   * Socket.IO Integration (scoped to selected field room)
-   */
   useEffect(() => {
     if (!isLiveMode) {
       if (socketRef.current) {
@@ -106,9 +105,7 @@ export const useIoT = (options: UseIoTOptions = {}) => {
 
     socket.on('connect', () => {
       setSocketConnected(true);
-      if (fieldId) {
-        socket.emit('join-field', fieldId);
-      }
+      if (fieldId) socket.emit('join-field', fieldId);
     });
 
     socket.on('room-error', (err) => {
@@ -121,7 +118,9 @@ export const useIoT = (options: UseIoTOptions = {}) => {
       if (typeof data.moisture === 'number') setMoisture(data.moisture);
       if (typeof data.temperature === 'number') setTemperature(data.temperature);
       if (typeof data.humidity === 'number') setHumidity(data.humidity);
-      if (typeof data.pumpStatus === 'boolean') setPumpActive(data.pumpStatus);
+      if (typeof data.pumpStatus === 'boolean') {
+        setAckState((prev) => onTelemetryPumpStatus(prev, data.pumpStatus));
+      }
       setLastSync(data.timestamp ? new Date(data.timestamp) : new Date());
       setIsOnline(Boolean(data.isOnline));
       setIsStale(Boolean(data.isStale));
@@ -130,26 +129,24 @@ export const useIoT = (options: UseIoTOptions = {}) => {
     socket.on('iot-actuator-ack', (ack) => {
       if (deviceId && ack.deviceId && ack.deviceId !== deviceId) return;
       clearAckTimer();
-      setPendingAck(false);
-      if (ack.status === 'acknowledged' && typeof ack.pumpStatus === 'boolean') {
-        setPumpActive(ack.pumpStatus);
-        setControlError(null);
-      } else if (ack.status === 'failed') {
-        setControlError('Hardware reported actuator failure.');
-      }
+      setAckState((prev) => onActuatorAck(prev, ack));
       setLastSync(new Date(ack.acknowledgedAt || Date.now()));
     });
 
     socket.on('iot-control-accepted', () => {
-      setPendingAck(true);
-      setControlError(null);
       startAckTimer();
     });
 
     socket.on('iot-control-error', (err) => {
       clearAckTimer();
-      setPendingAck(false);
-      setControlError(err?.message || 'Actuator command rejected by safety interlock.');
+      setAckState((prev) => ({
+        ...prev,
+        pendingAck: false,
+        pumpStateUnknown: false,
+        timedOut: false,
+        lateAckNotice: null,
+        controlError: err?.message || 'Actuator command rejected by safety interlock.',
+      }));
     });
 
     socket.on('disconnect', () => {
@@ -164,16 +161,12 @@ export const useIoT = (options: UseIoTOptions = {}) => {
     };
   }, [isLiveMode, fieldId, deviceId, clearAckTimer, startAckTimer]);
 
-  // Re-join room if fieldId changes on an already-connected socket
   useEffect(() => {
     if (socketConnected && socketRef.current && fieldId) {
       socketRef.current.emit('join-field', fieldId);
     }
   }, [socketConnected, fieldId]);
 
-  /**
-   * Scoped Fallback Polling (only when fieldId or deviceId is provided)
-   */
   const fetchLatestData = useCallback(async () => {
     if (!fieldId && !deviceId) {
       setIsOnline(false);
@@ -195,14 +188,19 @@ export const useIoT = (options: UseIoTOptions = {}) => {
         setMoisture(typeof data.moisture === 'number' ? data.moisture : null);
         setTemperature(typeof data.temperature === 'number' ? data.temperature : null);
         setHumidity(typeof data.humidity === 'number' ? data.humidity : null);
-        setPumpActive(Boolean(data.pumpStatus));
+        if (typeof data.pumpStatus === 'boolean') {
+          setAckState((prev) => onTelemetryPumpStatus(prev, data.pumpStatus));
+        }
         setLastSync(data.timestamp ? new Date(data.timestamp) : null);
         setIsOnline(Boolean(data.isOnline));
         setIsStale(Boolean(data.isStale));
       } else {
         setIsOnline(false);
         if (response.status === 403) {
-          setControlError(result?.message || 'Access denied for this field or device.');
+          setAckState((prev) => ({
+            ...prev,
+            controlError: result?.message || 'Access denied for this field or device.',
+          }));
         }
       }
     } catch {
@@ -236,21 +234,18 @@ export const useIoT = (options: UseIoTOptions = {}) => {
         ? 'Linked device is offline or has no recent reading.'
         : null;
 
-  const canControl = hasLinkedDevice && !pendingAck && (!isLiveMode || isOnline);
+  const canControl = hasLinkedDevice && !ackState.pendingAck && (!isLiveMode || isOnline);
 
   const togglePump = useCallback(async () => {
     if (!fieldId || !deviceId) {
       const msg = noDeviceReason || 'Select a field with a linked IoT device first.';
-      setControlError(msg);
+      setAckState((prev) => ({ ...prev, controlError: msg }));
       throw new Error(msg);
     }
 
-    const targetState = !pumpActive;
-    setControlError(null);
+    const targetState = !ackState.pumpActive;
 
     if (socketConnected && socketRef.current) {
-      // Do NOT optimistically toggle pump state; await hardware ACK or timeout
-      setPendingAck(true);
       startAckTimer();
       socketRef.current.emit('iot-control', {
         pumpStatus: targetState,
@@ -268,32 +263,37 @@ export const useIoT = (options: UseIoTOptions = {}) => {
       const response = await fetch(`${API_URL}/iot-data/control`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({
-          pumpStatus: targetState,
-          fieldId,
-          deviceId,
-        }),
+        body: JSON.stringify({ pumpStatus: targetState, fieldId, deviceId }),
       });
       const result = await response.json();
       if (!response.ok || !result.success) {
         const msg = result?.message || 'Pump command rejected by safety interlock.';
-        setControlError(msg);
         clearAckTimer();
-        setPendingAck(false);
+        setAckState((prev) => ({
+          ...prev,
+          pendingAck: false,
+          controlError: msg,
+        }));
         throw new Error(msg);
       }
-      setPendingAck(true);
       startAckTimer();
       setLastSync(new Date());
       return targetState;
     } catch (error) {
       clearAckTimer();
-      setPendingAck(false);
       const msg = error instanceof Error ? error.message : 'Failed to transmit pump command.';
-      setControlError(msg);
+      setAckState((prev) => ({ ...prev, pendingAck: false, controlError: msg }));
       throw error;
     }
-  }, [pumpActive, socketConnected, fieldId, deviceId, noDeviceReason, clearAckTimer, startAckTimer]);
+  }, [
+    ackState.pumpActive,
+    socketConnected,
+    fieldId,
+    deviceId,
+    noDeviceReason,
+    clearAckTimer,
+    startAckTimer,
+  ]);
 
   const toggleMode = () => setIsLiveMode((prev) => !prev);
 
@@ -301,16 +301,18 @@ export const useIoT = (options: UseIoTOptions = {}) => {
     moisture: moisture === null ? null : Math.round(moisture * 10) / 10,
     temperature: temperature === null ? null : Math.round(temperature * 10) / 10,
     humidity: humidity === null ? null : Math.round(humidity * 10) / 10,
-    pumpStatus: pumpActive ? 'ON' : 'OFF',
-    pumpActive,
+    pumpStatus: ackState.pumpStateUnknown ? 'UNKNOWN' : ackState.pumpActive ? 'ON' : 'OFF',
+    pumpActive: ackState.pumpActive,
+    pumpStateUnknown: ackState.pumpStateUnknown,
+    lateAckNotice: ackState.lateAckNotice,
     lastSync,
 
     isLiveMode,
     isLoading,
     isOnline,
     isStale,
-    pendingAck,
-    controlError: controlError || roomError,
+    pendingAck: ackState.pendingAck,
+    controlError: ackState.controlError || roomError,
     socketConnected,
     hasLinkedDevice,
     canControl,

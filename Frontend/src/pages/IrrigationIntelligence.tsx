@@ -77,6 +77,8 @@ const IrrigationIntelligence: React.FC = () => {
     humidity,
     pumpActive,
     pumpStatus,
+    pumpStateUnknown,
+    lateAckNotice,
     togglePump,
     lastSync,
     isLiveMode,
@@ -436,23 +438,38 @@ const IrrigationIntelligence: React.FC = () => {
                   <Zap size={10} />{' '}
                   {pendingAck
                     ? t('irrigation.pendingAck', 'Pending Hardware ACK')
-                    : pumpActive
-                      ? t('irrigation.pumpActive', 'Pump Active')
-                      : t('irrigation.pumpInactive', 'Pump Standby')}
+                    : pumpStateUnknown
+                      ? t('irrigation.pumpUnknown', 'Pump State UNKNOWN — Check Physically')
+                      : pumpActive
+                        ? t('irrigation.pumpActive', 'Pump Active')
+                        : t('irrigation.pumpInactive', 'Pump Standby')}
                 </p>
                 <p
-                  className={`text-4xl font-black font-display tracking-tight mt-1 ${pumpActive ? 'text-green-600' : 'text-red-500'}`}
+                  className={`text-4xl font-black font-display tracking-tight mt-1 ${
+                    pumpStateUnknown
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : pumpActive
+                        ? 'text-green-600'
+                        : 'text-red-500'
+                  }`}
                 >
-                  {String(pumpStatus).toUpperCase() === 'ON'
-                    ? t('irrigation.relayOn', 'ON')
-                    : String(pumpStatus).toUpperCase() === 'OFF'
-                      ? t('irrigation.relayOff', 'OFF')
-                      : pumpStatus}
+                  {pumpStateUnknown
+                    ? t('irrigation.relayUnknown', 'UNKNOWN')
+                    : String(pumpStatus).toUpperCase() === 'ON'
+                      ? t('irrigation.relayOn', 'ON')
+                      : String(pumpStatus).toUpperCase() === 'OFF'
+                        ? t('irrigation.relayOff', 'OFF')
+                        : pumpStatus}
                 </p>
                 <p className="text-[10px] text-gold-600/80 dark:text-gold-300/70 mt-1 font-medium">
                   {t('irrigation.lastSync', 'Last sync')}:{' '}
                   {lastSync ? lastSync.toLocaleTimeString() : t('irrigation.never', 'No reading yet')}
                 </p>
+                {lateAckNotice && (
+                  <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-1.5 font-semibold">
+                    {lateAckNotice}
+                  </p>
+                )}
                 {(controlError || deviceLookupError || noDeviceReason) && (
                   <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1.5 font-semibold">
                     {controlError || deviceLookupError || noDeviceReason}

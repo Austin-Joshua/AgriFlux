@@ -1,6 +1,6 @@
 # 🌾 AgriFlux: Agricultural Intelligence & Decision Support Platform
 
-[![Build & Verification Status](https://img.shields.io/badge/backend%20tests-254%2F254%20passing%20(100%25)-brightgreen.svg)](Backend/src/tests/runAllTests.ts)
+[![Build & Verification Status](https://img.shields.io/badge/backend%20tests-270%2F270%20passing%20(100%25)-brightgreen.svg)](Backend/src/tests/runAllTests.ts)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9.3-blue.svg)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-18.3.1-61dafb.svg)](https://react.dev/)
 [![Node.js](https://img.shields.io/badge/Node.js-Express%204.18-green.svg)](https://nodejs.org/)
@@ -313,7 +313,7 @@ AgriFlux strictly separates verified real-world baselines from speculative claim
 
 ---
 
-## 🧪 Automated Verification Suite (38 Suites, 254 Tests — 254/254 Passing)
+## 🧪 Automated Verification Suite (42 Suites, 270 Tests — 270/270 Passing)
 
 AgriFlux includes a comprehensive automated backend test suite validating security, isolation, decision reliability, and safety interlocks (last verified on Node v24.22.1 via `npm test`):
 
@@ -361,7 +361,11 @@ npm ci && cd Backend && npm ci && npm test
 | **Suite 36** | Security Item 2 — IoT Data Isolation & Assigned Agronomist Access | 5 | **PASS** |
 | **Suite 37** | Security Item 3 — Complete OTP Removal | 4 | **PASS** |
 | **Suite 38** | Security Item 4 — Server-Side Demo Account Restrictions | 6 | **PASS** |
-| **TOTAL** | **Comprehensive Regression & Security Gate** | **254** | **254/254 PASS** |
+| **Suite 39** | Phase 1 — Behaviour Tests (Reset, Onboarding, Sensor-to-Pump, ACK Timeout/Late ACK, Consultation) | 5 | **PASS** |
+| **Suite 40** | Phase 2 — Truthfulness (No Fake Data, Assumptions, Honest README) | 4 | **PASS** |
+| **Suite 41** | Phase 3 — Empty Login, Demo Mode, Default Admin Block & Strict CORS | 4 | **PASS** |
+| **Suite 42** | Phase 4 — Farmer Usability (i18n Parity, 360px Touch Targets, Menu Hygiene) | 3 | **PASS** |
+| **TOTAL** | **Comprehensive Regression & Security Gate** | **270** | **270/270 PASS** |
 
 Note: `Frontend` currently runs `npm run lint` and `npm run build` in CI (no standalone frontend unit-test runner is configured). Historical security/telemetry execution notes are archived in [reports/README_SECURITY_TELEMETRY_TEST_RESULTS.md](reports/README_SECURITY_TELEMETRY_TEST_RESULTS.md).
 

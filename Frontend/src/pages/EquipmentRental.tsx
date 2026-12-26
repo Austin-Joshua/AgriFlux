@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
+import { useTranslation } from 'react-i18next';
 import {
   Ban,
   Calendar,
@@ -61,18 +62,18 @@ interface FarmItem {
   name: string;
 }
 
-const CATEGORIES = [
-  { value: 'all', label: 'All Categories' },
-  { value: 'tractor', label: 'Tractor' },
-  { value: 'rotavator', label: 'Rotavator' },
-  { value: 'harvester', label: 'Harvester' },
-  { value: 'seed_drill', label: 'Seed Drill' },
-  { value: 'sprayer', label: 'Sprayer' },
-  { value: 'water_pump', label: 'Water Pump' },
-  { value: 'tillage_equipment', label: 'Tillage Equipment' },
-  { value: 'irrigation_equipment', label: 'Irrigation Equipment' },
-  { value: 'other', label: 'Other Machinery' },
-];
+const CATEGORY_VALUES = [
+  'all',
+  'tractor',
+  'rotavator',
+  'harvester',
+  'seed_drill',
+  'sprayer',
+  'water_pump',
+  'tillage_equipment',
+  'irrigation_equipment',
+  'other',
+] as const;
 
 const authHeaders = () => {
   const token = localStorage.getItem('agriflux-token');
@@ -93,6 +94,7 @@ const statusBadge = (s: string) => {
 };
 
 const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>('browse');
 
@@ -129,6 +131,41 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
     location: '',
   });
 
+  const categoryLabel = (val: string) => {
+    const map: Record<string, string> = {
+      all: t('equipmentRental.catAll', 'All Categories'),
+      tractor: t('equipmentRental.catTractor', 'Tractor'),
+      rotavator: t('equipmentRental.catRotavator', 'Rotavator'),
+      harvester: t('equipmentRental.catHarvester', 'Harvester'),
+      seed_drill: t('equipmentRental.catSeedDrill', 'Seed Drill'),
+      sprayer: t('equipmentRental.catSprayer', 'Sprayer'),
+      water_pump: t('equipmentRental.catWaterPump', 'Water Pump'),
+      tillage_equipment: t('equipmentRental.catTillage', 'Tillage Equipment'),
+      irrigation_equipment: t('equipmentRental.catIrrigation', 'Irrigation Equipment'),
+      other: t('equipmentRental.catOther', 'Other Machinery'),
+    };
+    return map[val] || val.replace(/_/g, ' ');
+  };
+
+  const statusLabel = (s: string) => {
+    const map: Record<string, string> = {
+      available: t('equipmentRental.statusAvailable', 'Available'),
+      unavailable: t('equipmentRental.statusUnavailable', 'Unavailable'),
+      pending: t('equipmentRental.statusPending', 'Pending'),
+      approved: t('equipmentRental.statusApproved', 'Approved'),
+      completed: t('equipmentRental.statusCompleted', 'Completed'),
+      rejected: t('equipmentRental.statusRejected', 'Rejected'),
+      cancelled: t('equipmentRental.statusCancelled', 'Cancelled'),
+    };
+    return map[s] || s;
+  };
+
+  const unitLabel = (u: string) => {
+    if (u === 'hour') return t('equipmentRental.unitHour', 'hour');
+    if (u === 'week') return t('equipmentRental.unitWeek', 'week');
+    return t('equipmentRental.unitDay', 'day');
+  };
+
   const loadEquipment = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -141,11 +178,11 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
       setEquipment(Array.isArray(res.data?.data) ? res.data.data : []);
     } catch (err: unknown) {
       const msg = axios.isAxiosError(err) ? err.response?.data?.message : null;
-      setError(msg || 'Could not load equipment listings.');
+      setError(msg || t('equipmentRental.errLoadListings', 'Could not load equipment listings.'));
     } finally {
       setLoading(false);
     }
-  }, [search, category, locationFilter, availableOnly]);
+  }, [search, category, locationFilter, availableOnly, t]);
 
   const loadUserData = useCallback(async () => {
     if (!user) return;
@@ -163,9 +200,9 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
         if (list.length > 0 && !expenseFarmId) setExpenseFarmId(list[0]._id);
       }
     } catch {
-      // ignore per tab
+      toast.error(t('equipmentRental.errLoadRequests', 'Could not load your equipment records.'));
     }
-  }, [user, expenseFarmId]);
+  }, [user, expenseFarmId, t]);
 
   useEffect(() => {
     void loadEquipment();
@@ -185,7 +222,9 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
         { ...form, rentalRateInr: Number(form.rentalRateInr) },
         { headers: authHeaders() }
       );
-      toast.success('Equipment listed (unverified until reviewed).');
+      toast.success(
+        t('equipmentRental.toastListed', 'Equipment listed (unverified until reviewed).')
+      );
       setShowCreateModal(false);
       setForm({
         name: '',
@@ -202,7 +241,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
       void loadUserData();
     } catch (err: unknown) {
       const msg = axios.isAxiosError(err) ? err.response?.data?.message : null;
-      toast.error(msg || 'Failed to list equipment.');
+      toast.error(msg || t('equipmentRental.errCreate', 'Failed to list equipment.'));
     }
   };
 
@@ -221,12 +260,12 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
           { headers: authHeaders() }
         );
       }
-      toast.success('Availability updated.');
+      toast.success(t('equipmentRental.toastAvailabilityUpdated', 'Availability updated.'));
       void loadEquipment();
       void loadUserData();
     } catch (err: unknown) {
       const msg = axios.isAxiosError(err) ? err.response?.data?.message : null;
-      toast.error(msg || 'Could not update availability.');
+      toast.error(msg || t('equipmentRental.errAvailability', 'Could not update availability.'));
     }
   };
 
@@ -239,7 +278,12 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
         { equipmentId: bookingTarget._id, startDate, endDate, purpose },
         { headers: authHeaders() }
       );
-      toast.success('Rental request submitted (pending owner approval).');
+      toast.success(
+        t(
+          'equipmentRental.toastBookingSubmitted',
+          'Rental request submitted (pending owner approval).'
+        )
+      );
       setBookingTarget(null);
       setStartDate('');
       setEndDate('');
@@ -248,7 +292,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
       void loadUserData();
     } catch (err: unknown) {
       const msg = axios.isAxiosError(err) ? err.response?.data?.message : null;
-      toast.error(msg || 'Failed to submit booking request.');
+      toast.error(msg || t('equipmentRental.errBooking', 'Failed to submit booking request.'));
     }
   };
 
@@ -259,11 +303,15 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
         { status },
         { headers: authHeaders() }
       );
-      toast.success(`Rental request marked ${status}.`);
+      toast.success(
+        t('equipmentRental.toastRequestUpdated', 'Rental request marked {{status}}.', {
+          status: statusLabel(status),
+        })
+      );
       void loadUserData();
     } catch (err: unknown) {
       const msg = axios.isAxiosError(err) ? err.response?.data?.message : null;
-      toast.error(msg || 'Could not update request.');
+      toast.error(msg || t('equipmentRental.errUpdateRequest', 'Could not update request.'));
     }
   };
 
@@ -276,12 +324,14 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
         { farmId: expenseFarmId, actualAmount: Number(expenseAmount) },
         { headers: authHeaders() }
       );
-      toast.success('Actual rental expense recorded in Finance.');
+      toast.success(
+        t('equipmentRental.toastExpenseRecorded', 'Actual rental expense recorded in Finance.')
+      );
       setExpenseTarget(null);
       void loadUserData();
     } catch (err: unknown) {
       const msg = axios.isAxiosError(err) ? err.response?.data?.message : null;
-      toast.error(msg || 'Could not record expense.');
+      toast.error(msg || t('equipmentRental.errRecordExpense', 'Could not record expense.'));
     }
   };
 
@@ -289,8 +339,11 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
     <div className={embedded ? 'space-y-4' : 'af-dash space-y-5'}>
       {!embedded && (
         <SEO
-          title="Equipment Rental — AgriFlux"
-          description="Real database-backed farm equipment rental with overlap-protected booking workflows."
+          title={t('equipmentRental.seoTitle', 'Equipment Rental — AgriFlux')}
+          description={t(
+            'equipmentRental.seoDesc',
+            'Real database-backed farm equipment rental with overlap-protected booking workflows.'
+          )}
         />
       )}
 
@@ -299,16 +352,19 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
           {embedded ? (
             <h2 className="af-display text-lg font-semibold text-[var(--af-text)] flex items-center gap-2">
               <Tractor style={{ color: 'var(--af-copper)' }} size={18} />
-              <span>Equipment Rental</span>
+              <span>{t('equipmentRental.title', 'Equipment Rental')}</span>
             </h2>
           ) : (
             <h1 className="text-2xl font-black text-gray-900 dark:text-white tracking-tight flex items-center gap-2">
-              <Tractor className="text-primary-600" size={24} /> Equipment Rental
+              <Tractor className="text-primary-600" size={24} />{' '}
+              {t('equipmentRental.title', 'Equipment Rental')}
             </h1>
           )}
           <p className="text-xs sm:text-sm text-[var(--af-text-secondary)]">
-            Real machinery listings and overlap-checked rental requests. Pending requests are not
-            confirmed bookings.
+            {t(
+              'equipmentRental.subtitle',
+              'Real machinery listings and overlap-checked rental requests. Pending requests are not confirmed bookings.'
+            )}
           </p>
         </div>
         {user && (
@@ -316,7 +372,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
             onClick={() => setShowCreateModal(true)}
             className="btn-primary inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold shrink-0"
           >
-            <Plus size={15} /> List Equipment
+            <Plus size={15} /> {t('equipmentRental.listEquipment', 'List Equipment')}
           </button>
         )}
       </div>
@@ -325,21 +381,21 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
       <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700">
         {(
           [
-            { id: 'browse', label: 'Browse Equipment' },
-            { id: 'my-equipment', label: 'My Equipment' },
-            { id: 'requests', label: 'Booking Requests' },
+            { id: 'browse', label: t('equipmentRental.tabBrowse', 'Browse Equipment') },
+            { id: 'my-equipment', label: t('equipmentRental.tabMine', 'My Equipment') },
+            { id: 'requests', label: t('equipmentRental.tabRequests', 'Booking Requests') },
           ] as { id: Tab; label: string }[]
-        ).map((t) => (
+        ).map((item) => (
           <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
+            key={item.id}
+            onClick={() => setTab(item.id)}
             className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors ${
-              tab === t.id
+              tab === item.id
                 ? 'border-primary-600 text-primary-600'
                 : 'border-transparent text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'
             }`}
           >
-            {t.label}
+            {item.label}
           </button>
         ))}
       </div>
@@ -352,7 +408,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search name, make, model..."
+                placeholder={t('equipmentRental.searchPlaceholder', 'Search name, make, model...')}
                 className="w-full bg-transparent outline-none"
               />
             </div>
@@ -361,16 +417,16 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
               onChange={(e) => setCategory(e.target.value)}
               className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
             >
-              {CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
+              {CATEGORY_VALUES.map((val) => (
+                <option key={val} value={val}>
+                  {categoryLabel(val)}
                 </option>
               ))}
             </select>
             <input
               value={locationFilter}
               onChange={(e) => setLocationFilter(e.target.value)}
-              placeholder="Location / district"
+              placeholder={t('equipmentRental.locationPlaceholder', 'Location / district')}
               className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
             />
             <label className="inline-flex items-center gap-2 px-2">
@@ -379,23 +435,31 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                 checked={availableOnly}
                 onChange={(e) => setAvailableOnly(e.target.checked)}
               />
-              Available only
+              {t('equipmentRental.availableOnly', 'Available only')}
             </label>
           </div>
 
-          {error && <div className="p-3 rounded-xl bg-red-50 text-xs text-red-700">{error}</div>}
+          {error && (
+            <div role="alert" className="p-3 rounded-xl bg-red-50 text-xs text-red-700">
+              {error}
+            </div>
+          )}
 
           {loading ? (
-            <div className="card py-12 text-center text-xs text-gray-400">Loading equipment…</div>
+            <div className="card py-12 text-center text-xs text-gray-400">
+              {t('equipmentRental.loading', 'Loading equipment…')}
+            </div>
           ) : equipment.length === 0 ? (
             <div className="card py-12 text-center space-y-2">
               <Tractor className="mx-auto text-gray-300" size={32} />
               <p className="text-sm font-bold text-gray-700 dark:text-gray-200">
-                No equipment listings available yet
+                {t('equipmentRental.emptyTitle', 'No equipment listings available yet')}
               </p>
               <p className="text-xs text-gray-500">
-                We do not display fictional machinery. List your real equipment to begin receiving
-                rental requests.
+                {t(
+                  'equipmentRental.emptyDesc',
+                  'We do not display fictional machinery. List your real equipment to begin receiving rental requests.'
+                )}
               </p>
             </div>
           ) : (
@@ -406,7 +470,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <span className="text-[10px] font-bold uppercase tracking-wider text-primary-600">
-                          {eq.category.replace(/_/g, ' ')}
+                          {categoryLabel(eq.category)}
                         </span>
                         <h3 className="text-sm font-black text-gray-900 dark:text-white">
                           {eq.name}
@@ -415,7 +479,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadge(eq.availabilityStatus)}`}
                       >
-                        {eq.availabilityStatus}
+                        {statusLabel(eq.availabilityStatus)}
                       </span>
                     </div>
                     <p className="text-gray-600 dark:text-gray-300">{eq.description}</p>
@@ -428,14 +492,15 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                       <MapPin size={12} /> {eq.location}
                     </div>
                     <div className="text-[11px] text-gray-500">
-                      Owner: <span className="font-semibold">{eq.ownerDisplayName}</span>
+                      {t('equipmentRental.ownerLabel', 'Owner')}:{' '}
+                      <span className="font-semibold">{eq.ownerDisplayName}</span>
                     </div>
                   </div>
                   <div className="pt-2 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between">
                     <div className="text-base font-black text-gray-900 dark:text-white">
                       ₹{eq.rentalRateInr.toLocaleString('en-IN')}{' '}
                       <span className="text-[10px] font-normal text-gray-500">
-                        / {eq.pricingUnit}
+                        / {unitLabel(eq.pricingUnit)}
                       </span>
                     </div>
                     {user &&
@@ -445,7 +510,8 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                           onClick={() => setBookingTarget(eq)}
                           className="btn-primary px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1"
                         >
-                          <Calendar size={12} /> Request Booking
+                          <Calendar size={12} />{' '}
+                          {t('equipmentRental.requestBooking', 'Request Booking')}
                         </button>
                       )}
                   </div>
@@ -460,11 +526,11 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
         <div className="space-y-3">
           {!user ? (
             <div className="card py-8 text-center text-xs text-gray-500">
-              Sign in to manage your listed equipment.
+              {t('equipmentRental.signInMine', 'Sign in to manage your listed equipment.')}
             </div>
           ) : myEquipment.length === 0 ? (
             <div className="card py-8 text-center text-xs text-gray-500">
-              You have not listed any equipment yet.
+              {t('equipmentRental.noMine', 'You have not listed any equipment yet.')}
             </div>
           ) : (
             myEquipment.map((eq) => (
@@ -475,12 +541,14 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-bold text-sm">{eq.name}</span>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadge(eq.availabilityStatus)}`}>
-                      {eq.availabilityStatus}
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadge(eq.availabilityStatus)}`}
+                    >
+                      {statusLabel(eq.availabilityStatus)}
                     </span>
                   </div>
                   <p className="text-gray-500">
-                    ₹{eq.rentalRateInr}/{eq.pricingUnit} · {eq.location}
+                    ₹{eq.rentalRateInr}/{unitLabel(eq.pricingUnit)} · {eq.location}
                   </p>
                 </div>
                 <button
@@ -488,7 +556,9 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                   className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 inline-flex items-center gap-1 font-semibold"
                 >
                   <Ban size={12} />
-                  {eq.availabilityStatus === 'available' ? 'Mark Unavailable' : 'Mark Available'}
+                  {eq.availabilityStatus === 'available'
+                    ? t('equipmentRental.markUnavailable', 'Mark Unavailable')
+                    : t('equipmentRental.markAvailable', 'Mark Available')}
                 </button>
               </div>
             ))
@@ -500,11 +570,11 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
         <div className="space-y-3">
           {!user ? (
             <div className="card py-8 text-center text-xs text-gray-500">
-              Sign in to view rental booking requests.
+              {t('equipmentRental.signInRequests', 'Sign in to view rental booking requests.')}
             </div>
           ) : requests.length === 0 ? (
             <div className="card py-8 text-center text-xs text-gray-500">
-              No rental booking requests yet.
+              {t('equipmentRental.noRequests', 'No rental booking requests yet.')}
             </div>
           ) : (
             requests.map((r) => {
@@ -515,23 +585,30 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-sm">{r.equipmentNameSnapshot}</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadge(r.status)}`}>
-                        {r.status}
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${statusBadge(r.status)}`}
+                      >
+                        {statusLabel(r.status)}
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700">
                         {r.paymentStatus === 'recorded_in_finance'
-                          ? 'Recorded in Finance'
-                          : 'Unpaid / No gateway'}
+                          ? t('equipmentRental.paidRecorded', 'Recorded in Finance')
+                          : t('equipmentRental.unpaidNoGateway', 'Unpaid / No gateway')}
                       </span>
                     </div>
                     <span className="text-[11px] font-semibold text-gray-500">
-                      {isOwner ? `Incoming from ${r.renterDisplayName}` : 'My Rental Request'}
+                      {isOwner
+                        ? t('equipmentRental.incomingFrom', 'Incoming from {{name}}', {
+                            name: r.renterDisplayName,
+                          })
+                        : t('equipmentRental.myRentalRequest', 'My Rental Request')}
                     </span>
                   </div>
                   <p className="text-gray-600 dark:text-gray-300">
                     {new Date(r.startDate).toLocaleDateString()} →{' '}
-                    {new Date(r.endDate).toLocaleDateString()} ({r.durationDays} days) · Est. ₹
-                    {r.estimatedTotalInr.toLocaleString('en-IN')}
+                    {new Date(r.endDate).toLocaleDateString()} ({r.durationDays}{' '}
+                    {t('equipmentRental.days', 'days')}) · {t('equipmentRental.estPrefix', 'Est.')}{' '}
+                    ₹{r.estimatedTotalInr.toLocaleString('en-IN')}
                   </p>
                   {r.purpose && <p className="text-gray-500 italic">“{r.purpose}”</p>}
                   <div className="flex flex-wrap gap-2 pt-1">
@@ -541,13 +618,13 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                           onClick={() => void handleUpdateRequestStatus(r._id, 'approved')}
                           className="px-3 py-1 rounded-lg bg-green-600 text-white font-bold inline-flex items-center gap-1"
                         >
-                          <CheckCircle2 size={12} /> Approve
+                          <CheckCircle2 size={12} /> {t('equipmentRental.approve', 'Approve')}
                         </button>
                         <button
                           onClick={() => void handleUpdateRequestStatus(r._id, 'rejected')}
                           className="px-3 py-1 rounded-lg bg-red-600 text-white font-bold"
                         >
-                          Reject
+                          {t('equipmentRental.reject', 'Reject')}
                         </button>
                       </>
                     )}
@@ -556,7 +633,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                         onClick={() => void handleUpdateRequestStatus(r._id, 'completed')}
                         className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold"
                       >
-                        Mark Completed
+                        {t('equipmentRental.markCompleted', 'Mark Completed')}
                       </button>
                     )}
                     {isRenter && ['pending', 'approved'].includes(r.status) && (
@@ -564,7 +641,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                         onClick={() => void handleUpdateRequestStatus(r._id, 'cancelled')}
                         className="px-3 py-1 rounded-lg border border-gray-300 font-bold"
                       >
-                        Cancel
+                        {t('equipmentRental.cancel', 'Cancel')}
                       </button>
                     )}
                     {isRenter &&
@@ -578,7 +655,8 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                           }}
                           className="px-3 py-1 rounded-lg bg-primary-600 text-white font-bold inline-flex items-center gap-1"
                         >
-                          <Wallet size={12} /> Record Actual Expense in Finance
+                          <Wallet size={12} />{' '}
+                          {t('equipmentRental.recordExpense', 'Record Actual Expense in Finance')}
                         </button>
                       )}
                   </div>
@@ -602,14 +680,16 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
             }}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-black">List Farm Equipment</h2>
+              <h2 className="text-base font-black">
+                {t('equipmentRental.modalListTitle', 'List Farm Equipment')}
+              </h2>
               <button type="button" onClick={() => setShowCreateModal(false)}>
                 <X size={18} />
               </button>
             </div>
             <input
               required
-              placeholder="Equipment name"
+              placeholder={t('equipmentRental.phName', 'Equipment name')}
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
@@ -617,7 +697,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
             <textarea
               required
               rows={3}
-              placeholder="Description"
+              placeholder={t('equipmentRental.phDescription', 'Description')}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
@@ -628,14 +708,14 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
                 className="px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
               >
-                {CATEGORIES.filter((c) => c.value !== 'all').map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
+                {CATEGORY_VALUES.filter((v) => v !== 'all').map((val) => (
+                  <option key={val} value={val}>
+                    {categoryLabel(val)}
                   </option>
                 ))}
               </select>
               <input
-                placeholder="Make (optional)"
+                placeholder={t('equipmentRental.phMake', 'Make (optional)')}
                 value={form.make}
                 onChange={(e) => setForm({ ...form, make: e.target.value })}
                 className="px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
@@ -647,7 +727,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                 type="number"
                 min="0"
                 step="0.01"
-                placeholder="Rental rate (INR)"
+                placeholder={t('equipmentRental.phRate', 'Rental rate (INR)')}
                 value={form.rentalRateInr}
                 onChange={(e) => setForm({ ...form, rentalRateInr: e.target.value })}
                 className="px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
@@ -657,20 +737,23 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                 onChange={(e) => setForm({ ...form, pricingUnit: e.target.value })}
                 className="px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
               >
-                <option value="hour">Per Hour</option>
-                <option value="day">Per Day</option>
-                <option value="week">Per Week</option>
+                <option value="hour">{t('equipmentRental.perHour', 'Per Hour')}</option>
+                <option value="day">{t('equipmentRental.perDay', 'Per Day')}</option>
+                <option value="week">{t('equipmentRental.perWeek', 'Per Week')}</option>
               </select>
             </div>
             <input
               required
-              placeholder="Location (e.g. Thiruvallur, Tamil Nadu)"
+              placeholder={t(
+                'equipmentRental.phLocation',
+                'Location (e.g. Thiruvallur, Tamil Nadu)'
+              )}
               value={form.location}
               onChange={(e) => setForm({ ...form, location: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
             />
             <button type="submit" className="btn-primary w-full py-2.5 rounded-xl font-black">
-              Publish Equipment
+              {t('equipmentRental.publish', 'Publish Equipment')}
             </button>
           </form>
         </div>
@@ -689,17 +772,20 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
             }}
           >
             <div className="flex items-center justify-between">
-              <h2 className="section-header text-base text-[var(--af-heading-primary)]">Request Booking</h2>
+              <h2 className="section-header text-base text-[var(--af-heading-primary)]">
+                {t('equipmentRental.requestBooking', 'Request Booking')}
+              </h2>
               <button type="button" onClick={() => setBookingTarget(null)}>
                 <X size={18} />
               </button>
             </div>
             <p className="text-gray-600 dark:text-gray-300">
-              {bookingTarget.name} — ₹{bookingTarget.rentalRateInr}/{bookingTarget.pricingUnit}
+              {bookingTarget.name} — ₹{bookingTarget.rentalRateInr}/
+              {unitLabel(bookingTarget.pricingUnit)}
             </p>
             <div className="grid grid-cols-2 gap-2">
               <label className="space-y-1">
-                <span className="font-semibold">Start Date</span>
+                <span className="font-semibold">{t('equipmentRental.startDate', 'Start Date')}</span>
                 <input
                   required
                   type="date"
@@ -709,7 +795,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                 />
               </label>
               <label className="space-y-1">
-                <span className="font-semibold">End Date</span>
+                <span className="font-semibold">{t('equipmentRental.endDate', 'End Date')}</span>
                 <input
                   required
                   type="date"
@@ -722,16 +808,19 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
             </div>
             <textarea
               rows={2}
-              placeholder="Purpose / field details (optional)"
+              placeholder={t('equipmentRental.phPurpose', 'Purpose / field details (optional)')}
               value={purpose}
               onChange={(e) => setPurpose(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
             />
             <p className="text-[11px] text-amber-700 bg-amber-50 p-2 rounded-lg">
-              Pending requests are not confirmed bookings until approved by the owner.
+              {t(
+                'equipmentRental.pendingNotice',
+                'Pending requests are not confirmed bookings until approved by the owner.'
+              )}
             </p>
             <button type="submit" className="btn-primary w-full py-2.5 rounded-xl font-black">
-              Submit Request
+              {t('equipmentRental.submitRequest', 'Submit Request')}
             </button>
           </form>
         </div>
@@ -750,7 +839,9 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
             }}
           >
             <div className="flex items-center justify-between">
-              <h2 className="section-header text-base text-[var(--af-heading-primary)]">Confirm Actual Rental Expense</h2>
+              <h2 className="section-header text-base text-[var(--af-heading-primary)]">
+                {t('equipmentRental.modalExpenseTitle', 'Confirm Actual Rental Expense')}
+              </h2>
               <button type="button" onClick={() => setExpenseTarget(null)}>
                 <X size={18} />
               </button>
@@ -773,11 +864,11 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
               step="0.01"
               value={expenseAmount}
               onChange={(e) => setExpenseAmount(e.target.value)}
-              placeholder="Actual amount paid (INR)"
+              placeholder={t('equipmentRental.phActualAmount', 'Actual amount paid (INR)')}
               className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
             />
             <button type="submit" className="btn-primary w-full py-2.5 rounded-xl font-black">
-              Save to Farm Finance
+              {t('equipmentRental.saveFinance', 'Save to Farm Finance')}
             </button>
           </form>
         </div>
