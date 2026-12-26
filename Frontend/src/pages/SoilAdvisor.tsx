@@ -56,7 +56,7 @@ const SoilAdvisor: React.FC = () => {
     moisture: '',
     waterLevel: '',
     germination: '',
-    region: 'Karnataka',
+    region: 'Tamil Nadu',
   });
   const [recs, setRecs] = useState<CropRec[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -66,17 +66,17 @@ const SoilAdvisor: React.FC = () => {
     content: React.ReactNode;
   } | null>(null);
   const [reportStats, setReportStats] = useState<{
-    ph: number;
+    ph: number | null;
     nitrogen: number | null;
     potassium: number | null;
-    salinity: number;
-    moisture: number;
+    salinity: number | null;
+    moisture: number | null;
   }>({
-    ph: 6.8,
+    ph: null,
     nitrogen: null,
     potassium: null,
-    salinity: 1.2,
-    moisture: 65,
+    salinity: null,
+    moisture: null,
   });
 
   const getRecommendations = (data: SoilInput): CropRec[] => {
@@ -288,27 +288,31 @@ const SoilAdvisor: React.FC = () => {
       );
     setAlerts(warns);
 
+    const parsedPh = parseFloat(input.ph);
+    const parsedSal = parseFloat(input.salinity);
+    const parsedMoist = parseFloat(input.moisture);
     setReportStats({
-      ph: parseFloat(input.ph) || 6.8,
-      nitrogen: null, // Telemetry form does not include laboratory soil N; avoid fabricating from germination
-      potassium: null, // Telemetry form does not include laboratory soil K; avoid fabricating from moisture
-      salinity: parseFloat(input.salinity) || 1.2,
-      moisture: parseFloat(input.moisture) || 65,
+      ph: Number.isFinite(parsedPh) ? parsedPh : null,
+      nitrogen: null,
+      potassium: null,
+      salinity: Number.isFinite(parsedSal) ? parsedSal : null,
+      moisture: Number.isFinite(parsedMoist) ? parsedMoist : null,
     });
 
-    await new Promise((r) => setTimeout(r, 1200));
     setRecs(getRecommendations(input));
     setLoading(false);
   };
 
   const regions = [
+    'Tamil Nadu',
     'Karnataka',
+    'Andhra Pradesh',
+    'Kerala',
+    'Telangana',
     'Punjab',
     'Maharashtra',
     'Uttar Pradesh',
     'Rajasthan',
-    'Andhra Pradesh',
-    'Tamil Nadu',
     'Bihar',
     'Madhya Pradesh',
     'Gujarat',
@@ -351,7 +355,9 @@ const SoilAdvisor: React.FC = () => {
                       {t('soilAdvisor.soilReport')}
                     </h2>
                     <p className="text-xs text-gray-400 font-bold uppercase tracking-widest">
-                      {t('soilAdvisor.lastUpdated')}: 2 {t('common.daysAgo')}
+                      {reportStats.ph !== null
+                        ? t('soilAdvisor.enteredManually', 'From your entered values')
+                        : t('soilAdvisor.enterValuesHint', 'Enter soil test values below')}
                     </p>
                   </div>
                 </div>
@@ -360,19 +366,26 @@ const SoilAdvisor: React.FC = () => {
                   {[
                     {
                       label: t('soilAdvisor.phLevel', 'pH Level'),
-                      value: reportStats.ph.toFixed(1),
+                      value:
+                        reportStats.ph !== null
+                          ? reportStats.ph.toFixed(1)
+                          : t('soilAdvisor.notMeasured', 'Not Measured'),
                       status:
-                        reportStats.ph < 5.0
-                          ? t('soilAdvisor.highlyAcidic', 'Highly Acidic')
-                          : reportStats.ph < 6.0
-                            ? t('soilAdvisor.acidic', 'Acidic')
-                            : reportStats.ph > 8.0
-                              ? t('soilAdvisor.alkaline', 'Alkaline')
-                              : t('soilAdvisor.optimal', 'Optimal'),
+                        reportStats.ph === null
+                          ? t('soilAdvisor.enterBelow', 'Enter below')
+                          : reportStats.ph < 5.0
+                            ? t('soilAdvisor.highlyAcidic', 'Highly Acidic')
+                            : reportStats.ph < 6.0
+                              ? t('soilAdvisor.acidic', 'Acidic')
+                              : reportStats.ph > 8.0
+                                ? t('soilAdvisor.alkaline', 'Alkaline')
+                                : t('soilAdvisor.optimal', 'Optimal'),
                       color:
-                        reportStats.ph < 5.0 || reportStats.ph > 8.0
-                          ? 'text-red-500'
-                          : 'text-green-500',
+                        reportStats.ph === null
+                          ? 'text-amber-500'
+                          : reportStats.ph < 5.0 || reportStats.ph > 8.0
+                            ? 'text-red-500'
+                            : 'text-green-500',
                     },
                     {
                       label: t('soilAdvisor.nitrogenLabel', 'Nitrogen (N)'),

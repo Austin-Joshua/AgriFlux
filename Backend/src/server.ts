@@ -76,24 +76,29 @@ if (env.NODE_ENV === 'production') {
 // Connect to Database
 connectDB();
 
-// CORS Configuration
-const allowedOrigins = [
-  env.FRONTEND_URL,
-  'https://citizenone.vercel.app',
-  'https://agriflux.vercel.app',
-  'https://agri-flux-sandy.vercel.app',
-];
+// CORS Configuration — exact known origins only (no wildcard subdomains, no dev allow-all)
+const allowedOrigins = new Set<string>(
+  [
+    env.FRONTEND_URL,
+    'https://agriflux.vercel.app',
+    'https://agri-flux-sandy.vercel.app',
+    ...(env.NODE_ENV !== 'production'
+      ? [
+          'http://localhost:3000',
+          'http://127.0.0.1:3000',
+          'http://localhost:4173',
+          'http://127.0.0.1:4173',
+        ]
+      : []),
+  ].filter((o): o is string => Boolean(o))
+);
 
 const app = express();
 // Enable proxy trust for reverse proxies (Vercel, Cloudflare, AWS, Nginx) so rate limiter inspects client IP
 app.set('trust proxy', 1);
 const isAllowedOrigin = (origin?: string): boolean => {
   if (!origin) return true;
-  if (allowedOrigins.includes(origin)) return true;
-  if (env.NODE_ENV === 'development') return true;
-  // Strictly bound to AgriFlux-owned Vercel domains (prevents arbitrary .vercel.app origins)
-  if (/^https:\/\/agriflux(-[a-z0-9-]+)?\.vercel\.app$/.test(origin)) return true;
-  return false;
+  return allowedOrigins.has(origin);
 };
 
 app.use(

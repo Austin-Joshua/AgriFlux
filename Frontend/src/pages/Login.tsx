@@ -28,16 +28,17 @@ type PublicRole = keyof typeof DEMO_ACCOUNTS;
 
 const Login: React.FC = () => {
   const { t } = useTranslation();
-  const { login, loginWithProvider, isLoading, requiresOnboarding } = useAuth();
+  const { login, loginWithProvider, isLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [selectedRole, setSelectedRole] = useState<PublicRole>('farmer');
-  const [identifier, setIdentifier] = useState(DEMO_ACCOUNTS.farmer.identifier);
-  const [password, setPassword] = useState(DEMO_ACCOUNTS.farmer.password);
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [socialLoading, setSocialLoading] = useState<string | null>(null);
+  const [demoLoading, setDemoLoading] = useState(false);
 
   const getSafeRedirect = useCallback(
     (userRole: string): string => {
@@ -78,9 +79,31 @@ const Login: React.FC = () => {
 
   const handleRoleSelect = (role: PublicRole) => {
     setSelectedRole(role);
-    setIdentifier(DEMO_ACCOUNTS[role].identifier);
-    setPassword(DEMO_ACCOUNTS[role].password);
     setError('');
+  };
+
+  const handleTryDemo = async () => {
+    const acc = DEMO_ACCOUNTS[selectedRole];
+    setDemoLoading(true);
+    setError('');
+    try {
+      const loggedInUser = await login(acc.identifier, acc.password);
+      const role = loggedInUser?.role || selectedRole;
+      toast.info(
+        t('auth.demoModeToast', 'Signed in to read-only demo mode ({{role}}).', {
+          role: t(acc.roleLabelKey, acc.roleFallback),
+        })
+      );
+      navigate(getSafeRedirect(role));
+    } catch (err: unknown) {
+      const msg =
+        axios.isAxiosError(err) && err.response?.data?.message
+          ? String(err.response.data.message)
+          : t('auth.demoUnavailable', 'Demo login is unavailable right now. Please try again.');
+      setError(msg);
+    } finally {
+      setDemoLoading(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -124,10 +147,13 @@ const Login: React.FC = () => {
     setSocialLoading('google');
     setError('');
     try {
-      const loggedInUser = await loginWithProvider('google', selectedRole);
-      const role = loggedInUser?.role || selectedRole;
+      const result = await loginWithProvider('google', selectedRole);
+      const role = result?.user?.role || selectedRole;
+      const needsOnboarding = Boolean(result?.requiresOnboarding);
       toast.success(t('auth.loginSuccess', 'Successfully signed in with Google.'));
-      if (!requiresOnboarding || role === 'admin') {
+      if (needsOnboarding && role !== 'admin') {
+        navigate('/onboarding');
+      } else {
         navigate(getSafeRedirect(role));
       }
     } catch {
@@ -285,6 +311,21 @@ const Login: React.FC = () => {
               <span>{t('auth.login', 'Sign In')}</span>
             </>
           )}
+        </button>
+        <button
+          id="login-try-demo"
+          type="button"
+          onClick={handleTryDemo}
+          disabled={demoLoading || isLoading || !!socialLoading}
+          className="af-auth-btn-secondary w-full h-11 text-xs sm:text-sm flex items-center justify-center gap-2 mt-2.5 disabled:opacity-60"
+        >
+          {demoLoading ? (
+            <div className="w-4 h-4 border-2 border-[#477a46] border-t-transparent rounded-full animate-spin" />
+          ) : null}
+          <span>
+            {t('auth.tryDemo', 'Try demo')} (
+            {t(DEMO_ACCOUNTS[selectedRole].roleLabelKey, DEMO_ACCOUNTS[selectedRole].roleFallback)})
+          </span>
         </button>
       </form>
 

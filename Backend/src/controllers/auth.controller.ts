@@ -402,6 +402,15 @@ export const login = async (req: Request, res: Response) => {
         .json({ success: false, message: 'Invalid email/mobile number or password.' });
     }
 
+    // Refuse default admin credentials in production even if a legacy DB record retains the hash
+    if (env.NODE_ENV === 'production' && user.role === 'admin' && password === 'admin123') {
+      return res.status(403).json({
+        success: false,
+        message:
+          'Default administrator credentials are disabled in production. Please rotate the administrator password.',
+      });
+    }
+
     loginAttemptsMap.delete(clientKey);
 
     const token = jwt.sign(

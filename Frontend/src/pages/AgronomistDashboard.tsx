@@ -104,6 +104,11 @@ interface SoilReportRow {
 const AgronomistDashboard: React.FC = () => {
   const { t } = useTranslation();
   const { user, token } = useAuth();
+  const isDemo = Boolean(user?.isDemo);
+  const demoReadOnlyReason = t(
+    'demo.writeDisabledReason',
+    'Disabled in demo mode: demo accounts cannot modify real consultation or review records.'
+  );
   const { isDark } = useTheme();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -147,15 +152,18 @@ const AgronomistDashboard: React.FC = () => {
   >([]);
   const [consultations, setConsultations] = useState<Consultation[]>([]);
   const [loadingConsultations, setLoadingConsultations] = useState(false);
+  const [consultationsError, setConsultationsError] = useState<string | null>(null);
 
   const [reviews, setReviews] = useState<FieldReviewItem[]>([]);
   const [loadingReviews, setLoadingReviews] = useState(false);
+  const [reviewsError, setReviewsError] = useState<string | null>(null);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [selectedReviewId, setSelectedReviewId] = useState<string | null>(null);
   const [submittingReview, setSubmittingReview] = useState<string | null>(null);
 
   const fetchReviews = useCallback(async () => {
     setLoadingReviews(true);
+    setReviewsError(null);
     try {
       const res = await axios.get(`${API_URL}/field-intelligence/reviews`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -164,13 +172,19 @@ const AgronomistDashboard: React.FC = () => {
         setReviews(res.data.data);
         const firstPending = res.data.data.find((r: FieldReviewItem) => !r.agronomistReview);
         setSelectedReviewId((prev) => prev || firstPending?.recommendationId || null);
+      } else {
+        setReviewsError(res.data?.message || t('common.error', 'Failed to load pending reviews.'));
       }
-    } catch {
-      // Quietly keep previous state when review endpoint is unreachable
+    } catch (err) {
+      const msg =
+        axios.isAxiosError(err) && err.response?.data?.message
+          ? err.response.data.message
+          : t('agronomist.reviewsLoadError', 'Could not load field decision reviews from the server.');
+      setReviewsError(msg);
     } finally {
       setLoadingReviews(false);
     }
-  }, [token]);
+  }, [token, t]);
 
   useEffect(() => {
     if (token) {
@@ -208,51 +222,62 @@ const AgronomistDashboard: React.FC = () => {
   };
 
   const fetchConsultations = useCallback(async () => {
-    setLoadingConsultations(true);
-    let apiData: Consultation[] = [];
-    if (token) {
-      try {
-        const res = await axios.get(`${API_URL}/consultations/all`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.data.success && Array.isArray(res.data.data)) {
-          apiData = res.data.data;
-        }
-      } catch {
-        // Fallback to locally stored consultations in offline preview
-      }
+    if (!token) {
+      setConsultations([]);
+      return;
     }
-    const local = JSON.parse(localStorage.getItem('agriflux_local_consultations') || '[]');
-    const merged = [...local, ...apiData];
-    const unique = Array.from(new Map(merged.map((item) => [item._id, item])).values());
-    setConsultations(unique);
-    setLoadingConsultations(false);
-  }, [token]);
+    setLoadingConsultations(true);
+    setConsultationsError(null);
+    try {
+      const res = await axios.get(`${API_URL}/consultations/all`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.data?.success && Array.isArray(res.data.data)) {
+        setConsultations(res.data.data);
+      } else {
+        setConsultationsError(
+          res.data?.message || t('agronomist.consultationsLoadError', 'Could not load consultations.')
+        );
+      }
+    } catch (err) {
+      const msg =
+        axios.isAxiosError(err) && err.response?.data?.message
+          ? err.response.data.message
+          : t('agronomist.consultationsLoadError', 'Could not load consultations from the server.');
+      setConsultationsError(msg);
+    } finally {
+      setLoadingConsultations(false);
+    }
+  }, [token, t]);
 
   const handleUpdateStatus = async (id: string, newStatus: 'confirmed' | 'cancelled') => {
+    if (!token) {
+      toast.error(t('common.error', 'Please sign in again to update consultation status.'));
+      return;
+    }
     try {
-      if (token && !id.startsWith('mock-') && !id.startsWith('local-')) {
-        await axios
-          .patch(
-            `${API_URL}/consultations/${id}/status`,
-            { status: newStatus },
-            { headers: { Authorization: `Bearer ${token}` } }
-          )
-          .catch(() => {});
-      }
-      const local = JSON.parse(localStorage.getItem('agriflux_local_consultations') || '[]');
-      const updatedLocal = local.map((c: Consultation) =>
-        c._id === id ? { ...c, status: newStatus } : c
+      const res = await axios.patch(
+        `${API_URL}/consultations/${id}/status`,
+        { status: newStatus },
+        { headers: { Authorization: `Bearer ${token}` } }
       );
-      localStorage.setItem('agriflux_local_consultations', JSON.stringify(updatedLocal));
+      if (!res.data?.success) {
+        throw new Error(res.data?.message || 'Server did not confirm the status update.');
+      }
       setConsultations((prev) => prev.map((c) => (c._id === id ? { ...c, status: newStatus } : c)));
       toast.success(
         newStatus === 'confirmed'
           ? t('agronomist.statusConfirmed', 'Confirmed')
           : t('agronomist.statusCancelled', 'Cancelled')
       );
-    } catch {
-      toast.error(t('common.error', 'Failed to update consultation status.'));
+    } catch (err) {
+      const msg =
+        axios.isAxiosError(err) && err.response?.data?.message
+          ? err.response.data.message
+          : err instanceof Error
+            ? err.message
+            : t('common.error', 'Failed to update consultation status.');
+      toast.error(msg);
     }
   };
 
@@ -262,74 +287,49 @@ const AgronomistDashboard: React.FC = () => {
     }
   }, [token, fetchConsultations]);
 
-  const visitData = [
-    { week: 'W1', visits: 6 },
-    { week: 'W2', visits: 9 },
-    { week: 'W3', visits: 7 },
-    { week: 'W4', visits: 11 },
-    { week: 'W5', visits: 8 },
-    { week: 'W6', visits: 13 },
-  ];
+  const realSoilRows: SoilReportRow[] = reviews
+    .filter((r) => typeof r.supportingObservations?.soilPh?.value === 'number')
+    .map((r) => {
+      const phVal = r.supportingObservations?.soilPh?.value as number;
+      const status: SoilReportRow['status'] =
+        phVal < 5.5 || phVal > 8.5
+          ? 'Action Required'
+          : phVal < 6.0 || phVal > 8.0
+            ? 'Review'
+            : 'Healthy';
+      return {
+        farm: r.fieldName,
+        farmer: r.farmerAction?.actorName || t('agronomist.farmerLabel', 'Farmer'),
+        pH: phVal,
+        N: 'Adequate',
+        P: 'Adequate',
+        K: 'Adequate',
+        salinity: 0,
+        status,
+        date: new Date(r.createdAt).toLocaleDateString(),
+      };
+    });
 
+  const monitoredFieldIds = new Set(reviews.map((r) => r.fieldId).filter(Boolean));
   const caseData = [
-    { name: t('common.resolved', 'Resolved'), value: 68, color: '#2ea06b' },
-    { name: t('common.active', 'Active'), value: 24, color: '#3b82f6' },
-    { name: t('common.pending', 'Pending'), value: 8, color: '#e9a93b' },
-  ];
-
-  const soilReports: SoilReportRow[] = [
     {
-      farm: 'Green Valley Farm',
-      farmer: 'Ravi Kumar',
-      pH: 6.2,
-      N: 'Low',
-      P: 'Adequate',
-      K: 'High',
-      salinity: 1.2,
-      status: 'Action Required',
-      date: '2026-03-01',
+      name: t('agronomist.statusConfirmed', 'Confirmed'),
+      value: consultations.filter((c) => c.status === 'confirmed').length,
+      color: '#2ea06b',
     },
     {
-      farm: 'Sunrise Fields',
-      farmer: 'Anita Patil',
-      pH: 7.8,
-      N: 'Adequate',
-      P: 'Low',
-      K: 'Adequate',
-      salinity: 2.8,
-      status: 'Review',
-      date: '2026-02-28',
+      name: t('common.pending', 'Pending'),
+      value: consultations.filter((c) => c.status === 'pending').length,
+      color: '#e9a93b',
     },
     {
-      farm: 'Mango Grove',
-      farmer: 'Suresh Reddy',
-      pH: 6.9,
-      N: 'Adequate',
-      P: 'Adequate',
-      K: 'Low',
-      salinity: 0.9,
-      status: 'Healthy',
-      date: '2026-02-26',
-    },
-    {
-      farm: 'Lotus Fields',
-      farmer: 'Meena Sharma',
-      pH: 8.1,
-      N: 'Low',
-      P: 'Low',
-      K: 'Adequate',
-      salinity: 4.2,
-      status: 'Action Required',
-      date: '2026-02-25',
+      name: t('agronomist.statusCancelled', 'Cancelled'),
+      value: consultations.filter((c) => c.status === 'cancelled').length,
+      color: '#ef4444',
     },
   ];
-
-  const translateLevel = (lvl: 'Low' | 'Adequate' | 'High') =>
-    lvl === 'Low'
-      ? t('agronomist.levelLow', 'Low')
-      : lvl === 'Adequate'
-        ? t('agronomist.levelAdequate', 'Adequate')
-        : t('agronomist.levelHigh', 'High');
+  const hasCaseData = caseData.some((c) => c.value > 0);
+  const soilMeasuredCount = realSoilRows.length;
 
   const translateSoilStatus = (status: SoilReportRow['status']) =>
     status === 'Healthy'
@@ -338,82 +338,26 @@ const AgronomistDashboard: React.FC = () => {
         ? t('agronomist.soilReview', 'Review')
         : t('agronomist.soilActionRequired', 'Action Required');
 
-  const diseaseAlerts = [
-    {
-      cropKey: 'crops.Tomato',
-      cropFallback: 'Tomato',
-      diseaseKey: 'agronomist.diseaseEarlyBlight',
-      diseaseFallback: 'Early Blight',
-      farms: 3,
-      severity: 'High' as const,
-      region: 'Karnataka',
-    },
-    {
-      cropKey: 'crops.Wheat',
-      cropFallback: 'Wheat',
-      diseaseKey: 'agronomist.diseaseRustFungus',
-      diseaseFallback: 'Rust Fungus',
-      farms: 7,
-      severity: 'Medium' as const,
-      region: 'Punjab',
-    },
-    {
-      cropKey: 'crops.Cotton',
-      cropFallback: 'Cotton',
-      diseaseKey: 'agronomist.diseaseBollworm',
-      diseaseFallback: 'Bollworm',
-      farms: 2,
-      severity: 'High' as const,
-      region: 'Telangana',
-    },
-    {
-      cropKey: 'crops.Rice',
-      cropFallback: 'Rice',
-      diseaseKey: 'agronomist.diseaseBlast',
-      diseaseFallback: 'Blast',
-      farms: 5,
-      severity: 'Medium' as const,
-      region: 'West Bengal',
-    },
-  ];
-
-  const audienceLabel = (key: string) =>
-    key === 'regional'
-      ? t('agronomist.regionalFarmers', 'Regional Farmers')
-      : key === 'crop'
-        ? t('agronomist.cropFarmers', 'Crop-Specific Farmers')
-        : key === 'highRisk'
-          ? t('agronomist.highRiskFarms', 'High-Risk Farms')
-          : `${t('agronomist.allFarmers', 'All Farmers')} (42)`;
-
   const sendAdvisory = () => {
     if (!advisoryText.trim()) return;
-    setSentAdvisories((prev) => [
-      {
-        to: audienceLabel(advisoryAudience),
-        msg: advisoryText.trim(),
-        time: new Date().toLocaleTimeString(),
-      },
-      ...prev,
-    ]);
-    toast.success(
-      t('agronomist.advisorySentToast', 'Advisory broadcasted to monitored farmers!')
+    // No backend advisory broadcast endpoint exists yet — never show fake broadcast success.
+    void setSentAdvisories;
+    void advisoryAudience;
+    toast.error(
+      t(
+        'agronomist.broadcastUnavailable',
+        'Advisory broadcast is not yet connected to a server delivery service.'
+      )
     );
-    setAdvisoryText('');
   };
 
   const prefillAdvisoryFromSoil = (row: SoilReportRow) => {
     setAdvisoryText(
       t('agronomist.advisoryPrefill', {
         defaultValue:
-          'Soil report for {{farm}} ({{farmer}}): pH {{pH}}, N {{N}}, P {{P}}, K {{K}}, salinity {{salinity}} dS/m. Recommended corrective action: ',
+          'Field observation for {{farm}}: measured soil pH {{pH}}. Recommended corrective action: ',
         farm: row.farm,
-        farmer: row.farmer,
         pH: row.pH,
-        N: translateLevel(row.N),
-        P: translateLevel(row.P),
-        K: translateLevel(row.K),
-        salinity: row.salinity,
       })
     );
     setAdvisoryAudience(row.status === 'Action Required' ? 'highRisk' : 'all');
@@ -554,16 +498,16 @@ const AgronomistDashboard: React.FC = () => {
               <div className="flex items-center justify-between mb-1.5">
                 <Sprout size={17} className="opacity-90" />
                 <span className="text-[10px] font-semibold opacity-80">
-                  {t('agronomist.thisMonth', '+4 this month')}
+                  {t('agronomist.fromReviews', 'Assigned queue')}
                 </span>
               </div>
               <p className="text-[11px] font-semibold opacity-80 truncate">
-                {t('agronomist.farmsMonitored', 'Farms Monitored')}
+                {t('agronomist.farmsMonitored', 'Fields in Review')}
               </p>
               <p className="text-xl font-bold af-display af-mono mt-0.5">
-                42{' '}
+                {monitoredFieldIds.size}{' '}
                 <span className="text-xs font-medium opacity-80">
-                  {t('agronomist.parcels', 'Parcels')}
+                  {t('agronomist.parcels', 'Fields')}
                 </span>
               </p>
             </button>
@@ -620,115 +564,119 @@ const AgronomistDashboard: React.FC = () => {
               <div className="flex items-center justify-between mb-1.5">
                 <FlaskConical size={17} className="opacity-90" />
                 <span className="text-[10px] font-semibold opacity-80">
-                  {t('agronomist.labCalibrated', 'Lab Calibrated')}
+                  {t('agronomist.observedPh', 'pH Observations')}
                 </span>
               </div>
               <p className="text-[11px] font-semibold opacity-80 truncate">
                 {t('nav.soilAndAdvisory', 'Soil & Regional Advisory')}
               </p>
               <p className="text-xl font-bold af-display af-mono mt-0.5">
-                88/100{' '}
+                {soilMeasuredCount > 0 ? soilMeasuredCount : '—'}{' '}
                 <span className="text-xs font-medium opacity-80">
-                  {t('dashboard.optimal', 'Optimal')}
+                  {t('agronomist.reportsShort', 'Reports')}
                 </span>
               </p>
             </button>
           </div>
 
-          {/* Split Row: Field Visits Trend | Active Disease Alerts | Case Status */}
+          {/* Split Row: Consultation Trend | Active Disease Alerts | Case Status */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-            {/* Left Half: Field Visits Trend */}
+            {/* Left: Weekly Consultation Activity */}
             <div className="lg:col-span-5 af-panel p-4 flex flex-col">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-sm font-bold text-[var(--af-text)] af-display">
-                  {t('agronomist.fieldVisitsTrend', 'Field Visits Trend')}
+                  {t('agronomist.fieldVisitsTrend', 'Scheduled Consultations')}
                 </h3>
                 <span className="text-[11px] font-mono text-[var(--af-text-muted)]">
-                  W1–W6
+                  {consultations.length}
                 </span>
               </div>
-              <div
-                className="flex-1 min-h-[195px]"
-                role="img"
-                aria-label={t('agronomist.fieldVisitsTrend', 'Field Visits Trend')}
-              >
-                <ResponsiveContainer width="100%" height={195}>
-                  <AreaChart data={visitData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="agVisitsGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.34} />
-                        <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.02} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
-                    <XAxis
-                      dataKey="week"
-                      tick={{ fontSize: 11, fill: chartAxisColor }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 11, fill: chartAxisColor }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <Tooltip
-                      contentStyle={tooltipStyle}
-                      formatter={(val: number) => [
-                        val,
-                        t('agronomist.visitsShort', 'Visits'),
-                      ]}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="visits"
-                      stroke="#3b82f6"
-                      fill="url(#agVisitsGrad)"
-                      strokeWidth={2.2}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
+              {consultations.length === 0 ? (
+                <div className="flex-1 min-h-[195px] flex flex-col items-center justify-center text-center px-4">
+                  <Calendar size={26} className="text-[var(--af-text-muted)] opacity-60 mb-2" />
+                  <p className="text-xs text-[var(--af-text-muted)]">
+                    {t(
+                      'agronomist.noVisitsRecorded',
+                      'No consultation visits recorded yet. Real scheduled bookings will appear here.'
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <div
+                  className="flex-1 min-h-[195px]"
+                  role="img"
+                  aria-label={t('agronomist.fieldVisitsTrend', 'Scheduled Consultations')}
+                >
+                  <ResponsiveContainer width="100%" height={195}>
+                    <AreaChart
+                      data={Object.entries(
+                        consultations.reduce<Record<string, number>>((acc, c) => {
+                          acc[c.date] = (acc[c.date] || 0) + 1;
+                          return acc;
+                        }, {})
+                      )
+                        .sort(([a], [b]) => a.localeCompare(b))
+                        .map(([date, visits]) => ({ date, visits }))}
+                      margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
+                    >
+                      <defs>
+                        <linearGradient id="agVisitsGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.34} />
+                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
+                      <XAxis
+                        dataKey="date"
+                        tick={{ fontSize: 10, fill: chartAxisColor }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        allowDecimals={false}
+                        tick={{ fontSize: 11, fill: chartAxisColor }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <Tooltip
+                        contentStyle={tooltipStyle}
+                        formatter={(val: number) => [
+                          val,
+                          t('agronomist.visitsShort', 'Consultations'),
+                        ]}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="visits"
+                        stroke="#3b82f6"
+                        fill="url(#agVisitsGrad)"
+                        strokeWidth={2.2}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
             </div>
 
-            {/* Middle Half: Active Disease Alerts (split out as its own card) */}
+            {/* Middle: Active Disease Alerts */}
             <div className="lg:col-span-4 af-panel p-4 flex flex-col">
               <div className="flex items-center justify-between mb-2.5">
                 <h3 className="text-sm font-bold text-[var(--af-text)] af-display flex items-center gap-1.5">
                   <AlertTriangle size={14} className="text-rose-500 shrink-0" />
                   <span>{t('agronomist.activeAlerts', 'Active Disease Alerts')}</span>
                 </h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-500">
-                  {diseaseAlerts.length}
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500">
+                  0
                 </span>
               </div>
-              <div className="space-y-2 flex-1">
-                {diseaseAlerts.map((a) => (
-                  <div
-                    key={a.diseaseKey}
-                    className="af-tile px-3 py-2 flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-[var(--af-text)] truncate">
-                        {t(a.cropKey, a.cropFallback)} — {t(a.diseaseKey, a.diseaseFallback)}
-                      </p>
-                      <p className="text-[10px] text-[var(--af-text-muted)] truncate">
-                        {a.farms} {t('agronomist.farms', 'farms')} · {a.region}
-                      </p>
-                    </div>
-                    <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                        a.severity === 'High'
-                          ? 'bg-rose-500/15 text-rose-500'
-                          : 'bg-amber-500/15 text-amber-500'
-                      }`}
-                    >
-                      {a.severity === 'High'
-                        ? t('agronomist.severityHigh', 'High')
-                        : t('agronomist.severityMedium', 'Medium')}
-                    </span>
-                  </div>
-                ))}
+              <div className="flex-1 flex flex-col items-center justify-center text-center py-6 px-3">
+                <ShieldCheck size={24} className="text-[var(--af-text-muted)] opacity-60 mb-2" />
+                <p className="text-xs text-[var(--af-text-muted)] leading-relaxed">
+                  {t(
+                    'agronomist.noDiseaseFeed',
+                    'No regional outbreak feed is connected yet. Verified disease alerts will appear here once shared by assigned farms.'
+                  )}
+                </p>
               </div>
             </div>
 
@@ -737,38 +685,50 @@ const AgronomistDashboard: React.FC = () => {
               <h3 className="text-sm font-bold text-[var(--af-text)] af-display mb-1">
                 {t('agronomist.caseStatus', 'Case Status')}
               </h3>
-              <div className="flex justify-center my-auto">
-                <PieChart width={148} height={148}>
-                  <Pie
-                    data={caseData}
-                    cx={74}
-                    cy={74}
-                    innerRadius={42}
-                    outerRadius={66}
-                    dataKey="value"
-                    stroke="none"
-                  >
-                    {caseData.map((c, i) => (
-                      <Cell key={i} fill={c.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip contentStyle={tooltipStyle} />
-                </PieChart>
-              </div>
-              <div className="space-y-1.5 mt-1">
-                {caseData.map((c) => (
-                  <div key={c.name} className="flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: c.color }}
-                      />
-                      <span className="text-[var(--af-text-muted)] truncate">{c.name}</span>
-                    </div>
-                    <span className="font-bold af-mono text-[var(--af-text)]">{c.value}</span>
+              {!hasCaseData ? (
+                <div className="flex-1 flex items-center justify-center text-center py-6">
+                  <p className="text-xs text-[var(--af-text-muted)]">
+                    {t('agronomist.noConsultationsYet', 'No consultations requested yet.')}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="flex justify-center my-auto">
+                    <PieChart width={148} height={148}>
+                      <Pie
+                        data={caseData.filter((c) => c.value > 0)}
+                        cx={74}
+                        cy={74}
+                        innerRadius={42}
+                        outerRadius={66}
+                        dataKey="value"
+                        stroke="none"
+                      >
+                        {caseData
+                          .filter((c) => c.value > 0)
+                          .map((c, i) => (
+                            <Cell key={i} fill={c.color} />
+                          ))}
+                      </Pie>
+                      <Tooltip contentStyle={tooltipStyle} />
+                    </PieChart>
                   </div>
-                ))}
-              </div>
+                  <div className="space-y-1.5 mt-1">
+                    {caseData.map((c) => (
+                      <div key={c.name} className="flex items-center justify-between text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: c.color }}
+                          />
+                          <span className="text-[var(--af-text-muted)] truncate">{c.name}</span>
+                        </div>
+                        <span className="font-bold af-mono text-[var(--af-text)]">{c.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </>
@@ -780,6 +740,21 @@ const AgronomistDashboard: React.FC = () => {
           {loadingConsultations ? (
             <div className="af-panel flex justify-center py-10">
               <Loader className="animate-spin text-[var(--af-accent)]" />
+            </div>
+          ) : consultationsError ? (
+            <div role="alert" className="af-panel text-center py-8 space-y-3 border border-rose-500/30">
+              <AlertTriangle size={24} className="mx-auto text-rose-500" />
+              <p className="text-sm text-rose-600 dark:text-rose-400 font-medium">
+                {consultationsError}
+              </p>
+              <button
+                type="button"
+                onClick={fetchConsultations}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--af-surface-2)] text-xs font-semibold text-[var(--af-text)]"
+              >
+                <RotateCw size={12} />
+                <span>{t('common.retry', 'Retry')}</span>
+              </button>
             </div>
           ) : consultations.length === 0 ? (
             <div className="af-panel text-center py-10">
@@ -850,15 +825,19 @@ const AgronomistDashboard: React.FC = () => {
                         <div className="flex gap-2">
                           <button
                             type="button"
+                            disabled={isDemo}
+                            title={isDemo ? demoReadOnlyReason : undefined}
                             onClick={() => handleUpdateStatus(v._id, 'confirmed')}
-                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-colors"
+                            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-colors"
                           >
                             {t('common.approve', 'Approve')}
                           </button>
                           <button
                             type="button"
+                            disabled={isDemo}
+                            title={isDemo ? demoReadOnlyReason : undefined}
                             onClick={() => handleUpdateStatus(v._id, 'cancelled')}
-                            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition-colors"
+                            className="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 disabled:opacity-45 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-colors"
                           >
                             {t('common.reject', 'Reject')}
                           </button>
@@ -913,7 +892,8 @@ const AgronomistDashboard: React.FC = () => {
               </div>
               <button
                 type="button"
-                disabled={!activeReview || submittingReview === activeReview.recommendationId}
+                disabled={isDemo || !activeReview || submittingReview === activeReview.recommendationId}
+                title={isDemo ? demoReadOnlyReason : undefined}
                 onClick={() =>
                   activeReview && handleReviewDecision(activeReview.recommendationId, 'endorsed')
                 }
@@ -967,7 +947,8 @@ const AgronomistDashboard: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
-                  disabled={!activeReview || submittingReview === activeReview.recommendationId}
+                  disabled={isDemo || !activeReview || submittingReview === activeReview.recommendationId}
+                  title={isDemo ? demoReadOnlyReason : undefined}
                   onClick={() =>
                     activeReview &&
                     handleReviewDecision(activeReview.recommendationId, 'revision_requested')
@@ -979,7 +960,8 @@ const AgronomistDashboard: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  disabled={!activeReview || submittingReview === activeReview.recommendationId}
+                  disabled={isDemo || !activeReview || submittingReview === activeReview.recommendationId}
+                  title={isDemo ? demoReadOnlyReason : undefined}
                   onClick={() =>
                     activeReview &&
                     handleReviewDecision(activeReview.recommendationId, 'inspection_required')
@@ -1004,6 +986,21 @@ const AgronomistDashboard: React.FC = () => {
                 <p className="text-xs text-[var(--af-text-muted)]">
                   {t('agronomist.loadingReviews', 'Loading pending field reviews...')}
                 </p>
+              </div>
+            ) : reviewsError ? (
+              <div role="alert" className="text-center py-6 space-y-2.5">
+                <AlertTriangle size={24} className="text-rose-500 mx-auto" />
+                <p className="text-xs text-rose-600 dark:text-rose-400 font-medium">
+                  {reviewsError}
+                </p>
+                <button
+                  type="button"
+                  onClick={fetchReviews}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[var(--af-surface-2)] text-xs font-semibold text-[var(--af-text)]"
+                >
+                  <RotateCw size={12} />
+                  <span>{t('common.retry', 'Retry')}</span>
+                </button>
               </div>
             ) : reviews.length === 0 ? (
               <div className="text-center py-8">
@@ -1128,73 +1125,70 @@ const AgronomistDashboard: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {soilReports.map((r) => (
-                    <tr
-                      key={r.farm}
-                      className="border-b border-[var(--af-border)]/60 hover:bg-white/5 transition-colors"
-                    >
-                      <td className="py-2.5 px-2">
-                        <p className="font-semibold text-[var(--af-text)] whitespace-nowrap">
-                          {r.farm}
-                        </p>
-                        <p className="text-[10px] text-[var(--af-text-muted)]">{r.farmer}</p>
-                      </td>
-                      <td className="py-2.5 px-2 af-mono font-bold">
-                        <span
-                          className={
-                            r.pH < 6
-                              ? 'text-rose-500'
-                              : r.pH > 8
-                                ? 'text-amber-500'
-                                : 'text-emerald-500'
-                          }
-                        >
-                          {r.pH}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-2">
-                        <span className={r.N === 'Low' ? 'text-rose-500 font-semibold' : 'text-[var(--af-text-muted)]'}>
-                          {translateLevel(r.N)}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-2">
-                        <span className={r.P === 'Low' ? 'text-rose-500 font-semibold' : 'text-[var(--af-text-muted)]'}>
-                          {translateLevel(r.P)}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-2">
-                        <span className={r.K === 'Low' ? 'text-rose-500 font-semibold' : 'text-[var(--af-text-muted)]'}>
-                          {translateLevel(r.K)}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-2 af-mono font-semibold whitespace-nowrap text-[var(--af-text)]">
-                        {r.salinity} dS/m
-                      </td>
-                      <td className="py-2.5 px-2 whitespace-nowrap">
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            r.status === 'Healthy'
-                              ? 'bg-emerald-500/15 text-emerald-500'
-                              : r.status === 'Review'
-                                ? 'bg-amber-500/15 text-amber-500'
-                                : 'bg-rose-500/15 text-rose-500'
-                          }`}
-                        >
-                          {translateSoilStatus(r.status)}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-2 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => prefillAdvisoryFromSoil(r)}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--af-accent)] hover:underline"
-                        >
-                          <span>{t('agronomist.useInAdvisory', 'Draft Advisory')}</span>
-                          <ArrowRight size={11} />
-                        </button>
+                  {realSoilRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="py-8 px-2 text-center text-xs text-[var(--af-text-muted)]">
+                        {t(
+                          'agronomist.noSoilReports',
+                          'No soil lab observations attached to assigned reviews yet.'
+                        )}
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    realSoilRows.map((r) => (
+                      <tr
+                        key={`${r.farm}-${r.date}`}
+                        className="border-b border-[var(--af-border)]/60 hover:bg-white/5 transition-colors"
+                      >
+                        <td className="py-2.5 px-2">
+                          <p className="font-semibold text-[var(--af-text)] whitespace-nowrap">
+                            {r.farm}
+                          </p>
+                          <p className="text-[10px] text-[var(--af-text-muted)]">{r.farmer}</p>
+                        </td>
+                        <td className="py-2.5 px-2 af-mono font-bold">
+                          <span
+                            className={
+                              r.pH < 6
+                                ? 'text-rose-500'
+                                : r.pH > 8
+                                  ? 'text-amber-500'
+                                  : 'text-emerald-500'
+                            }
+                          >
+                            {r.pH}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2 text-[var(--af-text-muted)]">—</td>
+                        <td className="py-2.5 px-2 text-[var(--af-text-muted)]">—</td>
+                        <td className="py-2.5 px-2 text-[var(--af-text-muted)]">—</td>
+                        <td className="py-2.5 px-2 text-[var(--af-text-muted)]">—</td>
+                        <td className="py-2.5 px-2 whitespace-nowrap">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              r.status === 'Healthy'
+                                ? 'bg-emerald-500/15 text-emerald-500'
+                                : r.status === 'Review'
+                                  ? 'bg-amber-500/15 text-amber-500'
+                                  : 'bg-rose-500/15 text-rose-500'
+                            }`}
+                          >
+                            {translateSoilStatus(r.status)}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => prefillAdvisoryFromSoil(r)}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--af-accent)] hover:underline"
+                          >
+                            <span>{t('agronomist.useInAdvisory', 'Draft Advisory')}</span>
+                            <ArrowRight size={11} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1218,7 +1212,7 @@ const AgronomistDashboard: React.FC = () => {
                   value={advisoryAudience}
                   onChange={(e) => setAdvisoryAudience(e.target.value)}
                 >
-                  <option value="all">{t('agronomist.allFarmers', 'All Farmers')} (42)</option>
+                  <option value="all">{t('agronomist.allFarmers', 'All Farmers')}</option>
                   <option value="regional">
                     {t('agronomist.regionalFarmers', 'Regional Farmers')}
                   </option>

@@ -44,6 +44,10 @@ import { runItem1PumpOwnershipTests } from './item1-pump-ownership.test';
 import { runItem2DataIsolationTests } from './item2-data-isolation.test';
 import { runItem3OtpRemovedTests } from './item3-otp-removed.test';
 import { runItem4DemoAccountsTests } from './item4-demo-accounts.test';
+import { runPhase1BrokenFlowsTests } from './phase1-broken-flows.test';
+import { runPhase2TruthTests } from './phase2-truth.test';
+import { runPhase3LoginDemoCorsTests } from './phase3-login-demo-cors.test';
+import { runPhase4UsabilityTests } from './phase4-usability.test';
 
 async function main() {
   console.log('================================================================');
@@ -200,6 +204,22 @@ async function main() {
     {
       name: 'Suite 38: Security Item 4 — Server-Side Demo Account Restrictions',
       runner: runItem4DemoAccountsTests,
+    },
+    {
+      name: 'Suite 39: Phase 1 — Broken Flows (useIoT, ForgotPassword, Onboarding, AgronomistDashboard)',
+      runner: runPhase1BrokenFlowsTests,
+    },
+    {
+      name: 'Suite 40: Phase 2 — Truthfulness (No Fake Data, Assumptions, Honest README)',
+      runner: runPhase2TruthTests,
+    },
+    {
+      name: 'Suite 41: Phase 3 — Empty Login, Demo Mode, Default Admin Block & Strict CORS',
+      runner: runPhase3LoginDemoCorsTests,
+    },
+    {
+      name: 'Suite 42: Phase 4 — Farmer Usability (i18n Parity, 360px Touch Targets, Menu Hygiene)',
+      runner: runPhase4UsabilityTests,
     },
   ];
 

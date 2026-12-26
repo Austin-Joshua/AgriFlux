@@ -125,12 +125,12 @@ const ClimateSimulator: React.FC = () => {
           <p className="text-xs text-[var(--af-text-muted)] mt-0.5">
             {t(
               'simulator.methodologyNote',
-              'Deterministic sensitivity formula — illustrative planning estimates.'
+              'Illustrative Estimate — simple sensitivity formula for planning, not a validated yield forecast.'
             )}
           </p>
         </div>
-        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[var(--af-accent)]/15 text-[var(--af-accent)] self-start sm:self-auto shrink-0">
-          {t('simulator.badgeFormula', 'Sensitivity Formula')}
+        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 self-start sm:self-auto shrink-0">
+          {t('simulator.badgeEstimate', 'Illustrative Estimate')}
         </span>
       </div>
 
@@ -323,6 +323,18 @@ const ClimateSimulator: React.FC = () => {
             </ResponsiveContainer>
           </div>
         </div>
+      </div>
+
+      <div className="af-panel p-4 space-y-2">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--af-text-muted)]">
+          {t('simulator.assumptionsTitle', 'Model Assumptions')}
+        </h2>
+        <p className="text-xs text-[var(--af-text-muted)] leading-relaxed">
+          {t(
+            'simulator.assumptionsBody',
+            'This estimate multiplies static baseline yields (Rice 4,500 kg/ha, Wheat 3,800, Corn 5,000, Millet 1,800, Sorghum 2,200) by linear sensitivity factors: rainfall (+0.3% per +1% above 0, -0.6% per -1% below 0), heat (-5% per °C above +2°C), and drought (-8% per severity unit). It does not account for local soil, irrigation, or pest pressure.'
+          )}
+        </p>
       </div>
     </div>
   );

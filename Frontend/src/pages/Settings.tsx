@@ -91,6 +91,11 @@ const Settings: React.FC = () => {
   const [loadingDevices, setLoadingDevices] = useState(false);
 
   const isAdmin = user?.role === 'admin';
+  const isDemo = Boolean(user?.isDemo);
+  const demoReadOnlyReason = t(
+    'demo.writeDisabledReason',
+    'Disabled in demo mode: demo accounts cannot change profiles, passwords, or roles.'
+  );
   const [adminUsers, setAdminUsers] = useState<
     { id: string; name: string; email: string; role: 'farmer' | 'agronomist' | 'admin' }[]
   >([]);
@@ -870,7 +875,8 @@ const Settings: React.FC = () => {
                 </div>
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving || isDemo}
+                  title={isDemo ? demoReadOnlyReason : undefined}
                   className="af-btn-primary px-5 py-2 rounded-xl text-xs inline-flex items-center justify-center gap-2 shrink-0 disabled:opacity-50"
                 >
                   {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
@@ -1085,12 +1091,18 @@ const Settings: React.FC = () => {
               </div>
               <button
                 type="submit"
-                disabled={pwSaving}
+                disabled={pwSaving || isDemo}
+                title={isDemo ? demoReadOnlyReason : undefined}
                 className="af-btn-primary px-4 py-2 rounded-xl inline-flex items-center gap-2 disabled:opacity-50"
               >
                 {pwSaving ? <Loader2 size={14} className="animate-spin" /> : <Lock size={14} />}
                 <span>{t('settings.updatePassword', 'Update Password')}</span>
               </button>
+              {isDemo && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-300 mt-1">
+                  {demoReadOnlyReason}
+                </p>
+              )}
             </form>
           </section>
 
@@ -1147,7 +1159,8 @@ const Settings: React.FC = () => {
                           <td className="py-2 px-2 text-right whitespace-nowrap">
                             <select
                               value={au.role}
-                              disabled={updatingRoleId === au.id}
+                              disabled={updatingRoleId === au.id || isDemo}
+                              title={isDemo ? demoReadOnlyReason : undefined}
                               onChange={(e) =>
                                 void handleAdminRoleChange(
                                   au.id,

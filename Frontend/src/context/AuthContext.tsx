@@ -22,6 +22,7 @@ export interface User {
   expertise?: string;
   emailVerified?: boolean;
   phoneVerified?: boolean;
+  isDemo?: boolean;
 }
 
 export interface RegisterData {
@@ -42,7 +43,7 @@ interface AuthContextType {
     provider: 'google' | 'microsoft' | 'apple',
     role?: UserRole,
     phone?: string
-  ) => Promise<User | undefined>;
+  ) => Promise<{ user: User | undefined; requiresOnboarding: boolean } | undefined>;
   logout: () => void;
   register: (data: RegisterData) => Promise<void>;
   completeOnboarding: (farmName: string, location: string) => Promise<void>;
@@ -159,7 +160,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     provider: string,
     role: UserRole = 'farmer',
     phone?: string
-  ): Promise<User | undefined> => {
+  ): Promise<{ user: User | undefined; requiresOnboarding: boolean } | undefined> => {
     setIsLoading(true);
     try {
       if (provider === 'google') {
@@ -177,10 +178,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           handleAuthResponse(response.data);
 
-          if (response.data.isNewUser || additionalInfo?.isNewUser) {
-            setRequiresOnboarding(true);
-          }
-          return response.data.user as User | undefined;
+          const needsOnboarding = Boolean(response.data.isNewUser || additionalInfo?.isNewUser);
+          setRequiresOnboarding(needsOnboarding);
+          return { user: response.data.user as User | undefined, requiresOnboarding: needsOnboarding };
         } catch (backendErr) {
           if (import.meta.env.DEV) {
             const message = backendErr instanceof Error ? backendErr.message : String(backendErr);
@@ -197,19 +197,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             };
             handleAuthResponse({ token: idToken, user: fallbackUser });
 
-            if (additionalInfo?.isNewUser) {
-              setRequiresOnboarding(true);
-            }
-            return fallbackUser;
+            const needsOnboarding = Boolean(additionalInfo?.isNewUser);
+            setRequiresOnboarding(needsOnboarding);
+            return { user: fallbackUser, requiresOnboarding: needsOnboarding };
           } else {
             // In production, strictly reject login when backend verification fails
             throw backendErr;
           }
         }
       } else {
-        console.log(`Social login with ${provider} (mocked)`);
-        await new Promise((r) => setTimeout(r, 1000));
-        return undefined;
+        throw new Error(`Provider "${provider}" is not supported.`);
       }
     } catch (error) {
       const err = error as { code?: string; message?: string };
@@ -222,24 +219,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  // ── Onboarding Completion ─────────────────────────────────────────────────
+  // ── Onboarding Completion (Persisted via PATCH /auth/profile) ─────────────
   const completeOnboarding = async (farmName: string, location: string) => {
-    if (!user) return;
+    if (!user || !token) {
+      throw new Error('Authentication session missing. Please sign in again.');
+    }
     setIsLoading(true);
     try {
-      const updatedUser = { ...user, farmName, location };
-      try {
-        await axios.post(`${API_URL}/auth/social-login`, {
-          idToken: token,
-          farmName,
-          location,
-        });
-      } catch {
-        /* Best-effort */
+      const response = await axios.patch(
+        `${API_URL}/auth/profile`,
+        { farmName: farmName.trim(), location: location.trim() },
+        { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 }
+      );
+      if (!response.data?.success || !response.data?.user) {
+        throw new Error(response.data?.message || 'Could not save farm details. Please try again.');
       }
-
-      setUser(updatedUser);
-      localStorage.setItem('agriflux-user', JSON.stringify(updatedUser));
+      const serverUser: User = { ...user, ...response.data.user };
+      setUser(serverUser);
+      localStorage.setItem('agriflux-user', JSON.stringify(serverUser));
       setRequiresOnboarding(false);
     } finally {
       setIsLoading(false);

@@ -1,4 +1,4 @@
-# 🌾 AgriFlux: Agricultural Intelligence & Autonomous Irrigation Platform
+# 🌾 AgriFlux: Agricultural Intelligence & Decision Support Platform
 
 [![Build & Verification Status](https://img.shields.io/badge/backend%20tests-254%2F254%20passing%20(100%25)-brightgreen.svg)](Backend/src/tests/runAllTests.ts)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9.3-blue.svg)](https://www.typescriptlang.org/)
@@ -154,7 +154,7 @@ graph TD
 | **`framer-motion`** | `12.35.0` | Fluid micro-animations, modal transitions, and responsive drawers. |
 | **`socket.io-client`** | `4.8.3` | Real-time WebSocket connection to backend for live IoT broadcasts. |
 | **`i18next`** & **`react-i18next`** | `23.10.1` | Multi-language localization (English, Tamil, Hindi, Telugu, Malayalam). |
-| **`firebase`** | `12.11.0` | Client authentication SDK for Google OAuth and phone verification. |
+| **`firebase`** | `12.11.0` | Client authentication SDK for Google OAuth sign-in. |
 | **`axios`** | `1.6.8` | HTTP client with centralized bearer token and error interceptors. |
 | **`react-toastify`** | `11.0.5` | Non-blocking user feedback alerts and system notifications. |
 | **`react-helmet-async`**| `3.0.0` | Dynamic document metadata, title tags, and SEO tags. |
@@ -201,7 +201,7 @@ graph TD
 | Variable Name | Required? | Default / Example Value | Operational Description |
 | :--- | :---: | :--- | :--- |
 | `VITE_API_URL` | **Required** | `https://agriflux-backend.onrender.com/api` | Base API URL pointing to the backend (must end in `/api` without trailing slash). |
-| `VITE_FIREBASE_API_KEY` | Optional | `AIzaSyCvNUuv7rC0wzt...` | Firebase client API key for Google & Phone authentication. |
+| `VITE_FIREBASE_API_KEY` | Optional | `AIzaSyCvNUuv7rC0wzt...` | Firebase client API key for Google authentication. |
 | `VITE_FIREBASE_AUTH_DOMAIN` | Optional | `agriflux-ai.firebaseapp.com` | Firebase authentication domain. |
 | `VITE_FIREBASE_PROJECT_ID` | Optional | `agriflux-ai` | Firebase project identifier. |
 | `VITE_FIREBASE_APP_ID` | Optional | `1:464366143152:web:...` | Unique web application client ID in Firebase. |
@@ -248,7 +248,7 @@ To prevent credential leakage in deployed environments, AgriFlux enforces a stri
   - `/agronomist` — Multi-farm clinical triage, pathology trends, and prescription review.
   - `/yield` — Deterministic agronomic formula yield estimation vs historical DES APY.
   - `/climate` & `/simulator` — Extreme weather vulnerability matrix and parametric stress simulator.
-  - `/sustainability` — Environmental stewardship and carbon footprint scoring.
+  - `/sustainability` — Placeholder showing data requirements (live sustainability scoring API is not connected yet).
 - **Protected Admin-Only Routes**:
   - `/admin` — System diagnostics, audit chain verification, and user management.
 - **Common Protected Routes**:
@@ -258,7 +258,7 @@ To prevent credential leakage in deployed environments, AgriFlux enforces a stri
 
 ### Backend API Endpoints Reference
 - **Authentication (`/api/auth`)**:
-  - `POST /register`, `POST /login`, `POST /send-otp`, `POST /verify-otp`, `POST /social-login`, `POST /forgot-password`, `POST /logout`
+  - `POST /register`, `POST /login`, `POST /social-login`, `POST /forgot-password` (returns `501` — email delivery is not configured), `POST /logout`
   - `PATCH /users/:userId/role` (Admin only)
 - **IoT Telemetry & Actuation (`/api/iot-data`)**:
   - `POST /` — Ingest sensor telemetry (`x-iot-api-key` or JWT). Enforces skew checks and anti-spoofing (403).

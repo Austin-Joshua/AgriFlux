@@ -70,10 +70,14 @@ const Register: React.FC = () => {
     setSocialLoading('google');
     setError('');
     try {
-      const loggedInUser = await loginWithProvider('google', 'farmer');
+      const result = await loginWithProvider('google', 'farmer');
       toast.success('Successfully authenticated with Google.');
-      const role = loggedInUser?.role || 'farmer';
-      navigate(role === 'admin' ? '/admin' : role === 'agronomist' ? '/agronomist' : '/dashboard');
+      const role = result?.user?.role || 'farmer';
+      if (result?.requiresOnboarding && role !== 'admin') {
+        navigate('/onboarding');
+      } else {
+        navigate(role === 'admin' ? '/admin' : role === 'agronomist' ? '/agronomist' : '/dashboard');
+      }
     } catch {
       setError('Google sign-up could not be completed. Please try again.');
     } finally {

@@ -73,6 +73,18 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
       {/* Main content area — overflow-x-clip preserves position:sticky on the topbar */}
       <div className="flex-1 flex flex-col min-w-0 w-full max-w-full lg:ml-64 transition-all duration-200 overflow-x-clip">
         <Header onMenuClick={() => setSidebarOpen(true)} />
+        {user?.isDemo && (
+          <div
+            id="demo-mode-banner"
+            role="status"
+            className="mx-3.5 sm:mx-5 lg:mx-6 mt-3 px-4 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 text-amber-900 dark:text-amber-200 text-xs font-medium"
+          >
+            {t(
+              'demo.banner',
+              'Demo mode (read-only): you are viewing isolated sample data. Editing profiles, passwords, roles, or real farm records is disabled.'
+            )}
+          </div>
+        )}
         {/* Extra top padding if CitizenOne banner is visible; extra bottom padding on mobile for bottom nav */}
         <main
           id="main-content"

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Wheat, MapPin, Sparkles, ArrowRight, LogOut } from 'lucide-react';
+import axios from 'axios';
+import { Wheat, MapPin, Sparkles, ArrowRight, LogOut, AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { toast } from 'react-toastify';
@@ -13,20 +14,35 @@ const Onboarding: React.FC = () => {
   const navigate = useNavigate();
   const [farmName, setFarmName] = useState('');
   const [location, setLocation] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!farmName || !location) {
-      toast.warning('Please provide both farm name and location.');
+    setError(null);
+    if (!farmName.trim() || !location.trim()) {
+      const msg = t('onboarding.requiredFields', 'Please provide both farm name and location.');
+      setError(msg);
+      toast.warning(msg);
       return;
     }
 
     try {
       await completeOnboarding(farmName, location);
-      toast.success(`Welcome to the fold, ${user?.name}! Your profile is ready.`);
+      toast.success(
+        t('onboarding.profileSaved', 'Farm profile saved! Welcome, {{name}}.', {
+          name: user?.name || '',
+        })
+      );
       navigate('/dashboard');
-    } catch {
-      toast.error('Failed to save profile. Please try again.');
+    } catch (err) {
+      const msg =
+        axios.isAxiosError(err) && err.response?.data?.message
+          ? err.response.data.message
+          : err instanceof Error
+            ? err.message
+            : t('onboarding.saveFailed', 'Failed to save profile. Please try again.');
+      setError(msg);
+      toast.error(msg);
     }
   };
 
@@ -67,6 +83,15 @@ const Onboarding: React.FC = () => {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6 relative z-10 text-left">
+            {error && (
+              <div
+                role="alert"
+                className="p-3 rounded-xl bg-red-50 dark:bg-red-950/35 border border-red-200 dark:border-red-800/60 flex items-center gap-2 text-red-700 dark:text-red-300 text-xs font-medium"
+              >
+                <AlertCircle size={15} className="shrink-0" />
+                <span>{error}</span>
+              </div>
+            )}
             <div className="space-y-2">
               <label className="text-[10px] uppercase tracking-[0.2em] font-black text-gray-400 dark:text-gray-500 ml-1">
                 {t('onboarding.farmName', 'Farm Name')}

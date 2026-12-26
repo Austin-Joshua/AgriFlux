@@ -22,14 +22,13 @@ const ForgotPassword: React.FC = () => {
       await axios.post(`${API_URL}/auth/forgot-password`, { email }, { timeout: 3500 });
       setSent(true);
     } catch (err) {
-      if (email.includes('@')) {
-        setSent(true);
-        return;
-      }
       const errorMsg =
         axios.isAxiosError(err) && err.response?.data?.message
           ? err.response.data.message
-          : 'An error occurred. Please try again.';
+          : t(
+              'auth.resetUnavailable',
+              'Password reset email delivery is currently unavailable. Please contact an administrator for assistance.'
+            );
       setError(errorMsg);
     } finally {
       setIsLoading(false);

@@ -1245,3 +1245,19 @@ html:is([lang='ta'], [lang='te'], [lang='kn'], [lang='ml'], [lang='hi'])
   text-wrap: balance;
 }
 
+/* Mobile 360px ergonomics: prevent horizontal overflow and ensure 44px touch targets */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  :is(main, .af-auth, .af-landing)
+    :is(button, a.af-auth-btn-primary, a.af-auth-btn-secondary, a.af-btn-primary, [role='tab']):not(
+      .w-6
+    ):not(.w-7) {
+    min-height: 44px;
+  }
+}
+

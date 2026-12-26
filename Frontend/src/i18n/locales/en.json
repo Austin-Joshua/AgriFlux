@@ -342,7 +342,8 @@
     "visitsShort": "Visits",
     "demoNameHint": "Demo account",
     "consultationsSubtitle": "Diagnostic appointment triage, schedule management, and expert video queue",
-    "decisionReviewsSubtitle": "Agronomic verification, prescription endorsement, and immutable audit gates"
+    "decisionReviewsSubtitle": "Agronomic verification, prescription endorsement, and immutable audit gates",
+    "broadcastUnavailable": "Advisory broadcast is not yet connected to a server delivery service."
   },
   "admin": {
     "title": "Admin Control Panel",
@@ -541,7 +542,11 @@
     "workspaceReserved": "This workspace is reserved for",
     "currentlyLoggedInAs": "accounts. You are currently logged in as a",
     "returnWorkspace": "Return to My Workspace",
-    "signedOutSuccess": "Signed out successfully."
+    "signedOutSuccess": "Signed out successfully.",
+    "tryDemo": "Try demo",
+    "demoModeToast": "Signed in to read-only demo mode ({{role}}).",
+    "demoUnavailable": "Demo login is unavailable right now. Please try again.",
+    "resetUnavailable": "Password reset email delivery is currently unavailable. Please contact an administrator for assistance."
   },
   "dashboard": {
     "title": "Farm Dashboard",
@@ -720,7 +725,9 @@
     "pendingAck": "Awaiting Device Confirmation",
     "statusDry": "Dry Soil — Irrigation Active",
     "statusOptimal": "Optimal Moisture — Pump Off",
-    "statusSaturated": "Saturated Soil — Drainage Mode"
+    "statusSaturated": "Saturated Soil — Drainage Mode",
+    "noReading": "No Live Reading",
+    "noMeter": "No meter"
   },
   "climate": {
     "title": "Climate Risk Forecasting",
@@ -781,7 +788,9 @@
     "comparisonTitle": "Scenario Comparison (kg)",
     "methodologyNote": "Deterministic sensitivity formula — illustrative planning estimates.",
     "backendError": "Backend simulation endpoint unavailable (sign in required).",
-    "predictedImpact": "Predicted Impact"
+    "predictedImpact": "Predicted Impact",
+    "badgeEstimate": "Illustrative Estimate",
+    "assumptionsTitle": "Model Assumptions"
   },
   "switching": {
     "title": "AI Crop Switching Advisor",
@@ -846,7 +855,10 @@
     "tipSoil": "Incorporate compost and cover crops to build soil organic matter.",
     "tipFertilizer": "Shift to Soil Health Card NPK dosing to avoid excess nitrogen runoff.",
     "tipBio": "Rotate cereals with pulses to fix nitrogen and break pest cycles.",
-    "tipEnergy": "Use off-peak pump scheduling or solar pumps to lower energy footprint."
+    "tipEnergy": "Use off-peak pump scheduling or solar pumps to lower energy footprint.",
+    "notConnectedBadge": "No Live Score Yet",
+    "emptyTitle": "Sustainability scoring is not available yet",
+    "emptyDesc": "We do not display estimated sustainability percentages, CO2 savings, or regional rankings without verified farm input logs, water meter readings, and Soil Health Card measurements."
   },
   "settings": {
     "title": "Settings",
@@ -1092,7 +1104,9 @@
     "backToCitizenOne": "Back to CitizenOne",
     "linkSent": "Link Sent",
     "good": "Good",
-    "search": "Search"
+    "search": "Search",
+    "slowServerHint": "Still loading — on free hosting, the server can take 20–40 seconds to wake up.",
+    "retry": "Retry"
   },
   "ai": {
     "title": "AgriFlux AI",
@@ -2544,5 +2558,9 @@
     "loading": "Loading alerts…",
     "upToDate": "Already up to date.",
     "syncedCount": "Synced: {{count}} new alert(s) added."
+  },
+  "demo": {
+    "banner": "Demo mode (read-only): you are viewing isolated sample data. Editing profiles, passwords, roles, or real farm records is disabled.",
+    "writeDisabledReason": "Disabled in demo mode: demo accounts cannot modify real records, profiles, passwords, or roles."
   }
 }
