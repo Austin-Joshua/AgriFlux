@@ -8,6 +8,7 @@ export interface IDevice extends Document {
   fieldId: mongoose.Types.ObjectId;
   ownerId: mongoose.Types.ObjectId;
   deviceType: string;
+  isSimulated?: boolean;
   supportedSensors: string[];
   credentialHash: string;
   status: DeviceStatus;
@@ -31,6 +32,7 @@ const DeviceSchema: Schema = new Schema(
     fieldId: { type: Schema.Types.ObjectId, ref: 'Field', required: true, index: true },
     ownerId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     deviceType: { type: String, required: true, default: 'esp32_soil_node', maxlength: 80 },
+    isSimulated: { type: Boolean, default: false },
     supportedSensors: {
       type: [String],
       default: ['soil_moisture', 'temperature', 'humidity'],

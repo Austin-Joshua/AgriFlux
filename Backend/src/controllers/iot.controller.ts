@@ -95,7 +95,7 @@ export interface IssueActuatorCommandInput {
   pumpStatus: boolean;
   deviceId?: string;
   fieldId?: string;
-  user?: { id?: string; email?: string; role?: string };
+  user?: { id?: string; email?: string; role?: string; isDemo?: boolean };
   forceOverride?: boolean;
   bypassSafetyInterlock?: boolean;
   channel?: 'rest' | 'websocket';
@@ -118,6 +118,7 @@ export interface IssueActuatorCommandResult {
 export const issueActuatorCommand = async (
   input: IssueActuatorCommandInput
 ): Promise<IssueActuatorCommandResult> => {
+  const callerIsDemo = Boolean(input.user?.isDemo);
   const actorRole = input.user?.role || '';
   if (input.user && actorRole && !['farmer', 'admin'].includes(actorRole)) {
     return {
@@ -134,7 +135,7 @@ export const issueActuatorCommand = async (
   const rawDeviceId = input.deviceId ? String(input.deviceId).trim() : '';
   const rawFieldId = input.fieldId ? String(input.fieldId).trim() : '';
 
-  if (dbReady && actorRole !== 'admin') {
+  if (dbReady && (actorRole !== 'admin' || callerIsDemo)) {
     if (!rawFieldId || !rawDeviceId) {
       return {
         statusCode: 400,
@@ -168,7 +169,7 @@ export const issueActuatorCommand = async (
     }
 
     const deviceDoc: any = await Device.findOne({ deviceId: rawDeviceId })
-      .select('deviceId ownerId fieldId status')
+      .select('deviceId ownerId fieldId status isSimulated')
       .lean();
     if (!deviceDoc) {
       return {
@@ -196,13 +197,23 @@ export const issueActuatorCommand = async (
         },
       };
     }
+
+    if (callerIsDemo && deviceDoc.isSimulated !== true) {
+      return {
+        statusCode: 403,
+        body: {
+          success: false,
+          message: 'Forbidden: demo accounts may only command simulated demo devices.',
+        },
+      };
+    }
   }
 
   const targetPumpStatus = Boolean(input.pumpStatus);
   const targetDeviceId = rawDeviceId || 'esp32-node-01';
   const targetFieldId = rawFieldId || (targetDeviceId === 'esp32-node-01' ? 'field-01' : undefined);
   const requestedOverride = input.forceOverride === true || input.bypassSafetyInterlock === true;
-  const allowOverride = requestedOverride && actorRole === 'admin';
+  const allowOverride = requestedOverride && actorRole === 'admin' && !callerIsDemo;
 
   if (targetPumpStatus === true) {
     let relevantReading: any = null;
@@ -555,13 +566,13 @@ export const postIoTData = async (req: Request, res: Response) => {
  * Sends latest sensor reading to frontend
  */
 const authorizeIoTRead = async (
-  user: { id?: string; email?: string; role?: string } | undefined,
+  user: { id?: string; email?: string; role?: string; isDemo?: boolean } | undefined,
   fieldId?: string,
   deviceId?: string
 ): Promise<{ ok: true } | { ok: false; statusCode: number; message: string }> => {
   const dbReady =
     isDBConnected || mongoose.connection.readyState === 1 || Device.db?.readyState === 1;
-  if (!dbReady || user?.role === 'admin') return { ok: true };
+  if (!dbReady || (user?.role === 'admin' && !user?.isDemo)) return { ok: true };
   if (!user?.id) {
     return { ok: false, statusCode: 401, message: 'Authentication required.' };
   }

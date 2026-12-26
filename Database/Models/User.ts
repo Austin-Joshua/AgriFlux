@@ -11,6 +11,7 @@ export interface IUser extends Document {
     preferences: Record<string, any>;
     emailVerified: boolean;
     phoneVerified: boolean;
+    isDemo?: boolean;
     googleId?: string;
     farmName?: string;
     location?: string;
@@ -29,6 +30,7 @@ const UserSchema: Schema = new Schema({
     preferences:  { type: Object, default: {} },
     emailVerified:{ type: Boolean, default: false },
     phoneVerified:{ type: Boolean, default: false },
+    isDemo:       { type: Boolean, default: false },
     googleId:     { type: String, sparse: true },
     farmName:     { type: String, maxlength: 150 },
     location:     { type: String, maxlength: 200 },

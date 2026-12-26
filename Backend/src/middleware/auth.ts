@@ -12,8 +12,19 @@ export const auth = (req: Request, res: Response, next: NextFunction) => {
       return res.status(401).json({ message: 'No authorization token, access denied' });
     }
 
-    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as any;
     (req as any).user = decoded;
+    // Demo accounts are strictly read-only except commanding owned simulated devices (checked in controller).
+    if (
+      decoded?.isDemo === true &&
+      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
+      !(req.method === 'POST' && req.originalUrl.startsWith('/api/iot-data/control'))
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: demo accounts are read-only and cannot modify records.',
+      });
+    }
     next();
   } catch (error) {
     res.status(401).json({ message: 'Token is not valid' });

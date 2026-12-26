@@ -33,6 +33,9 @@ export const seedDefaultAccounts = async (options: SeedAccountOptions = {}) => {
   }
 
   try {
+    const includeDemoAdmin =
+      env.NODE_ENV !== 'production' || Boolean(process.env.DEMO_ADMIN_PASSWORD);
+
     const accounts = [
       {
         id: '11111111-1111-4111-8111-111111111111',
@@ -50,14 +53,18 @@ export const seedDefaultAccounts = async (options: SeedAccountOptions = {}) => {
         password: process.env.DEMO_AGRONOMIST_PASSWORD || 'agro123',
         role: 'agronomist' as const,
       },
-      {
-        id: '33333333-3333-4333-a333-333333333333',
-        email: 'admin@agriflux.com',
-        name: 'Demo Admin',
-        phone: '0000000003',
-        password: process.env.DEMO_ADMIN_PASSWORD || 'admin123',
-        role: 'admin' as const,
-      },
+      ...(includeDemoAdmin
+        ? [
+            {
+              id: '33333333-3333-4333-a333-333333333333',
+              email: 'admin@agriflux.com',
+              name: 'Demo Admin',
+              phone: '0000000003',
+              password: process.env.DEMO_ADMIN_PASSWORD || 'admin123',
+              role: 'admin' as const,
+            },
+          ]
+        : []),
     ];
 
     let seeded = 0;
@@ -74,6 +81,7 @@ export const seedDefaultAccounts = async (options: SeedAccountOptions = {}) => {
           phone: acc.phone,
           password: hashed,
           role: acc.role,
+          isDemo: true,
         });
         seeded++;
         // Safe operational information only - NEVER log passwords, hashes, or secrets

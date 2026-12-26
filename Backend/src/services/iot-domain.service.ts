@@ -103,11 +103,12 @@ export async function verifyDeviceCredential(
  * Checks whether an authenticated user may access a given field room or record.
  */
 export async function canUserAccessField(
-  user: { id?: string; email?: string; role?: string } | undefined,
+  user: { id?: string; email?: string; role?: string; isDemo?: boolean } | undefined,
   fieldIdentifier: string
 ): Promise<boolean> {
   if (!user?.id) return false;
-  if (user.role === 'admin') return true;
+  const callerIsDemo = Boolean(user.isDemo);
+  if (user.role === 'admin' && !callerIsDemo) return true;
   if (!fieldIdentifier || !/^[a-zA-Z0-9_-]{1,64}$/.test(fieldIdentifier)) return false;
 
   if (!isDBConnected && mongoose.connection.readyState !== 1 && Field.db?.readyState !== 1) {
@@ -126,6 +127,11 @@ export async function canUserAccessField(
   if (!field) return false;
   const ownerStr = String((field as any).ownerId);
   if (ownerStr === String(user.id)) return true;
+
+  if (callerIsDemo) {
+    // Demo users may never access real users' fields.
+    return false;
+  }
 
   if (user.role === 'agronomist') {
     const expertKeys = [String(user.id), user.email].filter((k): k is string => Boolean(k));

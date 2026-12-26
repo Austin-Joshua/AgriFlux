@@ -64,16 +64,20 @@ const demoUsersList = [
     displayPhone: '+91 98765 43211',
     isDemo: true,
   },
-  {
-    id: '33333333-3333-4333-a333-333333333333',
-    name: 'Demo Admin (Austin Joshua)',
-    role: 'admin',
-    password: 'admin123',
-    email: 'admin@agriflux.com',
-    phone: '9876543212',
-    displayPhone: '+91 98765 43212',
-    isDemo: true,
-  },
+  ...(env.NODE_ENV !== 'production'
+    ? [
+        {
+          id: '33333333-3333-4333-a333-333333333333',
+          name: 'Demo Admin (Austin Joshua)',
+          role: 'admin',
+          password: 'admin123',
+          email: 'admin@agriflux.com',
+          phone: '9876543212',
+          displayPhone: '+91 98765 43212',
+          isDemo: true,
+        },
+      ]
+    : []),
 ];
 
 const inMemoryUsers = new Map<string, any>();
@@ -401,7 +405,13 @@ export const login = async (req: Request, res: Response) => {
     loginAttemptsMap.delete(clientKey);
 
     const token = jwt.sign(
-      { id: user._id, role: user.role, phone: user.phone, email: user.email },
+      {
+        id: user._id,
+        role: user.role,
+        phone: user.phone,
+        email: user.email,
+        isDemo: Boolean(user.isDemo),
+      },
       JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -419,6 +429,7 @@ export const login = async (req: Request, res: Response) => {
         role: user.role,
         email: user.email,
         phoneVerified: user.phoneVerified,
+        isDemo: Boolean(user.isDemo),
       },
     });
   } catch (error: any) {
@@ -606,7 +617,13 @@ export const socialLogin = async (req: Request, res: Response) => {
     }
 
     const token = jwt.sign(
-      { id: user._id, role: user.role, email: user.email, phone: user.phone },
+      {
+        id: user._id,
+        role: user.role,
+        email: user.email,
+        phone: user.phone,
+        isDemo: Boolean(user.isDemo),
+      },
       JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -627,6 +644,7 @@ export const socialLogin = async (req: Request, res: Response) => {
         avatar: picture || '',
         emailVerified: true,
         phoneVerified: user.phoneVerified,
+        isDemo: Boolean(user.isDemo),
       },
     });
   } catch (error: any) {
@@ -680,12 +698,27 @@ export const updateUserRole = async (req: Request, res: Response) => {
       });
     }
 
+    const actorUser = await findAuthenticatedUser(req);
+    if ((req as any).user?.isDemo === true || actorUser?.isDemo === true) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: demo accounts cannot change user roles.',
+      });
+    }
+
     const targetUser = await User.findOne({
       $or: [{ id: userId }, ...(mongoose.isValidObjectId(userId) ? [{ _id: userId }] : [])],
     });
 
     if (!targetUser) {
       return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+
+    if (targetUser.isDemo) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: demo account roles cannot be modified.',
+      });
     }
 
     targetUser.role = role as 'farmer' | 'agronomist' | 'admin';
@@ -723,6 +756,7 @@ const sanitizeUserProfile = (u: any) => ({
   preferences: u.preferences && typeof u.preferences === 'object' ? u.preferences : {},
   emailVerified: Boolean(u.emailVerified),
   phoneVerified: Boolean(u.phoneVerified),
+  isDemo: Boolean(u.isDemo),
   createdAt: u.createdAt,
   updatedAt: u.updatedAt,
 });
@@ -765,6 +799,13 @@ export const updateProfile = async (req: Request, res: Response) => {
     const targetUser = await findAuthenticatedUser(req);
     if (!targetUser) {
       return res.status(404).json({ success: false, message: 'User profile not found.' });
+    }
+
+    if ((req as any).user?.isDemo === true || targetUser.isDemo === true) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: demo accounts cannot modify profile settings.',
+      });
     }
 
     const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -972,6 +1013,13 @@ export const changePassword = async (req: Request, res: Response) => {
       return res.status(404).json({ success: false, message: 'User profile not found.' });
     }
 
+    if ((req as any).user?.isDemo === true || targetUser.isDemo === true) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: demo accounts cannot change passwords.',
+      });
+    }
+
     const isMatch = await bcrypt.compare(String(currentPassword), targetUser.password);
     if (!isMatch) {
       return res.status(401).json({
@@ -995,7 +1043,7 @@ export const changePassword = async (req: Request, res: Response) => {
   }
 };
 
-export const listUsers = async (_req: Request, res: Response) => {
+export const listUsers = async (req: Request, res: Response) => {
   try {
     if (!isDBConnected && mongoose.connection.readyState !== 1) {
       return res.status(503).json({
@@ -1004,7 +1052,10 @@ export const listUsers = async (_req: Request, res: Response) => {
         users: [],
       });
     }
-    const rows = await User.find({})
+    const actorUser = await findAuthenticatedUser(req);
+    const filter =
+      (req as any).user?.isDemo === true || actorUser?.isDemo === true ? { isDemo: true } : {};
+    const rows = await User.find(filter)
       .select(
         'id name email phone role plan farmName location emailVerified phoneVerified createdAt updatedAt'
       )

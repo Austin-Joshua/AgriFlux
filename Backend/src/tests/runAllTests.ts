@@ -43,6 +43,7 @@ import { runSprintOSchedulerTests } from './sprint-o-scheduler.test';
 import { runItem1PumpOwnershipTests } from './item1-pump-ownership.test';
 import { runItem2DataIsolationTests } from './item2-data-isolation.test';
 import { runItem3OtpRemovedTests } from './item3-otp-removed.test';
+import { runItem4DemoAccountsTests } from './item4-demo-accounts.test';
 
 async function main() {
   console.log('================================================================');
@@ -195,6 +196,10 @@ async function main() {
     {
       name: 'Suite 37: Security Item 3 — Complete OTP Removal',
       runner: runItem3OtpRemovedTests,
+    },
+    {
+      name: 'Suite 38: Security Item 4 — Server-Side Demo Account Restrictions',
+      runner: runItem4DemoAccountsTests,
     },
   ];
 
