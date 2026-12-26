@@ -4,30 +4,30 @@
  */
 
 .af-auth {
-  --af-auth-bg: #f4efe6;
-  --af-auth-surface: #fffcf6;
-  --af-auth-surface-muted: #f3e6e9;
-  --af-auth-surface-border: #d8cebe;
-  --af-auth-text: #514b43;
-  --af-auth-muted: #70685d;
-  --af-auth-primary: #8a641e;
-  --af-auth-primary-deep: #29384f;
-  --af-auth-accent: #7a3146;
-  --af-auth-gold: #8a641e;
-  --af-auth-burgundy: #7a3146;
-  --af-auth-botanical: #e8eee7;
-  --af-auth-link: #7a3146;
-  --af-auth-border: #d8cebe;
-  --af-auth-border-strong: #c3b6a1;
-  --af-auth-input-bg: #fffcf6;
-  --af-auth-dropdown-bg: rgba(255, 252, 246, 0.98);
-  --af-auth-focus: #8a641e;
-  --af-auth-focus-ring: rgba(196, 155, 72, 0.22);
-  --af-auth-btn-primary-bg: #29384f;
-  --af-auth-btn-primary-hover: #7a3146;
-  --af-auth-btn-primary-text: #fffcf6;
-  --af-auth-tab-active-bg: #29384f;
-  --af-auth-tab-active-text: #fffcf6;
+  --af-auth-bg: #f3ebdd;
+  --af-auth-surface: #faf8f1;
+  --af-auth-surface-muted: #e8decb;
+  --af-auth-surface-border: rgba(36, 75, 50, 0.14);
+  --af-auth-text: #20372a;
+  --af-auth-muted: #5a6559;
+  --af-auth-primary: #477a46;
+  --af-auth-primary-deep: #244b32;
+  --af-auth-accent: #8baf63;
+  --af-auth-gold: #477a46;
+  --af-auth-burgundy: #244b32;
+  --af-auth-botanical: #dcebcf;
+  --af-auth-link: #244b32;
+  --af-auth-border: rgba(36, 75, 50, 0.14);
+  --af-auth-border-strong: rgba(36, 75, 50, 0.26);
+  --af-auth-input-bg: #faf8f1;
+  --af-auth-dropdown-bg: rgba(250, 248, 241, 0.98);
+  --af-auth-focus: #8baf63;
+  --af-auth-focus-ring: rgba(139, 175, 99, 0.28);
+  --af-auth-btn-primary-bg: #477a46;
+  --af-auth-btn-primary-hover: #244b32;
+  --af-auth-btn-primary-text: #f3ebdd;
+  --af-auth-tab-active-bg: #244b32;
+  --af-auth-tab-active-text: #f3ebdd;
 
   background-color: var(--af-auth-bg);
   color: var(--af-auth-text);
@@ -38,33 +38,33 @@
 }
 
 .dark .af-auth {
-  --af-auth-bg: #171d2b;
-  --af-auth-surface: #202a3b;
-  --af-auth-surface-muted: #29364b;
-  --af-auth-surface-border: #47556c;
-  --af-auth-text: #f6f1e8;
-  --af-auth-muted: #cdd3df;
-  --af-auth-muted-subtle: #a9b2c1;
-  --af-auth-primary: #e9c66e;
-  --af-auth-primary-deep: #f6f1e8;
-  --af-auth-accent: #a5b9ec;
-  --af-auth-gold: #e9c66e;
-  --af-auth-burgundy: #d58aa0;
-  --af-auth-warm: #e9c66e;
-  --af-auth-teal: #79c9b8;
-  --af-auth-botanical: #261f34;
-  --af-auth-link: #e9c66e;
-  --af-auth-border: #47556c;
-  --af-auth-border-strong: #5c6d87;
-  --af-auth-input-bg: #202a3b;
-  --af-auth-dropdown-bg: rgba(32, 42, 59, 0.98);
-  --af-auth-focus: #e9c66e;
-  --af-auth-focus-ring: rgba(233, 198, 110, 0.25);
-  --af-auth-btn-primary-bg: #e9c66e;
-  --af-auth-btn-primary-hover: #f3d78e;
-  --af-auth-btn-primary-text: #171d2b;
-  --af-auth-tab-active-bg: #e9c66e;
-  --af-auth-tab-active-text: #171d2b;
+  --af-auth-bg: #171b19;
+  --af-auth-surface: #222a25;
+  --af-auth-surface-muted: #303a32;
+  --af-auth-surface-border: rgba(184, 208, 165, 0.18);
+  --af-auth-text: #f3ebdd;
+  --af-auth-muted: #c1b9a8;
+  --af-auth-muted-subtle: #9d9d90;
+  --af-auth-primary: #b8d0a5;
+  --af-auth-primary-deep: #f3ebdd;
+  --af-auth-accent: #8baf63;
+  --af-auth-gold: #b8d0a5;
+  --af-auth-burgundy: #8baf63;
+  --af-auth-warm: #b8d0a5;
+  --af-auth-teal: #8baf63;
+  --af-auth-botanical: #222a25;
+  --af-auth-link: #b8d0a5;
+  --af-auth-border: rgba(184, 208, 165, 0.18);
+  --af-auth-border-strong: rgba(184, 208, 165, 0.32);
+  --af-auth-input-bg: #222a25;
+  --af-auth-dropdown-bg: rgba(34, 42, 37, 0.98);
+  --af-auth-focus: #8baf63;
+  --af-auth-focus-ring: rgba(139, 175, 99, 0.28);
+  --af-auth-btn-primary-bg: #8baf63;
+  --af-auth-btn-primary-hover: #a6d83e;
+  --af-auth-btn-primary-text: #0f1e16;
+  --af-auth-tab-active-bg: #8baf63;
+  --af-auth-tab-active-text: #0f1e16;
 }
 
 .af-auth h1,
