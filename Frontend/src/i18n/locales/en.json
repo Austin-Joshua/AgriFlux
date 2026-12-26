@@ -340,7 +340,9 @@
     "advisorySentToast": "Advisory broadcasted to monitored farmers!",
     "advisoryPrefill": "Soil report for {{farm}} ({{farmer}}): pH {{pH}}, N {{N}}, P {{P}}, K {{K}}, salinity {{salinity}} dS/m. Recommended corrective action: ",
     "visitsShort": "Visits",
-    "demoNameHint": "Demo account"
+    "demoNameHint": "Demo account",
+    "consultationsSubtitle": "Diagnostic appointment triage, schedule management, and expert video queue",
+    "decisionReviewsSubtitle": "Agronomic verification, prescription endorsement, and immutable audit gates"
   },
   "admin": {
     "title": "Admin Control Panel",
@@ -466,7 +468,16 @@
     "hmacAuthority": "HMAC-SHA256 Authority",
     "latestHash": "Latest Hash",
     "viewTelemetry": "View telemetry",
-    "removeUser": "Remove user"
+    "removeUser": "Remove user",
+    "activityPageTitle": "Security Audit Logs",
+    "actuatorsPageTitle": "Hardware Actuator Controls",
+    "blockchainPageTitle": "Cryptographic Audit Ledger",
+    "roleUpdateFailed": "Could not update user role.",
+    "systemPageTitle": "Cloud & Infrastructure",
+    "usersPageTitle": "User Governance",
+    "irrigationPumpControl": "Irrigation Pump Control",
+    "emergencyCutoffActive": "Emergency Cutoff Active",
+    "safetyInterlockArmed": "Safety Interlock Armed"
   },
   "auth": {
     "login": "Sign In",
@@ -530,7 +541,8 @@
     "workspaceRestricted": "Workspace Restricted",
     "workspaceReserved": "This workspace is reserved for",
     "currentlyLoggedInAs": "accounts. You are currently logged in as a",
-    "returnWorkspace": "Return to My Workspace"
+    "returnWorkspace": "Return to My Workspace",
+    "signedOutSuccess": "Signed out successfully."
   },
   "dashboard": {
     "title": "Farm Dashboard",
@@ -635,7 +647,9 @@
     "radarP": "P",
     "radarK": "K",
     "radarRain": "Rain",
-    "radarTemp": "Temp"
+    "radarTemp": "Temp",
+    "predictButton": "Predict Yield",
+    "predictionComplete": "Yield projection updated."
   },
   "irrigation": {
     "title": "Smart Irrigation Intelligence",
@@ -767,7 +781,8 @@
     "deltaVsBase": "Delta vs Baseline",
     "comparisonTitle": "Scenario Comparison (kg)",
     "methodologyNote": "Deterministic sensitivity formula — illustrative planning estimates.",
-    "backendError": "Backend simulation endpoint unavailable (sign in required)."
+    "backendError": "Backend simulation endpoint unavailable (sign in required).",
+    "predictedImpact": "Predicted Impact"
   },
   "switching": {
     "title": "AI Crop Switching Advisor",
@@ -1076,7 +1091,9 @@
     "sun": "Sun",
     "skipToContent": "Skip to main content",
     "backToCitizenOne": "Back to CitizenOne",
-    "linkSent": "Link Sent"
+    "linkSent": "Link Sent",
+    "good": "Good",
+    "search": "Search"
   },
   "ai": {
     "title": "AgriFlux AI",
@@ -1087,7 +1104,9 @@
       "irrigation": "Irrigation",
       "soil": "Soil health",
       "climate": "Climate risk",
-      "pests": "Pest control"
+      "pests": "Pest control",
+      "fieldStatus": "What is happening with my field?",
+      "weather": "Recent weather context"
     },
     "responses": {
       "default": "I'm your AgriFlux AI! Ask me about crop yield, irrigation, soil health, climate risk, pests, subsidies, or drones.",
@@ -1133,7 +1152,8 @@
     "selectLanguage": "Language selector",
     "toggleTheme": "Toggle theme",
     "accountSettings": "User profile and account settings",
-    "changeLanguage": "Change Language"
+    "changeLanguage": "Change Language",
+    "exploreTools": "Explore Tools"
   },
   "cropHealthMonitor": {
     "title": "Satellite Crop Health",
@@ -1193,7 +1213,9 @@
     "vigor": "Vigor",
     "emptyTitle": "No Satellite NDVI Observations Yet",
     "emptyDesc": "Search above lists real satellite passes over your field. Vegetation readings appear here once full image processing completes.",
-    "levelLabel": "Processed"
+    "levelLabel": "Processed",
+    "processNdvi": "Calculate Field NDVI",
+    "processingNdvi": "Processing NDVI…"
   },
   "notFound": {
     "title": "Page Not Found",
@@ -1202,7 +1224,8 @@
     "dashboard": "Dashboard",
     "marketplace": "Marketplace",
     "soilAdvisor": "Soil Advisor",
-    "cropHealth": "Crop Health"
+    "cropHealth": "Crop Health",
+    "market": "Live Market"
   },
   "onboarding": {
     "title": "Almost there",
@@ -1673,7 +1696,8 @@
       "reports": "Advisory Reports",
       "schemes": "Government Schemes",
       "devices": "IoT Devices"
-    }
+    },
+    "clear": "Clear search"
   },
   "dashboardPage": {
     "welcome": "Welcome back",
@@ -2073,7 +2097,17 @@
     "kpiRisksAssessedDesc": "Backed by real available evidence",
     "kpiDatasetsReady": "Dataset Readiness",
     "weatherCacheStatus": "Weather cache {{cached}}/{{total}}",
-    "sourceGates": "Source readiness gates"
+    "sourceGates": "Source readiness gates",
+    "kpiDataNeeded": "Data Needed",
+    "kpiFieldChecks": "Field Checks",
+    "kpiFieldChecksDesc": "Active crop & weather checks",
+    "kpiSatObs": "Satellite Passes",
+    "kpiSatObsDesc": "Saved field vegetation scans",
+    "sourceGatesFarmer": "Checks awaiting field or image data",
+    "statusCollecting": "Collecting History",
+    "statusNeedsData": "Needs Field Data",
+    "statusAvailable": "Available",
+    "seasonalCalibrating": "Seasonal outlook is being calibrated as more field and historical records are verified."
   },
   "diseasePage": {
     "title": "Crop Disease Diagnosis",

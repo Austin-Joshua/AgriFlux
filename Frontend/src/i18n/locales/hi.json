@@ -211,7 +211,9 @@
     "advisorySentToast": "सलाह सभी निगरानी वाले किसानों को भेजी गई!",
     "advisoryPrefill": "{{farm}} ({{farmer}}) की मृदा रिपोर्ट: pH {{pH}}, N {{N}}, P {{P}}, K {{K}}, लवणता {{salinity}} dS/m। अनुशंसित सुधारात्मक उपाय: ",
     "visitsShort": "दौरे",
-    "demoNameHint": "डेमो खाता"
+    "demoNameHint": "डेमो खाता",
+    "consultationsSubtitle": "निदान अपॉइंटमेंट प्राथमिकीकरण, शेड्यूल प्रबंधन और विशेषज्ञ वीडियो कतार",
+    "decisionReviewsSubtitle": "कृषि सत्यापन, नुस्खा अनुमोदन और अपरिवर्तनीय ऑडिट गेट"
   },
   "admin": {
     "title": "एडमिन कंट्रोल पैनल",
@@ -337,7 +339,16 @@
     "hmacAuthority": "HMAC-SHA256 प्राधिकरण",
     "latestHash": "नवीनतम हैश",
     "viewTelemetry": "टेलीमेट्री देखें",
-    "removeUser": "उपयोगकर्ता हटाएं"
+    "removeUser": "उपयोगकर्ता हटाएं",
+    "activityPageTitle": "सुरक्षा ऑडिट लॉग",
+    "actuatorsPageTitle": "हार्डवेयर एक्चुएटर नियंत्रण",
+    "blockchainPageTitle": "क्रिप्टोग्राफिक ऑडिट लेजर",
+    "roleUpdateFailed": "उपयोगकर्ता भूमिका अपडेट नहीं हो सकी।",
+    "systemPageTitle": "क्लाउड और अवसंरचना",
+    "usersPageTitle": "उपयोगकर्ता शासन",
+    "irrigationPumpControl": "सिंचाई पंप नियंत्रण",
+    "emergencyCutoffActive": "आपातकालीन कटऑफ सक्रिय",
+    "safetyInterlockArmed": "सुरक्षा इंटरलॉक सक्रिय"
   },
   "subsidies": {
     "title": "सरकारी सब्सिडी और योजनाएं",
@@ -530,7 +541,8 @@
     "workspaceRestricted": "कार्यक्षेत्र प्रतिबंधित है",
     "workspaceReserved": "यह कार्यक्षेत्र केवल निम्न खातों के लिए आरक्षित है:",
     "currentlyLoggedInAs": "। वर्तमान में आप इस रूप में लॉग इन हैं:",
-    "returnWorkspace": "मेरे कार्यक्षेत्र पर वापस जाएं"
+    "returnWorkspace": "मेरे कार्यक्षेत्र पर वापस जाएं",
+    "signedOutSuccess": "सफलतापूर्वक साइन आउट हो गया।"
   },
   "dashboard": {
     "title": "फार्म डैशबोर्ड",
@@ -635,7 +647,9 @@
     "radarP": "P",
     "radarK": "K",
     "radarRain": "वर्षा",
-    "radarTemp": "तापमान"
+    "radarTemp": "तापमान",
+    "predictButton": "उपज का अनुमान लगाएं",
+    "predictionComplete": "उपज अनुमान अपडेट हो गया।"
   },
   "irrigation": {
     "title": "स्मार्ट सिंचाई इंटेलिजेंस",
@@ -767,7 +781,8 @@
     "deltaVsBase": "आधार से अंतर",
     "comparisonTitle": "परिदृश्य तुलना (kg)",
     "methodologyNote": "निश्चित संवेदनशीलता सूत्र — नियोजन हेतु अनुमानित परिणाम।",
-    "backendError": "बैकएंड सिमुलेशन सेवा उपलब्ध नहीं है (साइन इन आवश्यक)।"
+    "backendError": "बैकएंड सिमुलेशन सेवा उपलब्ध नहीं है (साइन इन आवश्यक)।",
+    "predictedImpact": "अनुमानित प्रभाव"
   },
   "switching": {
     "title": "एआई फसल बदलाव सलाहकार",
@@ -1076,7 +1091,9 @@
     "sun": "रवि",
     "skipToContent": "मुख्य सामग्री पर जाएं",
     "backToCitizenOne": "CitizenOne पर वापस जाएं",
-    "linkSent": "लिंक भेज दिया गया"
+    "linkSent": "लिंक भेज दिया गया",
+    "good": "अच्छा",
+    "search": "खोजें"
   },
   "ai": {
     "title": "एग्रीफ्लक्स एआई",
@@ -1087,7 +1104,9 @@
       "irrigation": "सिंचाई",
       "soil": "मिट्टी का स्वास्थ्य",
       "climate": "जलवायु जोखिम",
-      "pests": "कीट नियंत्रण"
+      "pests": "कीट नियंत्रण",
+      "fieldStatus": "मेरे खेत में क्या हो रहा है?",
+      "weather": "हालिया मौसम संदर्भ"
     },
     "responses": {
       "default": "मैं आपका AgriFlux AI हूँ! मुझसे फसल की उपज, सिंचाई, मिट्टी के स्वास्थ्य, जलवायु जोखिम, कीट, सब्सिडी या ड्रोन के बारे में पूछें।",
@@ -1133,7 +1152,8 @@
     "selectLanguage": "भाषा चयनकर्ता",
     "toggleTheme": "थीम बदलें",
     "accountSettings": "उपयोगकर्ता प्रोफ़ाइल और खाता सेटिंग्स",
-    "changeLanguage": "भाषा बदलें"
+    "changeLanguage": "भाषा बदलें",
+    "exploreTools": "टूल देखें"
   },
   "cropHealthMonitor": {
     "title": "उपग्रह फसल स्वास्थ्य",
@@ -1193,7 +1213,9 @@
     "vigor": "स्वास्थ्य",
     "emptyTitle": "अभी तक कोई उपग्रह NDVI अवलोकन नहीं",
     "emptyDesc": "ऊपर दी गई खोज आपके खेत के ऊपर से गुजरे उपग्रह दिखाती है। पूर्ण प्रोसेसिंग के बाद ही वनस्पति रीडिंग यहाँ दिखती हैं।",
-    "levelLabel": "प्रोसेस्ड"
+    "levelLabel": "प्रोसेस्ड",
+    "processNdvi": "खेत NDVI की गणना करें",
+    "processingNdvi": "NDVI संसाधित हो रहा है…"
   },
   "notFound": {
     "title": "पृष्ठ नहीं मिला",
@@ -1202,7 +1224,8 @@
     "dashboard": "डैशबोर्ड",
     "marketplace": "बाज़ार",
     "soilAdvisor": "मृदा सलाहकार",
-    "cropHealth": "फसल स्वास्थ्य"
+    "cropHealth": "फसल स्वास्थ्य",
+    "market": "लाइव बाज़ार"
   },
   "onboarding": {
     "title": "बस थोड़ा और",
@@ -1673,7 +1696,8 @@
       "reports": "परामर्श रिपोर्ट",
       "schemes": "सरकारी योजनाएं",
       "devices": "IoT उपकरण"
-    }
+    },
+    "clear": "खोज साफ़ करें"
   },
   "dashboardPage": {
     "welcome": "वापस स्वागत है",
@@ -2073,7 +2097,17 @@
     "kpiRisksAssessedDesc": "उपलब्ध वास्तविक साक्ष्य पर आधारित",
     "kpiDatasetsReady": "डेटासेट तत्परता",
     "weatherCacheStatus": "मौसम कैश {{cached}}/{{total}}",
-    "sourceGates": "स्रोत तत्परता जांच"
+    "sourceGates": "स्रोत तत्परता जांच",
+    "kpiDataNeeded": "डेटा आवश्यक",
+    "kpiFieldChecks": "खेत जाँच",
+    "kpiFieldChecksDesc": "सक्रिय फसल और मौसम जाँच",
+    "kpiSatObs": "सैटेलाइट पास",
+    "kpiSatObsDesc": "सहेजे गए खेत वनस्पति स्कैन",
+    "sourceGatesFarmer": "खेत या छवि डेटा की प्रतीक्षा में जाँच",
+    "statusCollecting": "इतिहास एकत्र हो रहा है",
+    "statusNeedsData": "खेत डेटा आवश्यक है",
+    "statusAvailable": "उपलब्ध",
+    "seasonalCalibrating": "अधिक खेत और ऐतिहासिक रिकॉर्ड सत्यापित होने पर मौसमी अनुमान कैलिब्रेट किया जा रहा है।"
   },
   "diseasePage": {
     "title": "फसल रोग निदान",

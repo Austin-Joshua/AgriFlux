@@ -148,7 +148,8 @@
     "workspaceRestricted": "వర్క్‌స్పేస్ పరిమితం చేయబడింది",
     "workspaceReserved": "ఈ వర్క్‌స్పేస్ ఈ క్రింది ఖాతాలకు మాత్రమే కేటాయించబడింది:",
     "currentlyLoggedInAs": "ఖాతాలు. మీరు ప్రస్తుతం లాగిన్ అయిన రూపం:",
-    "returnWorkspace": "నా వర్క్‌స్పేస్‌కి తిరిగి వెళ్లండి"
+    "returnWorkspace": "నా వర్క్‌స్పేస్‌కి తిరిగి వెళ్లండి",
+    "signedOutSuccess": "విజయవంతంగా సైన్ అవుట్ అయ్యారు."
   },
   "common": {
     "loading": "లోడ్ అవుతోంది...",
@@ -246,7 +247,9 @@
     "sun": "ఆది",
     "skipToContent": "ప్రధాన కంటెంట్‌కి వెళ్లండి",
     "backToCitizenOne": "CitizenOne కి తిరిగి వెళ్ళండి",
-    "linkSent": "లింక్ పంపబడింది"
+    "linkSent": "లింక్ పంపబడింది",
+    "good": "మంచిది",
+    "search": "వెతకండి"
   },
   "settings": {
     "title": "సెట్టింగ్‌లు",
@@ -403,7 +406,9 @@
       "irrigation": "నీటిపారుదల",
       "soil": "నేల పరీక్ష",
       "pests": "తెగుళ్ల నివారణ",
-      "climate": "వాతావరణ ప్రమాదం"
+      "climate": "వాతావరణ ప్రమాదం",
+      "fieldStatus": "నా పొలంలో ఏం జరుగుతోంది?",
+      "weather": "ఇటీవలి వాతావరణ వివరాలు"
     },
     "responses": {
       "default": "నేను మీ AgriFlux AI సహాయకుడిని! పంట దిగుబడి, నీటిపారుదల, నేల ఆరోగ్యం, వాతావరణ ప్రమాదాలు, తెగుళ్లు, సబ్సిడీలు లేదా డ్రోన్ల గురించి నన్ను అడగండి.",
@@ -687,7 +692,9 @@
     "advisorySentToast": "పర్యవేక్షించబడుతున్న రైతులకు సలహా పంపబడింది!",
     "advisoryPrefill": "{{farm}} ({{farmer}}) మట్టి నివేదిక: pH {{pH}}, N {{N}}, P {{P}}, K {{K}}, లవణీయత {{salinity}} dS/m. సిఫార్సు చర్య: ",
     "visitsShort": "సందర్శనలు",
-    "demoNameHint": "డెమో ఖాతా"
+    "demoNameHint": "డెమో ఖాతా",
+    "consultationsSubtitle": "నిర్ధారణ అపాయింట్‌మెంట్ ట్రయాజ్, షెడ్యూల్ నిర్వహణ మరియు నిపుణుల వీడియో క్యూ",
+    "decisionReviewsSubtitle": "వ్యవసాయ ధృవీకరణ, సూచన ఆమోదం మరియు మార్చలేని ఆడిట్ గేట్లు"
   },
   "admin": {
     "title": "అడ్మిన్ కంట్రోల్ ప్యానెల్",
@@ -813,7 +820,16 @@
     "hmacAuthority": "HMAC-SHA256 అథారిటీ",
     "latestHash": "తాజా హాష్",
     "viewTelemetry": "టెలిమెట్రీని చూడండి",
-    "removeUser": "వినియోగదారుని తొలగించండి"
+    "removeUser": "వినియోగదారుని తొలగించండి",
+    "activityPageTitle": "భద్రతా ఆడిట్ లాగ్‌లు",
+    "actuatorsPageTitle": "హార్డ్‌వేర్ యాక్చువేటర్ నియంత్రణలు",
+    "blockchainPageTitle": "క్రిప్టోగ్రాఫిక్ ఆడిట్ లెడ్జర్",
+    "roleUpdateFailed": "వినియోగదారు పాత్రను నవీకరించడం సాధ్యం కాలేదు.",
+    "systemPageTitle": "క్లౌడ్ & మౌలిక సదుపాయాలు",
+    "usersPageTitle": "వినియోగదారు పాలన",
+    "irrigationPumpControl": "నీటిపారుదల పంప్ నియంత్రణ",
+    "emergencyCutoffActive": "అత్యవసర కట్ఆఫ్ సక్రియం",
+    "safetyInterlockArmed": "భద్రతా ఇంటర్‌లాక్ సిద్ధం"
   },
   "dashboard": {
     "title": "వ్యవసాయ డాష్‌బోర్డ్",
@@ -918,7 +934,9 @@
     "radarP": "P",
     "radarK": "K",
     "radarRain": "వర్షం",
-    "radarTemp": "ఉష్ణోగ్రత"
+    "radarTemp": "ఉష్ణోగ్రత",
+    "predictButton": "దిగుబడిని అంచనా వేయండి",
+    "predictionComplete": "దిగుబడి అంచనా నవీకరించబడింది."
   },
   "irrigation": {
     "title": "స్మార్ట్ నీటిపారుదల మేధస్సు",
@@ -1050,7 +1068,8 @@
     "deltaVsBase": "ఆధారంతో మార్పు",
     "comparisonTitle": "దృశ్య పోలిక (kg)",
     "methodologyNote": "సెన్సిటివిటీ సూత్రం — ప్రణాళిక కోసం అంచనాలు.",
-    "backendError": "బ్యాకెండ్ సిమ్యులేషన్ సేవ అందుబాటులో లేదు (సైన్ ఇన్ అవసరం)."
+    "backendError": "బ్యాకెండ్ సిమ్యులేషన్ సేవ అందుబాటులో లేదు (సైన్ ఇన్ అవసరం).",
+    "predictedImpact": "అంచనా ప్రభావం"
   },
   "switching": {
     "title": "AI పంట మార్పిడి సలహాదారు",
@@ -1133,7 +1152,8 @@
     "selectLanguage": "భాష ఎంపిక",
     "toggleTheme": "థీమ్ మార్చండి",
     "accountSettings": "వినియోగదారు ప్రొఫైల్ మరియు ఖాతా సెట్టింగ్‌లు",
-    "changeLanguage": "భాషను మార్చండి"
+    "changeLanguage": "భాషను మార్చండి",
+    "exploreTools": "సాధనాలను చూడండి"
   },
   "cropHealthMonitor": {
     "title": "ఉపగ్రహ పంట ఆరోగ్యం",
@@ -1193,7 +1213,9 @@
     "vigor": "బలం",
     "emptyTitle": "ఇంకా ఉపగ్రహ NDVI పరిశీలనలు లేవు",
     "emptyDesc": "పై శోధన మీ పొలం పైనున్న నిజమైన ఉపగ్రహ పాస్‌లను చూపుతుంది. ప్రాసెసింగ్ పూర్తయిన తర్వాతే విలువలు కనిపిస్తాయి.",
-    "levelLabel": "ప్రాసెస్ చేయబడింది"
+    "levelLabel": "ప్రాసెస్ చేయబడింది",
+    "processNdvi": "పొలం NDVI లెక్కించు",
+    "processingNdvi": "NDVI ప్రాసెస్ అవుతోంది…"
   },
   "notFound": {
     "title": "పేజీ కనుగొనబడలేదు",
@@ -1202,7 +1224,8 @@
     "dashboard": "డ్యాష్‌బోర్డ్",
     "marketplace": "మార్కెట్",
     "soilAdvisor": "నేల సలహాదారు",
-    "cropHealth": "పంట ఆరోగ్యం"
+    "cropHealth": "పంట ఆరోగ్యం",
+    "market": "లైవ్ మార్కెట్"
   },
   "onboarding": {
     "title": "దాదాపు పూర్తయింది",
@@ -1673,7 +1696,8 @@
       "reports": "సలహా నివేదికలు",
       "schemes": "ప్రభుత్వ పథకాలు",
       "devices": "IoT పరికరాలు"
-    }
+    },
+    "clear": "శోధనను క్లియర్ చేయండి"
   },
   "dashboardPage": {
     "welcome": "తిరిగి స్వాగతం",
@@ -2073,7 +2097,17 @@
     "kpiRisksAssessedDesc": "లభ్యమైన నిజమైన ఆధారాలతో",
     "kpiDatasetsReady": "డేటాసెట్ సిద్ధత",
     "weatherCacheStatus": "వాతావరణ క్యాష్ {{cached}}/{{total}}",
-    "sourceGates": "మూల సిద్ధత గేట్లు"
+    "sourceGates": "మూల సిద్ధత గేట్లు",
+    "kpiDataNeeded": "డేటా అవసరం",
+    "kpiFieldChecks": "పొలం తనిఖీలు",
+    "kpiFieldChecksDesc": "క్రియాశీల పంట & వాతావరణ తనిఖీలు",
+    "kpiSatObs": "ఉపగ్రహ స్కాన్‌లు",
+    "kpiSatObsDesc": "సేవ్ చేసిన పొలం వృక్షసంపద స్కాన్‌లు",
+    "sourceGatesFarmer": "పొలం లేదా చిత్ర డేటా కోసం వేచి ఉన్న తనిఖీలు",
+    "statusCollecting": "చరిత్ర సేకరించబడుతోంది",
+    "statusNeedsData": "పొలం డేటా అవసరం",
+    "statusAvailable": "అందుబాటులో ఉంది",
+    "seasonalCalibrating": "మరిన్ని పొలం మరియు చారిత్రక రికార్డులు ధృవీకరించబడుతున్న కొద్దీ సీజనల్ అంచనా మెరుగుపరచబడుతోంది."
   },
   "diseasePage": {
     "title": "పంట వ్యాధి నిర్ధారణ",

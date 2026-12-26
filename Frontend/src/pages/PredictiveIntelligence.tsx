@@ -145,30 +145,43 @@ const riskLevelPill = (level: RiskItem['riskLevel']) => {
   return 'bg-[var(--af-emerald-soft)] text-[var(--af-text)] border border-[var(--af-emerald)]/40';
 };
 
-const formatStatus = (s: string, isAdmin = false) => {
+const formatStatus = (s: string, isAdmin = false, t?: (k: string, d: string) => string) => {
   if (!isAdmin) {
-    if (s === 'blocked') return 'Collecting History';
-    if (s === 'insufficient_data') return 'Needs Field Data';
-    if (s === 'assessed') return 'Available';
+    if (s === 'blocked') return t ? t('intelPage.statusCollecting', 'Collecting History') : 'Collecting History';
+    if (s === 'insufficient_data') return t ? t('intelPage.statusNeedsData', 'Needs Field Data') : 'Needs Field Data';
+    if (s === 'assessed') return t ? t('intelPage.statusAvailable', 'Available') : 'Available';
   }
   return s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 };
 
-const makeStatusDist = (items: Array<{ status: string }>, isAdmin = false) => {
+const makeStatusDist = (
+  items: Array<{ status: string }>,
+  isAdmin = false,
+  t?: (k: string, d: string) => string
+) => {
   const m = new Map<string, number>();
   items.forEach((it) => m.set(it.status, (m.get(it.status) || 0) + 1));
   return Array.from(m.entries()).map(([raw, value]) => ({
     raw,
-    name: formatStatus(raw, isAdmin),
+    name: formatStatus(raw, isAdmin, t),
     value,
     fill: STATUS_COLORS[raw] || 'var(--af-chart-5)',
   }));
 };
 
-const sanitizeFarmerText = (text: string, isAdmin: boolean): string => {
+const sanitizeFarmerText = (
+  text: string,
+  isAdmin: boolean,
+  t?: (k: string, d: string) => string
+): string => {
   if (isAdmin) return text;
   if (/blocked pending|weather enrichment|0\/38|not-trained|cache incomplete/i.test(text)) {
-    return 'Seasonal outlook is being calibrated as more field and historical records are verified.';
+    return t
+      ? t(
+          'intelPage.seasonalCalibrating',
+          'Seasonal outlook is being calibrated as more field and historical records are verified.'
+        )
+      : 'Seasonal outlook is being calibrated as more field and historical records are verified.';
   }
   return text;
 };
@@ -270,12 +283,12 @@ const PredictiveIntelligence: React.FC = () => {
     [data]
   );
   const readinessDist = useMemo(
-    () => (data ? makeStatusDist(data.dataReadiness, isAdmin) : []),
-    [data, isAdmin]
+    () => (data ? makeStatusDist(data.dataReadiness, isAdmin, t) : []),
+    [data, isAdmin, t]
   );
   const riskDist = useMemo(
-    () => (data ? makeStatusDist(data.risks, isAdmin) : []),
-    [data, isAdmin]
+    () => (data ? makeStatusDist(data.risks, isAdmin, t) : []),
+    [data, isAdmin, t]
   );
 
   return (
@@ -536,12 +549,12 @@ const PredictiveIntelligence: React.FC = () => {
                                 </span>
                               )}
                               <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${statusPill(r.status)}`}>
-                                {formatStatus(r.status, isAdmin)}
+                                {formatStatus(r.status, isAdmin, t)}
                               </span>
                             </div>
                           </div>
                           <p className="text-xs font-normal text-[var(--af-text-secondary)] leading-relaxed">
-                            {sanitizeFarmerText(r.summary, isAdmin)}
+                            {sanitizeFarmerText(r.summary, isAdmin, t)}
                           </p>
                         </div>
                         <div className="space-y-1">

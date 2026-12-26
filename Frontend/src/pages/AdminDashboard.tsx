@@ -573,9 +573,9 @@ const AdminDashboard: React.FC = () => {
                         }
                         className="af-input h-8 px-2 text-xs rounded-lg"
                       >
-                        <option value="farmer">Farmer</option>
-                        <option value="agronomist">Agronomist</option>
-                        <option value="admin">Admin</option>
+                        <option value="farmer">{t('auth.roleFarmer', 'Farmer')}</option>
+                        <option value="agronomist">{t('auth.roleAgronomist', 'Agronomist')}</option>
+                        <option value="admin">{t('auth.roleAdmin', 'Admin')}</option>
                       </select>
                     </td>
                   </tr>
@@ -651,14 +651,16 @@ const AdminDashboard: React.FC = () => {
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-[var(--af-text)] af-display flex items-center gap-2">
               <ToggleRight size={16} className="text-[var(--af-heading-primary)]" />
-              <span>Irrigation Pump Control</span>
+              <span>{t('admin.irrigationPumpControl', 'Irrigation Pump Control')}</span>
             </h2>
             <span
               className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
                 emergencyCutoff ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500'
               }`}
             >
-              {emergencyCutoff ? 'Emergency Cutoff Active' : 'Safety Interlock Armed'}
+              {emergencyCutoff
+                ? t('admin.emergencyCutoffActive', 'Emergency Cutoff Active')
+                : t('admin.safetyInterlockArmed', 'Safety Interlock Armed')}
             </span>
           </div>
           <p className="text-xs text-[var(--af-text-muted)]">

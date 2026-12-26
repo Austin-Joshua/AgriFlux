@@ -148,7 +148,8 @@
     "workspaceRestricted": "ಕಾರ್ಯಕ್ಷೇತ್ರ ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ",
     "workspaceReserved": "ಈ ಕಾರ್ಯಕ್ಷೇತ್ರವನ್ನು ಈ ಕೆಳಗಿನ ಖಾತೆಗಳಿಗಾಗಿ ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ:",
     "currentlyLoggedInAs": "ಖಾತೆಗಳು. ನೀವು ಪ್ರಸ್ತುತ ಲಾಗಿನ್ ಆಗಿರುವ ರೂಪ:",
-    "returnWorkspace": "ನನ್ನ ಕಾರ್ಯಕ್ಷೇತ್ರಕ್ಕೆ ಹಿಂತಿರುಗಿ"
+    "returnWorkspace": "ನನ್ನ ಕಾರ್ಯಕ್ಷೇತ್ರಕ್ಕೆ ಹಿಂತಿರುಗಿ",
+    "signedOutSuccess": "ಯಶಸ್ವಿಯಾಗಿ ಸೈನ್ ಔಟ್ ಆಗಿದೆ."
   },
   "common": {
     "loading": "ಲೋಡ್ ಆಗುತ್ತಿದೆ...",
@@ -246,7 +247,9 @@
     "sun": "ಭಾನು",
     "skipToContent": "ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ",
     "backToCitizenOne": "CitizenOne ಗೆ ಹಿಂತಿರುಗಿ",
-    "linkSent": "ಲಿಂಕ್ ಕಳುಹಿಸಲಾಗಿದೆ"
+    "linkSent": "ಲಿಂಕ್ ಕಳುಹಿಸಲಾಗಿದೆ",
+    "good": "ಉತ್ತಮ",
+    "search": "ಹುಡುಕಿ"
   },
   "settings": {
     "title": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
@@ -403,7 +406,9 @@
       "irrigation": "ನೀರಾವರಿ",
       "soil": "ಮಣ್ಣಿನ ಪರೀಕ್ಷೆ",
       "pests": "ಕೀಟ ನಿಯಂತ್ರಣ",
-      "climate": "ಹವಾಮಾನ ಅಪಾಯ"
+      "climate": "ಹವಾಮಾನ ಅಪಾಯ",
+      "fieldStatus": "ನನ್ನ ಹೊಲದಲ್ಲಿ ಏನಾಗುತ್ತಿದೆ?",
+      "weather": "ಇತ್ತೀಚಿನ ಹವಾಮಾನ ಮಾಹಿತಿ"
     },
     "responses": {
       "default": "ನಾನು ನಿಮ್ಮ AgriFlux AI ಸಹಾಯಕ! ಬೆಳೆ ಇಳುವರಿ, ನೀರಾವರಿ, ಮಣ್ಣಿನ ಆರೋಗ್ಯ, ಹವಾಮಾನ ಅಪಾಯ, ಕೀಟಗಳು, ಸಬ್ಸಿಡಿಗಳು ಅಥವಾ ಡ್ರೋನ್‌ಗಳ ಬಗ್ಗೆ ನನ್ನನ್ನು ಕೇಳಿ.",
@@ -687,7 +692,9 @@
     "advisorySentToast": "ಮೇಲ್ವಿಚಾರಣೆಯಲ್ಲಿರುವ ರೈತರಿಗೆ ಸಲಹೆ ಕಳುಹಿಸಲಾಗಿದೆ!",
     "advisoryPrefill": "{{farm}} ({{farmer}}) ಮಣ್ಣಿನ ವರದಿ: pH {{pH}}, N {{N}}, P {{P}}, K {{K}}, ಲವಣಾಂಶ {{salinity}} dS/m. ಶಿಫಾರಸು ಮಾಡಿದ ಕ್ರಮ: ",
     "visitsShort": "ಭೇಟಿಗಳು",
-    "demoNameHint": "ಡೆಮೊ ಖಾತೆ"
+    "demoNameHint": "ಡೆಮೊ ಖಾತೆ",
+    "consultationsSubtitle": "ರೋಗನಿರ್ಣಯ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ನಿರ್ವಹಣೆ, ವೇಳಾಪಟ್ಟಿ ಮತ್ತು ತಜ್ಞರ ವೀಡಿಯೊ ಸರದಿ",
+    "decisionReviewsSubtitle": "ಕೃಷಿ ಪರಿಶೀಲನೆ, ಶಿಫಾರಸು ಅನುಮೋದನೆ ಮತ್ತು ಬದಲಾಯಿಸಲಾಗದ ಆಡಿಟ್ ಗೇಟ್‌ಗಳು"
   },
   "admin": {
     "title": "ಅಡ್ಮಿನ್ ನಿಯಂತ್ರಣ ಫಲಕ",
@@ -813,7 +820,16 @@
     "hmacAuthority": "HMAC-SHA256 ಪ್ರಾಧಿಕಾರ",
     "latestHash": "ಇತ್ತೀಚಿನ ಹ್ಯಾಶ್",
     "viewTelemetry": "ಟೆಲಿಮೆಟ್ರಿ ವೀಕ್ಷಿಸಿ",
-    "removeUser": "ಬಳಕೆದಾರರನ್ನು ತೆಗೆದುಹಾಕಿ"
+    "removeUser": "ಬಳಕೆದಾರರನ್ನು ತೆಗೆದುಹಾಕಿ",
+    "activityPageTitle": "ಭದ್ರತಾ ಆಡಿಟ್ ಲಾಗ್‌ಗಳು",
+    "actuatorsPageTitle": "ಹಾರ್ಡ್‌ವೇರ್ ಆಕ್ಚುಯೇಟರ್ ನಿಯಂತ್ರಣಗಳು",
+    "blockchainPageTitle": "ಕ್ರಿಪ್ಟೋಗ್ರಾಫಿಕ್ ಆಡಿಟ್ ಲೆಡ್ಜರ್",
+    "roleUpdateFailed": "ಬಳಕೆದಾರ ಪಾತ್ರವನ್ನು ನವೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+    "systemPageTitle": "ಕ್ಲೌಡ್ & ಮೂಲಸೌಕರ್ಯ",
+    "usersPageTitle": "ಬಳಕೆದಾರ ಆಡಳಿತ",
+    "irrigationPumpControl": "ನೀರಾವರಿ ಪಂಪ್ ನಿಯಂತ್ರಣ",
+    "emergencyCutoffActive": "ತುರ್ತು ಕಟ್‌ಆಫ್ ಸಕ್ರಿಯ",
+    "safetyInterlockArmed": "ಸುರಕ್ಷತಾ ಇಂಟರ್‌ಲಾಕ್ ಸಕ್ರಿಯ"
   },
   "dashboard": {
     "title": "ಕೃಷಿ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
@@ -918,7 +934,9 @@
     "radarP": "P",
     "radarK": "K",
     "radarRain": "ಮಳೆ",
-    "radarTemp": "ತಾಪ"
+    "radarTemp": "ತಾಪ",
+    "predictButton": "ಇಳುವರಿ ಊಹಿಸಿ",
+    "predictionComplete": "ಇಳುವರಿ ಮುನ್ಸೂಚನೆ ನವೀಕರಿಸಲಾಗಿದೆ."
   },
   "irrigation": {
     "title": "ಸ್ಮಾರ್ಟ್ ನೀರಾವರಿ ಬುದ್ಧಿಮತ್ತೆ",
@@ -1050,7 +1068,8 @@
     "deltaVsBase": "ಮೂಲಕ್ಕಿಂತ ವ್ಯತ್ಯಾಸ",
     "comparisonTitle": "ಸನ್ನಿವೇಶ ಹೋಲಿಕೆ (kg)",
     "methodologyNote": "ಸಂವೇದನಾ ಸೂತ್ರ — ಯೋಜನೆಗಾಗಿ ಅಂದಾಜುಗಳು.",
-    "backendError": "ಬ್ಯಾಕೆಂಡ್ ಸಿಮ್ಯುಲೇಶನ್ ಸೇವೆ ಲಭ್ಯವಿಲ್ಲ (ಸೈನ್ ಇನ್ ಅಗತ್ಯ)."
+    "backendError": "ಬ್ಯಾಕೆಂಡ್ ಸಿಮ್ಯುಲೇಶನ್ ಸೇವೆ ಲಭ್ಯವಿಲ್ಲ (ಸೈನ್ ಇನ್ ಅಗತ್ಯ).",
+    "predictedImpact": "ಊಹಿಸಲಾದ ಪರಿಣಾಮ"
   },
   "switching": {
     "title": "AI ಬೆಳೆ ಬದಲಾವಣೆ ಸಲಹೆಗಾರ",
@@ -1133,7 +1152,8 @@
     "selectLanguage": "ಭಾಷೆ ಆಯ್ಕೆಮಾಡಿ",
     "toggleTheme": "ಥೀಮ್ ಬದಲಾಯಿಸಿ",
     "accountSettings": "ಬಳಕೆದಾರರ ಪ್ರೊಫೈಲ್ ಮತ್ತು ಖಾತೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
-    "changeLanguage": "ಭಾಷೆಯನ್ನು ಬದಲಾಯಿಸಿ"
+    "changeLanguage": "ಭಾಷೆಯನ್ನು ಬದಲಾಯಿಸಿ",
+    "exploreTools": "ಪರಿಕರಗಳನ್ನು ನೋಡಿ"
   },
   "cropHealthMonitor": {
     "title": "ಉಪಗ್ರಹ ಬೆಳೆ ಆರೋಗ್ಯ",
@@ -1193,7 +1213,9 @@
     "vigor": "ಆರೋಗ್ಯ",
     "emptyTitle": "ಇನ್ನೂ ಉಪಗ್ರಹ NDVI ವೀಕ್ಷಣೆಗಳಿಲ್ಲ",
     "emptyDesc": "ಮೇಲಿನ ಹುಡುಕಾಟ ನಿಜವಾದ ಉಪಗ್ರಹ ದೃಶ್ಯಗಳನ್ನು ತೋರಿಸುತ್ತದೆ. ಸಂಪೂರ್ಣ ಪ್ರಕ್ರಿಯೆಯ ನಂತರವೇ ಮೌಲ್ಯಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.",
-    "levelLabel": "ಸಂಸ್ಕರಿಸಲಾಗಿದೆ"
+    "levelLabel": "ಸಂಸ್ಕರಿಸಲಾಗಿದೆ",
+    "processNdvi": "ಹೊಲ NDVI ಲೆಕ್ಕಹಾಕಿ",
+    "processingNdvi": "NDVI ಸಂಸ್ಕರಿಸಲಾಗುತ್ತಿದೆ…"
   },
   "notFound": {
     "title": "ಪುಟ ಕಂಡುಬಂದಿಲ್ಲ",
@@ -1202,7 +1224,8 @@
     "dashboard": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
     "marketplace": "ಮಾರುಕಟ್ಟೆ",
     "soilAdvisor": "ಮಣ್ಣಿನ ಸಲಹೆಗಾರ",
-    "cropHealth": "ಬೆಳೆ ಆರೋಗ್ಯ"
+    "cropHealth": "ಬೆಳೆ ಆರೋಗ್ಯ",
+    "market": "ಲೈವ್ ಮಾರುಕಟ್ಟೆ"
   },
   "onboarding": {
     "title": "ಬಹುತೇಕ ಮುಗಿದಿದೆ",
@@ -1673,7 +1696,8 @@
       "reports": "ಸಲಹಾ ವರದಿಗಳು",
       "schemes": "ಸರ್ಕಾರಿ ಯೋಜನೆಗಳು",
       "devices": "IoT ಸಾಧನಗಳು"
-    }
+    },
+    "clear": "ಹುಡುಕಾಟ ತೆರವುಗೊಳಿಸಿ"
   },
   "dashboardPage": {
     "welcome": "ಮರಳಿ ಸ್ವಾಗತ",
@@ -2073,7 +2097,17 @@
     "kpiRisksAssessedDesc": "ಲಭ್ಯವಿರುವ ನೈಜ ಪುರಾವೆ ಆಧಾರಿತ",
     "kpiDatasetsReady": "ಡೇಟಾಸೆಟ್ ಸಿದ್ಧತೆ",
     "weatherCacheStatus": "ಹವಾಮಾನ ಕ್ಯಾಶ್ {{cached}}/{{total}}",
-    "sourceGates": "ಮೂಲ ಸಿದ್ಧತೆ ಗೇಟ್‌ಗಳು"
+    "sourceGates": "ಮೂಲ ಸಿದ್ಧತೆ ಗೇಟ್‌ಗಳು",
+    "kpiDataNeeded": "ಡೇಟಾ ಅಗತ್ಯವಿದೆ",
+    "kpiFieldChecks": "ಹೊಲ ತಪಾಸಣೆಗಳು",
+    "kpiFieldChecksDesc": "ಸಕ್ರಿಯ ಬೆಳೆ & ಹವಾಮಾನ ತಪಾಸಣೆಗಳು",
+    "kpiSatObs": "ಉಪಗ್ರಹ ಚಿತ್ರಗಳು",
+    "kpiSatObsDesc": "ಉಳಿಸಿದ ಹೊಲ ಸಸ್ಯವರ್ಗ ಸ್ಕ್ಯಾನ್‌ಗಳು",
+    "sourceGatesFarmer": "ಹೊಲ ಅಥವಾ ಚಿತ್ರ ಡೇಟಾಗೆ ಕಾಯುತ್ತಿರುವ ತಪಾಸಣೆಗಳು",
+    "statusCollecting": "ಇತಿಹಾಸ ಸಂಗ್ರಹಿಸಲಾಗುತ್ತಿದೆ",
+    "statusNeedsData": "ಹೊಲ ಡೇಟಾ ಅಗತ್ಯವಿದೆ",
+    "statusAvailable": "ಲಭ್ಯವಿದೆ",
+    "seasonalCalibrating": "ಹೆಚ್ಚಿನ ಹೊಲ ಮತ್ತು ಐತಿಹಾಸಿಕ ದಾಖಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿದಂತೆ ಋತುಮಾನ ಮುನ್ಸೂಚನೆಯನ್ನು ಸುಧಾರಿಸಲಾಗುತ್ತಿದೆ."
   },
   "diseasePage": {
     "title": "ಬೆಳೆ ರೋಗ ನಿರ್ಣಯ",
