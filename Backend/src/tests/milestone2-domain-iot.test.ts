@@ -228,8 +228,25 @@ export async function runMilestone2DomainIoTTests(): Promise<
       false
     );
     assert.strictEqual(
-      await canUserAccessField({ id: 'admin-1', role: 'admin' }, 'field-other-tenant'),
+      await canUserAccessField(
+        { id: 'admin-1', email: 'austinjoshuamj@gmail.com', role: 'admin', isDemo: false },
+        'field-other-tenant'
+      ),
       true
+    );
+    assert.strictEqual(
+      await canUserAccessField(
+        { id: 'admin-2', email: 'not-owner@example.com', role: 'admin', isDemo: false },
+        'field-other-tenant'
+      ),
+      false
+    );
+    assert.strictEqual(
+      await canUserAccessField(
+        { id: 'admin-3', email: 'austinjoshuamj@gmail.com', role: 'admin', isDemo: true },
+        'field-other-tenant'
+      ),
+      false
     );
     results.push({
       name: 'WebSocket Room Auth: Denies anonymous and unauthorized cross-field room subscriptions',

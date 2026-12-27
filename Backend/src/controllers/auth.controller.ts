@@ -37,10 +37,9 @@ const setAuthCookie = (res: Response, token: string) => {
 const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 const generateOneTimeCode = (): string => {
-  const bytes = crypto.randomBytes(8);
   let raw = '';
   for (let i = 0; i < 8; i++) {
-    raw += RECOVERY_ALPHABET[bytes[i] % RECOVERY_ALPHABET.length];
+    raw += RECOVERY_ALPHABET[crypto.randomInt(0, RECOVERY_ALPHABET.length)];
   }
   return `${raw.slice(0, 4)}-${raw.slice(4)}`;
 };
@@ -933,54 +932,70 @@ export const updateProfile = async (req: Request, res: Response) => {
     const errors: Record<string, string> = {};
 
     if (body.name !== undefined) {
-      const name = String(body.name).trim();
-      if (name.length < 2 || name.length > 100) {
-        errors.name = 'Full name must be between 2 and 100 characters.';
+      if (typeof body.name !== 'string') {
+        errors.name = 'Full name must be a string.';
       } else {
-        targetUser.name = name;
+        const name = body.name.trim();
+        if (name.length < 2 || name.length > 100) {
+          errors.name = 'Full name must be between 2 and 100 characters.';
+        } else {
+          targetUser.name = name;
+        }
       }
     }
 
     if (body.phone !== undefined) {
-      const rawPhone = String(body.phone).trim();
-      if (rawPhone === '') {
-        targetUser.phone = '';
+      if (typeof body.phone !== 'string') {
+        errors.phone = 'Mobile number must be a string.';
       } else {
-        const cleanPhone = normalizePhone(rawPhone);
-        if (!/^\d{10}$/.test(cleanPhone)) {
-          errors.phone = 'Please enter a valid 10-digit mobile number.';
-        } else if (cleanPhone !== normalizePhone(targetUser.phone || '')) {
-          const existing = await User.findOne({
-            phone: cleanPhone,
-            _id: { $ne: targetUser._id },
-          }).lean();
-          if (existing) {
-            return res.status(409).json({
-              success: false,
-              field: 'phone',
-              message: 'This mobile number is already registered to another account.',
-            });
+        const rawPhone = body.phone.trim();
+        if (rawPhone === '') {
+          targetUser.phone = '';
+        } else {
+          const cleanPhone = normalizePhone(rawPhone);
+          if (!/^\d{10}$/.test(cleanPhone)) {
+            errors.phone = 'Please enter a valid 10-digit mobile number.';
+          } else if (cleanPhone !== normalizePhone(targetUser.phone || '')) {
+            const existing = await User.findOne({
+              phone: { $eq: cleanPhone },
+              _id: { $ne: targetUser._id },
+            }).lean();
+            if (existing) {
+              return res.status(409).json({
+                success: false,
+                field: 'phone',
+                message: 'This mobile number is already registered to another account.',
+              });
+            }
+            targetUser.phone = cleanPhone;
           }
-          targetUser.phone = cleanPhone;
         }
       }
     }
 
     if (body.farmName !== undefined) {
-      const farmName = String(body.farmName).trim();
-      if (farmName.length > 150) {
-        errors.farmName = 'Farm name must be 150 characters or fewer.';
+      if (typeof body.farmName !== 'string') {
+        errors.farmName = 'Farm name must be a string.';
       } else {
-        targetUser.farmName = farmName;
+        const farmName = body.farmName.trim();
+        if (farmName.length > 150) {
+          errors.farmName = 'Farm name must be 150 characters or fewer.';
+        } else {
+          targetUser.farmName = farmName;
+        }
       }
     }
 
     if (body.location !== undefined) {
-      const location = String(body.location).trim();
-      if (location.length > 200) {
-        errors.location = 'Location must be 200 characters or fewer.';
+      if (typeof body.location !== 'string') {
+        errors.location = 'Location must be a string.';
       } else {
-        targetUser.location = location;
+        const location = body.location.trim();
+        if (location.length > 200) {
+          errors.location = 'Location must be 200 characters or fewer.';
+        } else {
+          targetUser.location = location;
+        }
       }
     }
 
@@ -992,7 +1007,8 @@ export const updateProfile = async (req: Request, res: Response) => {
     if (body.preferences && typeof body.preferences === 'object') {
       const p = body.preferences;
       if (p.preferredLanguage !== undefined) {
-        const lang = String(p.preferredLanguage).toLowerCase();
+        const lang =
+          typeof p.preferredLanguage === 'string' ? p.preferredLanguage.toLowerCase() : '';
         if (!SUPPORTED_PREF_LANGS.has(lang)) {
           errors.preferredLanguage = 'Unsupported language code.';
         } else {
@@ -1000,7 +1016,7 @@ export const updateProfile = async (req: Request, res: Response) => {
         }
       }
       if (p.theme !== undefined) {
-        const theme = String(p.theme).toLowerCase();
+        const theme = typeof p.theme === 'string' ? p.theme.toLowerCase() : '';
         if (!SUPPORTED_THEMES.has(theme)) {
           errors.theme = 'Theme must be light or dark.';
         } else {
@@ -1008,7 +1024,7 @@ export const updateProfile = async (req: Request, res: Response) => {
         }
       }
       if (p.density !== undefined) {
-        const density = String(p.density).toLowerCase();
+        const density = typeof p.density === 'string' ? p.density.toLowerCase() : '';
         if (!SUPPORTED_DENSITIES.has(density)) {
           errors.density = 'Density must be compact, default, or comfortable.';
         } else {
@@ -1016,10 +1032,18 @@ export const updateProfile = async (req: Request, res: Response) => {
         }
       }
       if (p.cropTypes !== undefined) {
-        nextPrefs.cropTypes = String(p.cropTypes).trim().slice(0, 200);
+        if (typeof p.cropTypes !== 'string') {
+          errors.cropTypes = 'Crop types must be a string.';
+        } else {
+          nextPrefs.cropTypes = p.cropTypes.trim().slice(0, 200);
+        }
       }
       if (p.soilType !== undefined) {
-        nextPrefs.soilType = String(p.soilType).trim().slice(0, 80);
+        if (typeof p.soilType !== 'string') {
+          errors.soilType = 'Soil type must be a string.';
+        } else {
+          nextPrefs.soilType = p.soilType.trim().slice(0, 80);
+        }
       }
       if (p.farmSize !== undefined) {
         if (p.farmSize === '' || p.farmSize === null) {
@@ -1283,9 +1307,16 @@ export const issueAdminResetCode = async (req: Request, res: Response) => {
       });
     }
 
-    const { userId } = req.params;
+    const rawUserId = req.params.userId;
+    if (typeof rawUserId !== 'string' || !rawUserId.trim()) {
+      return res.status(400).json({ success: false, message: 'Valid userId is required.' });
+    }
+    const cleanUserId = rawUserId.trim();
     const targetUser = await User.findOne({
-      $or: [{ id: userId }, ...(mongoose.isValidObjectId(userId) ? [{ _id: userId }] : [])],
+      $or: [
+        { id: { $eq: cleanUserId } },
+        ...(mongoose.isValidObjectId(cleanUserId) ? [{ _id: { $eq: cleanUserId } }] : []),
+      ],
     });
     if (!targetUser) {
       return res.status(404).json({ success: false, message: 'User not found.' });
@@ -1344,25 +1375,27 @@ export const resetPasswordWithCode = async (req: Request, res: Response) => {
     }
 
     const { identifier, code, newPassword } = req.body || {};
-    if (!identifier || !code || !newPassword) {
+    if (
+      typeof identifier !== 'string' ||
+      typeof code !== 'string' ||
+      typeof newPassword !== 'string' ||
+      !identifier.trim() ||
+      !code.trim() ||
+      !newPassword
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Email or phone number, recovery code, and new password are required.',
       });
     }
-    if (
-      typeof newPassword !== 'string' ||
-      newPassword.length < 8 ||
-      !/[A-Za-z]/.test(newPassword) ||
-      !/\d/.test(newPassword)
-    ) {
+    if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
       return res.status(400).json({
         success: false,
         message: 'New password must be at least 8 characters and include both letters and numbers.',
       });
     }
 
-    const rawId = String(identifier).trim();
+    const rawId = identifier.trim();
     const cleanEmail = rawId.toLowerCase();
     const cleanPhone = normalizePhone(rawId);
     const resetAccountKey = cleanEmail || cleanPhone || rawId;
@@ -1384,13 +1417,13 @@ export const resetPasswordWithCode = async (req: Request, res: Response) => {
       });
     };
 
-    const candidateHash = hashRecoveryCode(normalizeRecoveryCode(String(code)));
+    const candidateHash = hashRecoveryCode(normalizeRecoveryCode(code));
 
     const user: any = await User.findOne({
       $or: [
-        { email: cleanEmail },
-        ...(cleanPhone ? [{ phone: cleanPhone }] : []),
-        { phone: rawId },
+        { email: { $eq: cleanEmail } },
+        ...(cleanPhone ? [{ phone: { $eq: cleanPhone } }] : []),
+        { phone: { $eq: rawId } },
       ],
     }).select('+recoveryCodeHashes +adminResetCodeHash +adminResetCodeExpiresAt');
 

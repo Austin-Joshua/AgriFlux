@@ -27,7 +27,15 @@ export const getIntelligenceOverview = async (req: Request, res: Response) => {
     const user = (req as any).user;
     const fieldId = typeof req.query.fieldId === 'string' ? req.query.fieldId : undefined;
     if (fieldId) {
-      const allowed = await canUserAccessField({ id: String(user.id), role: user.role }, fieldId);
+      const allowed = await canUserAccessField(
+        {
+          id: String(user.id),
+          email: user.email,
+          role: user.role,
+          isDemo: Boolean(user.isDemo),
+        },
+        fieldId
+      );
       if (!allowed) {
         return res.status(403).json({ success: false, message: 'Forbidden: field access denied.' });
       }
@@ -68,7 +76,15 @@ export const evaluateAndPersistRisks = async (req: Request, res: Response) => {
     const user = (req as any).user;
     const fieldId = typeof req.body?.fieldId === 'string' ? req.body.fieldId : undefined;
     if (fieldId) {
-      const allowed = await canUserAccessField({ id: String(user.id), role: user.role }, fieldId);
+      const allowed = await canUserAccessField(
+        {
+          id: String(user.id),
+          email: user.email,
+          role: user.role,
+          isDemo: Boolean(user.isDemo),
+        },
+        fieldId
+      );
       if (!allowed) {
         return res.status(403).json({ success: false, message: 'Forbidden: field access denied.' });
       }

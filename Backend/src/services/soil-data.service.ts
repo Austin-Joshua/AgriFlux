@@ -85,13 +85,26 @@ export class SoilDataService {
    */
   static async ingestSoilRecord(payload: SoilIngestPayload) {
     // Range validation
-    if (payload.ph < 3.5 || payload.ph > 10.5) {
+    if (
+      !Number.isFinite(payload.latitude) ||
+      payload.latitude < -90 ||
+      payload.latitude > 90 ||
+      !Number.isFinite(payload.longitude) ||
+      payload.longitude < -180 ||
+      payload.longitude > 180
+    ) {
+      throw new Error('Latitude must be in [-90, 90] and longitude must be in [-180, 180].');
+    }
+
+    if (!Number.isFinite(payload.ph) || payload.ph < 3.5 || payload.ph > 10.5) {
       throw new Error(`Soil pH value ${payload.ph} out of physical range [3.5, 10.5].`);
     }
 
     if (
       payload.electricalConductivityDsm !== undefined &&
-      (payload.electricalConductivityDsm < 0 || payload.electricalConductivityDsm > 15)
+      (!Number.isFinite(payload.electricalConductivityDsm) ||
+        payload.electricalConductivityDsm < 0 ||
+        payload.electricalConductivityDsm > 15)
     ) {
       throw new Error(
         `Electrical conductivity ${payload.electricalConductivityDsm} dS/m out of range [0, 15].`
@@ -100,7 +113,9 @@ export class SoilDataService {
 
     if (
       payload.organicCarbonPct !== undefined &&
-      (payload.organicCarbonPct < 0.01 || payload.organicCarbonPct > 8.0)
+      (!Number.isFinite(payload.organicCarbonPct) ||
+        payload.organicCarbonPct < 0.01 ||
+        payload.organicCarbonPct > 8.0)
     ) {
       throw new Error(`Organic Carbon ${payload.organicCarbonPct}% out of range [0.01, 8.0].`);
     }
@@ -116,6 +131,11 @@ export class SoilDataService {
     }
 
     const sampleDate = new Date(payload.sampleDate);
+    if (Number.isNaN(sampleDate.getTime())) {
+      throw new Error('Invalid sampleDate provided.');
+    }
+    const lat = Number(payload.latitude);
+    const lon = Number(payload.longitude);
     const record = {
       regionName: payload.regionName || 'Thanjavur, Tamil Nadu',
       coordinates: {
@@ -164,10 +184,10 @@ export class SoilDataService {
     if (isConnected) {
       await SoilObservation.findOneAndUpdate(
         {
-          'coordinates.latitude': payload.latitude,
-          'coordinates.longitude': payload.longitude,
-          sampleDate,
-          'samplingDepthCm.bottom': record.samplingDepthCm.bottom,
+          'coordinates.latitude': { $eq: lat },
+          'coordinates.longitude': { $eq: lon },
+          sampleDate: { $eq: sampleDate },
+          'samplingDepthCm.bottom': { $eq: Number(record.samplingDepthCm.bottom) },
         },
         { $set: record },
         { upsert: true, returnDocument: 'after' }

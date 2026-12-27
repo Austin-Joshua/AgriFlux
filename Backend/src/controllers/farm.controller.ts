@@ -620,7 +620,7 @@ export const registerDevice = async (req: Request, res: Response) => {
       return res.status(403).json({ success: false, message: 'Forbidden: farm access denied.' });
     }
 
-    const field = await Field.findOne({ _id: fieldId, farmId: farm._id });
+    const field = await Field.findOne({ _id: { $eq: String(fieldId) }, farmId: { $eq: farm._id } });
     if (!field) {
       return res.status(404).json({
         success: false,

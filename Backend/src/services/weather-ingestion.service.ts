@@ -364,14 +364,22 @@ export class WeatherIngestionService {
     endDate?: string;
     limit?: number;
   }) {
-    const granularity = params.granularity || 'daily';
+    const granularity = params.granularity === 'hourly' ? 'hourly' : 'daily';
     const limit = Math.min(1000, Math.max(1, Number(params.limit) || 100));
 
-    const filter: Record<string, any> = { granularity };
-    if (params.startDate || params.endDate) {
+    const filter: Record<string, any> = { granularity: { $eq: granularity } };
+    const startStr =
+      typeof params.startDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(params.startDate)
+        ? params.startDate
+        : undefined;
+    const endStr =
+      typeof params.endDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(params.endDate)
+        ? params.endDate
+        : undefined;
+    if (startStr || endStr) {
       filter.dateStr = {};
-      if (params.startDate) filter.dateStr.$gte = params.startDate;
-      if (params.endDate) filter.dateStr.$lte = params.endDate;
+      if (startStr) filter.dateStr.$gte = startStr;
+      if (endStr) filter.dateStr.$lte = endStr;
     }
 
     const isConnected = isDBConnected || mongoose.connection.readyState === 1;

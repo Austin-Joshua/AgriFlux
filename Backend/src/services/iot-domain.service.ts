@@ -7,6 +7,7 @@ import User from '../../../Database/Models/User';
 import IoTReading from '../../../Database/Models/IoTReading';
 import IoTAggregate, { AggregateGranularity } from '../../../Database/Models/IoTAggregate';
 import { isDBConnected } from '../config/db';
+import { isRealAdmin } from '../middleware/auth';
 
 export const IOT_RAW_RETENTION_DAYS = Math.max(
   1,
@@ -148,7 +149,7 @@ export async function canUserAccessField(
 ): Promise<boolean> {
   if (!user?.id) return false;
   const callerIsDemo = Boolean(user.isDemo);
-  if (user.role === 'admin' && !callerIsDemo) return true;
+  if (isRealAdmin(user)) return true;
   if (!fieldIdentifier || !/^[a-zA-Z0-9_-]{1,64}$/.test(fieldIdentifier)) return false;
 
   if (!isDBConnected && mongoose.connection.readyState !== 1 && Field.db?.readyState !== 1) {

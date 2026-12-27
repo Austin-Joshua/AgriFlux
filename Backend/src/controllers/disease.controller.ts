@@ -136,7 +136,12 @@ export const predictDisease = async (req: Request, res: Response) => {
     if (fieldId !== undefined && fieldId !== null && String(fieldId).trim() !== '') {
       const candidateFieldId = String(fieldId).trim();
       const allowed = await canUserAccessField(
-        { id: String(user.id), role: user.role },
+        {
+          id: String(user.id),
+          email: user.email,
+          role: user.role,
+          isDemo: Boolean(user.isDemo),
+        },
         candidateFieldId
       );
       if (!allowed) {

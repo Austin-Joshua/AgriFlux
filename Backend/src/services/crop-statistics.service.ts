@@ -32,6 +32,16 @@ export interface APYIngestionSummary {
 // In-memory cache for development / demo mode when MongoDB is offline
 const memoryAPYRecords: Map<string, CropStatisticRecord> = new Map();
 
+const stripHtmlTags = (input: string): string => {
+  let prev = input;
+  let next = prev.replace(/<[^>]*>/g, '');
+  while (next !== prev) {
+    prev = next;
+    next = prev.replace(/<[^>]*>/g, '');
+  }
+  return next.replace(/[<>]/g, '').trim();
+};
+
 export class CropStatisticsService {
   /**
    * Parses an official Directorate of Economics & Statistics (DES) APY export file.
@@ -63,8 +73,8 @@ export class CropStatisticsService {
       let cellMatch: RegExpExecArray | null;
 
       while ((cellMatch = cellRegex.exec(rowHtml)) !== null) {
-        // Strip HTML tags and trim
-        const cleanText = cellMatch[1].replace(/<[^>]+>/g, '').trim();
+        // Strip HTML tags safely in a loop so nested fragments cannot survive
+        const cleanText = stripHtmlTags(cellMatch[1]);
         if (cleanText) cells.push(cleanText);
       }
 
@@ -159,8 +169,8 @@ export class CropStatisticsService {
         district: new RegExp(`^${escapeRegExp(targetDistrict)}$`, 'i'),
         crop: new RegExp(`^${escapeRegExp(targetCrop)}$`, 'i'),
       };
-      if (filter.agriculturalYear) {
-        query.agriculturalYear = filter.agriculturalYear;
+      if (typeof filter.agriculturalYear === 'string' && filter.agriculturalYear.trim()) {
+        query.agriculturalYear = { $eq: filter.agriculturalYear.trim() };
       }
 
       const results = await CropProductionStatistic.find(query)

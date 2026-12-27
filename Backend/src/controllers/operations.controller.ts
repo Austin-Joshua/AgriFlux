@@ -108,7 +108,12 @@ export const createCycle = async (req: Request, res: Response) => {
         .json({ success: false, message: 'Valid fieldId and crop are required.' });
     }
     const allowed = await canUserAccessField(
-      { id: String(user.id), role: user.role },
+      {
+        id: String(user.id),
+        email: user.email,
+        role: user.role,
+        isDemo: Boolean(user.isDemo),
+      },
       String(fieldId)
     );
     if (!allowed) {
@@ -345,7 +350,12 @@ export const createActivity = async (req: Request, res: Response) => {
     }
 
     const allowed = await canUserAccessField(
-      { id: String(user.id), role: user.role },
+      {
+        id: String(user.id),
+        email: user.email,
+        role: user.role,
+        isDemo: Boolean(user.isDemo),
+      },
       String(fieldId)
     );
     if (!allowed) {

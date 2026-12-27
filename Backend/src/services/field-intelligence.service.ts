@@ -41,7 +41,7 @@ export interface FieldContextInput {
 }
 
 // In-memory cache for demo mode
-const memoryRecommendations: Record<string, any> = {};
+const memoryRecommendations = new Map<string, any>();
 
 export class FieldIntelligenceService {
   /**
@@ -171,8 +171,8 @@ export class FieldIntelligenceService {
       if (isDBConnected) {
         try {
           const activeRec = await FieldRecommendation.findOne({
-            userId,
-            fieldId,
+            userId: { $eq: userId },
+            fieldId: { $eq: fieldId },
             createdAt: { $gte: new Date(now - 30 * 60 * 1000) },
           }).sort({ createdAt: -1 });
           if (activeRec) return activeRec;
@@ -181,7 +181,7 @@ export class FieldIntelligenceService {
         }
       }
 
-      const activeMem = Object.values(memoryRecommendations)
+      const activeMem = Array.from(memoryRecommendations.values())
         .filter(
           (r) =>
             r.userId === userId &&
@@ -570,7 +570,7 @@ export class FieldIntelligenceService {
           throw dbErr;
         }
       }
-      memoryRecommendations[recommendationId] = insufficientResult;
+      memoryRecommendations.set(recommendationId, insufficientResult);
       return insufficientResult;
     }
 
@@ -908,7 +908,7 @@ export class FieldIntelligenceService {
       }
     }
 
-    memoryRecommendations[recommendationId] = result;
+    memoryRecommendations.set(recommendationId, result);
 
     return result;
   }
@@ -1332,7 +1332,9 @@ export class FieldIntelligenceService {
 
     if (isDBConnected) {
       try {
-        const existing = await FieldRecommendation.findOne({ recommendationId });
+        const existing = await FieldRecommendation.findOne({
+          recommendationId: { $eq: recommendationId },
+        });
         if (existing) {
           // Verify ownership: Farmer must own the recommendation, unless it's demo data
           if (
@@ -1389,7 +1391,7 @@ export class FieldIntelligenceService {
       }
     }
 
-    if (memoryRecommendations[recommendationId]) {
+    if (memoryRecommendations.has(recommendationId)) {
       if (env.NODE_ENV === 'production') {
         const dbErr: any = new Error(
           'Service Unavailable: Database connection required to record farmer action in production. Please retry.'
@@ -1398,7 +1400,7 @@ export class FieldIntelligenceService {
         throw dbErr;
       }
 
-      const memRec = memoryRecommendations[recommendationId];
+      const memRec = memoryRecommendations.get(recommendationId);
       if (
         memRec.userId &&
         memRec.userId.toString() !== userId.toString() &&
@@ -1459,13 +1461,15 @@ export class FieldIntelligenceService {
     let rec: any = null;
     if (isDBConnected) {
       try {
-        rec = await FieldRecommendation.findOne({ recommendationId });
+        rec = await FieldRecommendation.findOne({
+          recommendationId: { $eq: recommendationId },
+        });
       } catch {
         rec = null;
       }
     }
-    if (!rec && memoryRecommendations[recommendationId]) {
-      rec = memoryRecommendations[recommendationId];
+    if (!rec && memoryRecommendations.has(recommendationId)) {
+      rec = memoryRecommendations.get(recommendationId);
     }
 
     if (!rec) {
@@ -1619,8 +1623,9 @@ export class FieldIntelligenceService {
       throw dbErr;
     }
 
-    if (memoryRecommendations[recommendationId]) {
-      memoryRecommendations[recommendationId].followUpEvaluation = evaluation;
+    const memFollowUp = memoryRecommendations.get(recommendationId);
+    if (memFollowUp) {
+      memFollowUp.followUpEvaluation = evaluation;
     }
 
     try {
@@ -1670,7 +1675,7 @@ export class FieldIntelligenceService {
     }
 
     if (recs.length === 0) {
-      recs = Object.values(memoryRecommendations)
+      recs = Array.from(memoryRecommendations.values())
         .filter((r) => {
           const ownerAllowed =
             allowedFarmerIds !== undefined
@@ -1806,7 +1811,9 @@ export class FieldIntelligenceService {
 
     if (isDBConnected) {
       try {
-        const existing = await FieldRecommendation.findOne({ recommendationId });
+        const existing = await FieldRecommendation.findOne({
+          recommendationId: { $eq: recommendationId },
+        });
         if (existing) {
           if (
             allowedFarmerIds !== undefined &&
@@ -1863,7 +1870,7 @@ export class FieldIntelligenceService {
       }
     }
 
-    if (memoryRecommendations[recommendationId]) {
+    if (memoryRecommendations.has(recommendationId)) {
       if (env.NODE_ENV === 'production') {
         const dbErr: any = new Error(
           'Service Unavailable: Database connection required to record specialist review in production. Please retry.'
@@ -1872,7 +1879,7 @@ export class FieldIntelligenceService {
         throw dbErr;
       }
 
-      const memRec = memoryRecommendations[recommendationId];
+      const memRec = memoryRecommendations.get(recommendationId);
       if (allowedFarmerIds !== undefined && !allowedFarmerIds.includes(String(memRec.userId))) {
         const forbiddenErr: any = new Error(
           'Forbidden: you can only review recommendations for farmers assigned to you.'
@@ -1944,7 +1951,7 @@ export class FieldIntelligenceService {
       }
     }
 
-    return Object.values(memoryRecommendations)
+    return Array.from(memoryRecommendations.values())
       .filter((r) => {
         const ownerAllowed =
           allowedFarmerIds === undefined || allowedFarmerIds.includes(String(r.userId));
@@ -1964,7 +1971,10 @@ export class FieldIntelligenceService {
   static async getHistory(userId: string, farmId = 'farm-01', limit = 10) {
     if (isDBConnected) {
       try {
-        const records = await FieldRecommendation.find({ userId, farmId })
+        const records = await FieldRecommendation.find({
+          userId: { $eq: userId },
+          farmId: { $eq: farmId },
+        })
           .sort({ createdAt: -1 })
           .limit(limit);
         if (records.length > 0) return records;
@@ -1973,7 +1983,7 @@ export class FieldIntelligenceService {
       }
     }
 
-    const memoryList = Object.values(memoryRecommendations)
+    const memoryList = Array.from(memoryRecommendations.values())
       .filter((r) => r.userId === userId && (!farmId || r.farmId === farmId))
       .slice(0, limit);
 

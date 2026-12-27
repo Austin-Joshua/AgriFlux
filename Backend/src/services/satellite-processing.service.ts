@@ -199,8 +199,21 @@ export class SatelliteProcessingService {
     );
 
     const acquisitionDate = new Date(payload.acquisitionDate);
-    const latitude = payload.latitude || 10.790861;
-    const longitude = payload.longitude || 79.098145;
+    if (Number.isNaN(acquisitionDate.getTime())) {
+      throw new Error('Invalid acquisitionDate provided.');
+    }
+    const latitude = Number(payload.latitude ?? 10.790861);
+    const longitude = Number(payload.longitude ?? 79.098145);
+    if (
+      !Number.isFinite(latitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      !Number.isFinite(longitude) ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      throw new Error('Coordinates must be valid finite latitude/longitude values.');
+    }
 
     const record = {
       regionName: payload.regionName?.trim() || 'Unknown Location',
@@ -237,9 +250,9 @@ export class SatelliteProcessingService {
     if (isDBConnected) {
       await SatelliteObservation.findOneAndUpdate(
         {
-          'coordinates.latitude': latitude,
-          'coordinates.longitude': longitude,
-          acquisitionDate,
+          'coordinates.latitude': { $eq: latitude },
+          'coordinates.longitude': { $eq: longitude },
+          acquisitionDate: { $eq: acquisitionDate },
         },
         { $set: record },
         { upsert: true, new: true }

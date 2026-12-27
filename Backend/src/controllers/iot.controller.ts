@@ -889,7 +889,9 @@ export const acknowledgeActuator = async (req: Request, res: Response) => {
     let persistedDoc: any = null;
     if (isDBConnected || mongoose.connection.readyState === 1) {
       try {
-        persistedDoc = await ActuatorCommandModel.findOne({ commandId });
+        persistedDoc = await ActuatorCommandModel.findOne({
+          commandId: { $eq: String(commandId) },
+        });
       } catch {
         persistedDoc = null;
       }

@@ -21,6 +21,7 @@ import { getUserConsultations } from '../controllers/consultation.controller';
 import { login, register } from '../controllers/auth.controller';
 import blockchainRoutes from '../routes/blockchain.routes';
 import iotRoutes from '../routes/iot.routes';
+import environmentalRoutes from '../routes/environmental-data.routes';
 
 const createServer = async (app: express.Express) =>
   new Promise<{ server: http.Server; base: string }>((resolve) => {
@@ -371,6 +372,145 @@ export async function runAuditSecuritySuite47Tests(): Promise<
   } catch (e: any) {
     results.push({
       name: 'Sec47 5: Zero empty Bearer headers remain in Frontend/src/ (uses getOptionalAuthHeaders)',
+      passed: false,
+      error: e.message,
+    });
+  }
+
+  // 6. Environmental ingestion lockdown, Data/ realpath boundary, Map memory store, auth RNG & string guards
+  try {
+    const farmerToken = jwt.sign(
+      { id: '507f1f77bcf86cd799439011', role: 'farmer', email: 'real-farmer@example.com', tv: 0 },
+      env.JWT_SECRET
+    );
+    const ownerAdminToken = jwt.sign(
+      { id: '507f1f77bcf86cd799439012', role: 'admin', email: OWNER_ADMIN_EMAIL, tv: 0 },
+      env.JWT_SECRET
+    );
+    const origFindById = (User as any).findById;
+    (User as any).findById = (id: string) => ({
+      select: () => ({
+        lean: async () => ({
+          _id: id,
+          id,
+          role: id === '507f1f77bcf86cd799439012' ? 'admin' : 'farmer',
+          email: id === '507f1f77bcf86cd799439012' ? OWNER_ADMIN_EMAIL : 'real-farmer@example.com',
+          isDemo: false,
+          tokenVersion: 0,
+        }),
+      }),
+    });
+
+    const app = express();
+    app.use(express.json());
+    app.use('/api/environmental', environmentalRoutes);
+    const { server, base } = await createServer(app);
+    try {
+      // Farmer must be blocked from shared soil ingestion (403)
+      const rFarmerSoil = await fetch(`${base}/api/environmental/soil/ingest`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${farmerToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          latitude: 10.79,
+          longitude: 79.1,
+          ph: 6.5,
+          sampleDate: '2026-01-01',
+        }),
+      });
+      assert.strictEqual(rFarmerSoil.status, 403);
+
+      // Owner admin with invalid bounds must get 400
+      const rBadBounds = await fetch(`${base}/api/environmental/soil/ingest`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${ownerAdminToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          latitude: 999,
+          longitude: 79.1,
+          ph: 6.5,
+          sampleDate: '2026-01-01',
+        }),
+      });
+      assert.strictEqual(rBadBounds.status, 400);
+
+      // Crop stats & weather ingest must reject files outside Data/ (e.g. Backend/package.json) and non-string filePath
+      for (const ep of [
+        '/api/environmental/crop-statistics/ingest',
+        '/api/environmental/ingest/weather',
+      ]) {
+        const rOutsideData = await fetch(`${base}${ep}`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${ownerAdminToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ filePath: path.resolve(__dirname, '../../package.json') }),
+        });
+        assert.strictEqual(
+          rOutsideData.status,
+          400,
+          `${ep} must reject package.json outside Data/`
+        );
+
+        const rNonString = await fetch(`${base}${ep}`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${ownerAdminToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ filePath: { bad: true } }),
+        });
+        assert.strictEqual(rNonString.status, 400, `${ep} must reject non-string filePath`);
+      }
+    } finally {
+      (User as any).findById = origFindById;
+      server.close();
+    }
+
+    const fiSrc = fs.readFileSync(
+      path.resolve(__dirname, '../services/field-intelligence.service.ts'),
+      'utf8'
+    );
+    assert.ok(
+      fiSrc.includes('const memoryRecommendations = new Map<string, any>();'),
+      'memoryRecommendations must use Map to prevent prototype pollution'
+    );
+
+    const authSrc = fs.readFileSync(
+      path.resolve(__dirname, '../controllers/auth.controller.ts'),
+      'utf8'
+    );
+    assert.ok(
+      authSrc.includes('crypto.randomInt(0, RECOVERY_ALPHABET.length)'),
+      'generateOneTimeCode must use crypto.randomInt'
+    );
+    assert.ok(
+      authSrc.includes("typeof identifier !== 'string'") &&
+        authSrc.includes("typeof code !== 'string'"),
+      'resetPasswordWithCode must enforce string type checks'
+    );
+
+    const iotDomainSrc = fs.readFileSync(
+      path.resolve(__dirname, '../services/iot-domain.service.ts'),
+      'utf8'
+    );
+    assert.ok(
+      iotDomainSrc.includes('if (isRealAdmin(user)) return true;'),
+      'canUserAccessField must delegate admin check to isRealAdmin()'
+    );
+
+    results.push({
+      name: 'Sec47 6: soil/ingest admin-only + bounds, Data/ realpath boundary, Map store, crypto.randomInt & isRealAdmin in canUserAccessField',
+      passed: true,
+    });
+  } catch (e: any) {
+    results.push({
+      name: 'Sec47 6: soil/ingest admin-only + bounds, Data/ realpath boundary, Map store, crypto.randomInt & isRealAdmin in canUserAccessField',
       passed: false,
       error: e.message,
     });

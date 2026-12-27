@@ -40,7 +40,12 @@ const validateReportInput = async (user: any, body: any) => {
     body?.fieldId && String(body.fieldId).trim() ? String(body.fieldId).trim() : undefined;
   if (fieldId) {
     const allowed = await canUserAccessField(
-      { id: String(user.id), role: user.role, isDemo: Boolean(user.isDemo) },
+      {
+        id: String(user.id),
+        email: user.email,
+        role: user.role,
+        isDemo: Boolean(user.isDemo),
+      },
       fieldId
     );
     if (!allowed) {

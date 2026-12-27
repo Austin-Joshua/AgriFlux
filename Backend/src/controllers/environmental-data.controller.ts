@@ -267,14 +267,45 @@ export const getSoilProfile = async (req: Request, res: Response) => {
 export const ingestSoilData = async (req: Request, res: Response) => {
   try {
     const payload = req.body;
-    if (!payload?.latitude || !payload?.longitude || payload?.ph === undefined) {
+    const lat = Number(payload?.latitude);
+    const lon = Number(payload?.longitude);
+    const ph = Number(payload?.ph);
+    if (
+      !payload ||
+      typeof payload !== 'object' ||
+      !Number.isFinite(lat) ||
+      lat < -90 ||
+      lat > 90 ||
+      !Number.isFinite(lon) ||
+      lon < -180 ||
+      lon > 180 ||
+      payload.ph === undefined ||
+      !Number.isFinite(ph) ||
+      ph < 3.5 ||
+      ph > 10.5
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid soil payload: latitude, longitude, and ph are required.',
+        message:
+          'Invalid soil payload: valid finite latitude [-90, 90], longitude [-180, 180], and ph [3.5, 10.5] are required.',
+      });
+    }
+    const sampleDateStr = typeof payload.sampleDate === 'string' ? payload.sampleDate : '';
+    const sampleDate = sampleDateStr ? new Date(sampleDateStr) : new Date(NaN);
+    if (Number.isNaN(sampleDate.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid soil payload: valid sampleDate is required.',
       });
     }
 
-    const observation = await SoilDataService.ingestSoilRecord(payload);
+    const observation = await SoilDataService.ingestSoilRecord({
+      ...payload,
+      latitude: lat,
+      longitude: lon,
+      ph,
+      sampleDate: sampleDate.toISOString(),
+    });
 
     return res.status(201).json({
       success: true,
@@ -285,7 +316,7 @@ export const ingestSoilData = async (req: Request, res: Response) => {
     return res.status(400).json({
       success: false,
       message: 'Failed to ingest soil record.',
-      error: error.message,
+      error: safeErr(error, 'Invalid soil record payload.', 'environmental-data'),
     });
   }
 };
@@ -323,19 +354,44 @@ export const getCropStatistics = async (req: Request, res: Response) => {
   }
 };
 
-const validateSafeDataPath = (filePath?: string): boolean => {
-  if (!filePath || typeof filePath !== 'string') return true;
-  const resolved = path.resolve(filePath);
-  const cwd = path.resolve(process.cwd());
-  const parent = path.resolve(process.cwd(), '..');
-  // Ensure strict directory boundary checking to prevent prefix-matching sibling paths
-  const isWithinRepo =
-    resolved === cwd ||
-    resolved === parent ||
-    resolved.startsWith(cwd + path.sep) ||
-    resolved.startsWith(parent + path.sep);
-  const hasValidExt = /\.(csv|xls|xlsx|json)$/i.test(resolved);
-  return isWithinRepo && hasValidExt;
+const getAuthorizedDataDirs = (): string[] => {
+  const candidates = [
+    path.resolve(process.cwd(), 'Data'),
+    path.resolve(process.cwd(), '..', 'Data'),
+    path.resolve(__dirname, '..', '..', '..', 'Data'),
+  ];
+  const resolved: string[] = [];
+  for (const dir of candidates) {
+    if (fs.existsSync(dir)) {
+      try {
+        resolved.push(fs.realpathSync(dir));
+      } catch {
+        // skip unreadable candidate
+      }
+    }
+  }
+  return Array.from(new Set(resolved));
+};
+
+const resolveAuthorizedDataPath = (filePath: unknown): string | null => {
+  if (typeof filePath !== 'string' || !filePath.trim()) return null;
+  if (filePath.includes('\0')) return null;
+
+  const allowedExt = /\.(csv|xls|xlsx|json)$/i;
+  const resolvedCandidate = path.resolve(filePath);
+  if (!allowedExt.test(resolvedCandidate)) return null;
+
+  const dataDirs = getAuthorizedDataDirs();
+  let realTarget: string;
+  try {
+    realTarget = fs.realpathSync(resolvedCandidate);
+  } catch {
+    return null;
+  }
+  if (!allowedExt.test(realTarget)) return null;
+
+  const isInsideDataDir = dataDirs.some((dir) => realTarget.startsWith(dir + path.sep));
+  return isInsideDataDir ? realTarget : null;
 };
 
 /**
@@ -345,21 +401,31 @@ const validateSafeDataPath = (filePath?: string): boolean => {
 export const ingestCropStatistics = async (req: Request, res: Response) => {
   try {
     const customPath = req.body?.filePath;
-    if (customPath && !validateSafeDataPath(customPath)) {
-      return res.status(400).json({
-        success: false,
-        message:
-          'Security error: File path traversal outside authorized Data directories is strictly prohibited.',
-      });
+    let targetFile: string | null = null;
+    if (customPath !== undefined && customPath !== null && customPath !== '') {
+      targetFile = resolveAuthorizedDataPath(customPath);
+      if (!targetFile) {
+        return res.status(400).json({
+          success: false,
+          message:
+            'Security error: File path must be an existing .csv/.xls/.xlsx/.json file inside the authorized Data directory.',
+        });
+      }
+    } else {
+      const candidatePaths = [
+        path.resolve(process.cwd(), '..', 'Data', 'horizontal_crop_vertical_year_report.xls'),
+        path.resolve(process.cwd(), 'Data', 'horizontal_crop_vertical_year_report.xls'),
+        path.resolve(
+          __dirname,
+          '..',
+          '..',
+          '..',
+          'Data',
+          'horizontal_crop_vertical_year_report.xls'
+        ),
+      ];
+      targetFile = candidatePaths.find((p) => fs.existsSync(p)) || candidatePaths[0];
     }
-
-    const candidatePaths = [
-      path.resolve(process.cwd(), '..', 'Data', 'horizontal_crop_vertical_year_report.xls'),
-      path.resolve(process.cwd(), 'Data', 'horizontal_crop_vertical_year_report.xls'),
-      path.resolve(__dirname, '..', '..', '..', 'Data', 'horizontal_crop_vertical_year_report.xls'),
-    ];
-    const defaultPath = candidatePaths.find((p) => fs.existsSync(p)) || candidatePaths[0];
-    const targetFile = customPath || defaultPath;
 
     const summary = await CropStatisticsService.ingestDESReport(targetFile);
 
@@ -384,21 +450,24 @@ export const ingestCropStatistics = async (req: Request, res: Response) => {
 export const triggerWeatherIngestion = async (req: Request, res: Response) => {
   try {
     const customPath = req.body?.filePath;
-    if (customPath && !validateSafeDataPath(customPath)) {
-      return res.status(400).json({
-        success: false,
-        message:
-          'Security error: File path traversal outside authorized Data directories is strictly prohibited.',
-      });
+    let targetFile: string | null = null;
+    if (customPath !== undefined && customPath !== null && customPath !== '') {
+      targetFile = resolveAuthorizedDataPath(customPath);
+      if (!targetFile) {
+        return res.status(400).json({
+          success: false,
+          message:
+            'Security error: File path must be an existing .csv/.xls/.xlsx/.json file inside the authorized Data directory.',
+        });
+      }
+    } else {
+      const candidatePaths = [
+        path.resolve(process.cwd(), '..', 'Data', 'open-meteo-10.79N79.10E59m.csv'),
+        path.resolve(process.cwd(), 'Data', 'open-meteo-10.79N79.10E59m.csv'),
+        path.resolve(__dirname, '..', '..', '..', 'Data', 'open-meteo-10.79N79.10E59m.csv'),
+      ];
+      targetFile = candidatePaths.find((p) => fs.existsSync(p)) || candidatePaths[0];
     }
-
-    const candidatePaths = [
-      path.resolve(process.cwd(), '..', 'Data', 'open-meteo-10.79N79.10E59m.csv'),
-      path.resolve(process.cwd(), 'Data', 'open-meteo-10.79N79.10E59m.csv'),
-      path.resolve(__dirname, '..', '..', '..', 'Data', 'open-meteo-10.79N79.10E59m.csv'),
-    ];
-    const defaultPath = candidatePaths.find((p) => fs.existsSync(p)) || candidatePaths[0];
-    const targetFile = customPath || defaultPath;
 
     const maxHourly = req.body?.maxHourlyRows ? Number(req.body.maxHourlyRows) : undefined;
     const maxDaily = req.body?.maxDailyRows ? Number(req.body.maxDailyRows) : undefined;
@@ -466,7 +535,7 @@ export const getCopernicusStacStatus = async (_req: Request, res: Response) => {
     return res.status(503).json({
       success: false,
       reachable: false,
-      message: error.message || 'Copernicus STAC status check failed.',
+      message: safeErr(error, 'Copernicus STAC status check failed.', 'environmental-data'),
     });
   }
 };
@@ -491,7 +560,12 @@ export const searchCopernicusScenes = async (req: Request, res: Response) => {
     let searchGeometry = geometry;
     if (fieldId) {
       const allowed = await canUserAccessField(
-        { id: String(user.id), role: user.role },
+        {
+          id: String(user.id),
+          email: user.email,
+          role: user.role,
+          isDemo: Boolean(user.isDemo),
+        },
         String(fieldId)
       );
       if (!allowed) {
@@ -674,7 +748,12 @@ export const processFieldSatelliteNdvi = async (req: Request, res: Response) => 
     }
 
     const allowed = await canUserAccessField(
-      { id: String(user.id), role: user.role },
+      {
+        id: String(user.id),
+        email: user.email,
+        role: user.role,
+        isDemo: Boolean(user.isDemo),
+      },
       String(fieldId)
     );
     if (!allowed) {
