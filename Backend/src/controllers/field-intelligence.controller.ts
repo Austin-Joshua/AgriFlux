@@ -90,7 +90,10 @@ export const getRecommendation = async (req: Request, res: Response) => {
     const status = error.statusCode || 500;
     return res.status(status).json({
       success: false,
-      message: error.message || 'Error generating field recommendation',
+      message:
+        status >= 500
+          ? safeErr(error, 'Error generating field recommendation', 'field-intelligence')
+          : error.message || 'Error generating field recommendation',
     });
   }
 };
@@ -147,7 +150,10 @@ export const recordAction = async (req: Request, res: Response) => {
     const status = error.statusCode || 500;
     return res.status(status).json({
       success: false,
-      message: error.message || 'Error recording farmer action',
+      message:
+        status >= 500
+          ? safeErr(error, 'Error recording farmer action', 'field-intelligence')
+          : error.message || 'Error recording farmer action',
     });
   }
 };
@@ -183,7 +189,10 @@ export const evaluateFollowUp = async (req: Request, res: Response) => {
     const status = error.statusCode || 500;
     return res.status(status).json({
       success: false,
-      message: error.message || 'Error evaluating follow-up outcome',
+      message:
+        status >= 500
+          ? safeErr(error, 'Error evaluating follow-up outcome', 'field-intelligence')
+          : error.message || 'Error evaluating follow-up outcome',
     });
   }
 };

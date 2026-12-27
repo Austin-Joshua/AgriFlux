@@ -749,5 +749,38 @@ export async function runAuditSecuritySuite47Tests(): Promise<
     });
   }
 
+  // 9. Zero dynamic statusCode || 500 catch blocks leak raw error messages in production
+  try {
+    const ctrlDir = path.resolve(__dirname, '../controllers');
+    const leakers: string[] = [];
+    for (const file of fs.readdirSync(ctrlDir).filter((f) => f.endsWith('.ts'))) {
+      const src = fs.readFileSync(path.join(ctrlDir, file), 'utf8');
+      const regex = /const status = (?:err|error)\.statusCode \|\| 500;[\s\S]{0,200}?json\(/g;
+      let match: RegExpExecArray | null;
+      while ((match = regex.exec(src)) !== null) {
+        const snippet = src.slice(match.index, match.index + 320);
+        if (!snippet.includes('safeErr(') && /(?:err|error)\.message/.test(snippet)) {
+          leakers.push(file);
+        }
+      }
+    }
+    assert.deepStrictEqual(
+      leakers,
+      [],
+      `Found dynamic 500 catch blocks without safeErr(): ${leakers.join(', ')}`
+    );
+
+    results.push({
+      name: 'Sec47 9: Zero dynamic statusCode || 500 handlers leak raw error messages',
+      passed: true,
+    });
+  } catch (e: any) {
+    results.push({
+      name: 'Sec47 9: Zero dynamic statusCode || 500 handlers leak raw error messages',
+      passed: false,
+      error: e.message,
+    });
+  }
+
   return results;
 }

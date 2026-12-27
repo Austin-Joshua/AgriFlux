@@ -47,7 +47,10 @@ export const postChat = async (req: Request, res: Response) => {
     const status = err.statusCode || 500;
     return res.status(status).json({
       success: false,
-      message: err.message || 'Assistant request failed.',
+      message:
+        status >= 500
+          ? safeErr(err, 'Assistant request failed.', 'assistant')
+          : err.message || 'Assistant request failed.',
     });
   }
 };
@@ -80,6 +83,12 @@ export const getConversationById = async (req: Request, res: Response) => {
     return res.status(200).json({ success: true, data: conv });
   } catch (err: any) {
     const status = err.statusCode || 500;
-    return res.status(status).json({ success: false, message: err.message });
+    return res.status(status).json({
+      success: false,
+      message:
+        status >= 500
+          ? safeErr(err, 'Internal server error.', 'assistant')
+          : err.message || 'Request failed.',
+    });
   }
 };
