@@ -1261,3 +1261,62 @@ body {
   }
 }
 
+/* Minimal AgriFlux-native status pill replacing default white/blue react-toastify popups */
+.af-toast-container {
+  top: max(env(safe-area-inset-top), 0.75rem) !important;
+  width: min(calc(100vw - 2rem), 26rem) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  padding: 0 !important;
+  pointer-events: none;
+}
+
+.af-toast-container .af-toast {
+  pointer-events: auto;
+  min-height: 0 !important;
+  margin: 0 auto 0.5rem !important;
+  padding: 0.55rem 0.95rem !important;
+  border-radius: 9999px !important;
+  background: rgba(24, 34, 28, 0.92) !important;
+  color: #f4efe6 !important;
+  border: 1px solid rgba(233, 198, 110, 0.25) !important;
+  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.45) !important;
+  backdrop-filter: blur(10px);
+  font-size: 0.75rem !important;
+  font-weight: 500 !important;
+  line-height: 1.35 !important;
+  text-align: center !important;
+  width: fit-content !important;
+  max-width: 100% !important;
+}
+
+.af-toast-container .af-toast.Toastify__toast--error {
+  background: rgba(68, 22, 28, 0.94) !important;
+  border-color: rgba(248, 113, 113, 0.4) !important;
+  color: #fee2e2 !important;
+}
+
+.af-toast-container .af-toast.Toastify__toast--success {
+  background: rgba(20, 48, 34, 0.94) !important;
+  border-color: rgba(110, 231, 183, 0.35) !important;
+  color: #ecfdf5 !important;
+}
+
+.af-toast-container .af-toast.Toastify__toast--warning {
+  background: rgba(66, 44, 14, 0.94) !important;
+  border-color: rgba(251, 191, 36, 0.4) !important;
+  color: #fef3c7 !important;
+}
+
+.af-toast-container .af-toast-body,
+.af-toast-container .Toastify__toast-body {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.af-toast-container .Toastify__toast-icon,
+.af-toast-container .Toastify__close-button,
+.af-toast-container .Toastify__progress-bar {
+  display: none !important;
+}
+

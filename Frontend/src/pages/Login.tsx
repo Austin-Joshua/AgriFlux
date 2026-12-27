@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { Eye, EyeOff, User, Lock, AlertCircle, LogIn } from 'lucide-react';
-import { toast } from 'react-toastify';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { GoogleIcon } from '../components/SocialIcons';
@@ -89,11 +88,6 @@ const Login: React.FC = () => {
     try {
       const loggedInUser = await login(acc.identifier, acc.password);
       const role = loggedInUser?.role || selectedRole;
-      toast.info(
-        t('auth.demoModeToast', 'Signed in to read-only demo mode ({{role}}).', {
-          role: t(acc.roleLabelKey, acc.roleFallback),
-        })
-      );
       navigate(getSafeRedirect(role));
     } catch (err: unknown) {
       const msg =
@@ -117,7 +111,6 @@ const Login: React.FC = () => {
     try {
       const loggedInUser = await login(identifier.trim(), password);
       const role = loggedInUser?.role || selectedRole;
-      toast.success(`${t('common.welcome', 'Welcome back')}, ${loggedInUser?.name || t('common.farmer', 'User')}!`);
       navigate(getSafeRedirect(role));
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
@@ -150,7 +143,6 @@ const Login: React.FC = () => {
       const result = await loginWithProvider('google', selectedRole);
       const role = result?.user?.role || selectedRole;
       const needsOnboarding = Boolean(result?.requiresOnboarding);
-      toast.success(t('auth.loginSuccess', 'Successfully signed in with Google.'));
       if (needsOnboarding && role !== 'admin') {
         navigate('/onboarding');
       } else {

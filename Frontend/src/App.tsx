@@ -461,17 +461,21 @@ const ThemedToastContainer: React.FC = () => {
   const { theme } = useTheme();
   return (
     <ToastContainer
-      position="bottom-right"
-      autoClose={3500}
-      hideProgressBar={false}
+      position="top-center"
+      autoClose={2600}
+      hideProgressBar
+      icon={false}
+      closeButton={false}
       newestOnTop
       closeOnClick
       rtl={false}
-      pauseOnFocusLoss
-      draggable
+      pauseOnFocusLoss={false}
+      draggable={false}
       pauseOnHover
       theme={theme === 'dark' ? 'dark' : 'light'}
-      limit={3}
+      limit={2}
+      className="af-toast-container"
+      toastClassName="af-toast"
     />
   );
 };

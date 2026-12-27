@@ -27,7 +27,6 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import { toast } from 'react-toastify';
 import logo from '../assets/logo-icon.png';
 import SmartFarmReport from './SmartFarmReport';
 import GlobalSearch from './GlobalSearch';
@@ -591,7 +590,6 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
                           } catch (err) {
                             console.warn('Logout fallback:', err);
                           }
-                          toast.info(t('auth.signedOutSuccess', 'Signed out successfully.'));
                           navigate('/login', { replace: true, state: null });
                         }}
                         className="w-full flex items-center gap-3 px-3 py-2 rounded-xl hover:bg-red-500/10 text-red-700 dark:text-red-400 text-xs font-semibold transition-colors"
