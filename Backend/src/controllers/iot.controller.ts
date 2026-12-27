@@ -788,8 +788,23 @@ export const getIoTData = async (req: Request, res: Response) => {
 export const getIoTHistory = async (req: Request, res: Response) => {
   try {
     const limit = Math.min(100, Math.max(5, Number(req.query?.limit) || 20));
-    const fieldId = req.query?.fieldId ? String(req.query.fieldId) : undefined;
-    const deviceId = req.query?.deviceId ? String(req.query.deviceId) : undefined;
+    if (
+      (req.query?.fieldId !== undefined && typeof req.query.fieldId !== 'string') ||
+      (req.query?.deviceId !== undefined && typeof req.query.deviceId !== 'string')
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid query parameters: fieldId and deviceId must be strings.',
+      });
+    }
+    const fieldId =
+      typeof req.query?.fieldId === 'string' && req.query.fieldId.trim()
+        ? req.query.fieldId.trim()
+        : undefined;
+    const deviceId =
+      typeof req.query?.deviceId === 'string' && req.query.deviceId.trim()
+        ? req.query.deviceId.trim()
+        : undefined;
     const authCheck = await authorizeIoTRead((req as any).user, fieldId, deviceId);
     if (!authCheck.ok) {
       return res.status(authCheck.statusCode).json({ success: false, message: authCheck.message });
@@ -797,9 +812,9 @@ export const getIoTHistory = async (req: Request, res: Response) => {
 
     const filter: any = {};
     if (fieldId) {
-      filter.$or = [{ fieldId }, { deviceId: fieldId }];
+      filter.$or = [{ fieldId: { $eq: fieldId } }, { deviceId: { $eq: fieldId } }];
     } else if (deviceId) {
-      filter.deviceId = deviceId;
+      filter.deviceId = { $eq: deviceId };
     }
 
     if (isDBConnected) {

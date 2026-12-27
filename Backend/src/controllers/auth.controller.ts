@@ -530,7 +530,7 @@ export const socialLogin = async (req: Request, res: Response) => {
   try {
     const { idToken, farmName, location, phone } = req.body;
 
-    if (!idToken) {
+    if (typeof idToken !== 'string' || !idToken.trim()) {
       return res.status(400).json({ success: false, message: 'Firebase ID token is required.' });
     }
 
