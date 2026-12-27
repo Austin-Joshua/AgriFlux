@@ -26,13 +26,14 @@ export const revokeUserSockets = (userId: string) => {
 export const isTokenVersionValid = async (decoded: any): Promise<boolean> => {
   if (
     decoded?.id &&
-    typeof decoded.tv === 'number' &&
     (isDBConnected || mongoose.connection.readyState === 1 || User.db?.readyState === 1) &&
     mongoose.isValidObjectId(String(decoded.id))
   ) {
     const account: any = await User.findById(decoded.id).select('tokenVersion').lean();
     if (!account) return false;
-    return (account.tokenVersion ?? 0) === decoded.tv;
+    // Treat legacy tokens without a `tv` claim as version 0 so raising tokenVersion revokes them.
+    const tokenTv = typeof decoded.tv === 'number' ? decoded.tv : 0;
+    return (account.tokenVersion ?? 0) === tokenTv;
   }
   return true;
 };

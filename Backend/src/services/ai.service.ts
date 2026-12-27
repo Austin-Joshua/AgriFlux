@@ -24,6 +24,7 @@ export class AIService {
     const rawRain = Number(data.rainfall);
     const rawTemp = Number(data.temperature);
     const rawHum = Number(data.humidity);
+    const rawFert = Number(data.fertilizerUsed);
     const rawHist = Number(data.historicalYield);
 
     const n = Math.max(0, Math.min(300, isNaN(rawN) ? 60 : rawN));
@@ -34,6 +35,8 @@ export class AIService {
     const rainfall = isNaN(rawRain) ? 800 : Math.max(0, Math.min(5000, rawRain));
     const temperature = isNaN(rawTemp) ? 26 : Math.max(-10, Math.min(55, rawTemp));
     const humidity = isNaN(rawHum) ? 65 : Math.max(0, Math.min(100, rawHum));
+    const hasFertilizer = data.fertilizerUsed !== undefined && !isNaN(rawFert);
+    const fertilizerUsed = hasFertilizer ? Math.max(0, Math.min(1000, rawFert)) : 150;
 
     // Soil pH impact (IRRI & FAO guidelines)
     let phMultiplier = 1.0;
@@ -66,6 +69,14 @@ export class AIService {
       : 1.0;
     const humMultiplier = hasWeather ? (humidity > 85 ? 0.88 : humidity < 40 ? 0.92 : 1.0) : 1.0;
 
+    const fertMultiplier = hasFertilizer
+      ? fertilizerUsed > 200
+        ? 1.08
+        : fertilizerUsed < 50
+          ? 0.88
+          : 1.0
+      : 1.0;
+
     const predicted = Math.max(
       0,
       Math.round(
@@ -74,7 +85,8 @@ export class AIService {
           Math.max(0.1, npkMultiplier) *
           rainMultiplier *
           tempMultiplier *
-          humMultiplier
+          humMultiplier *
+          fertMultiplier
       )
     );
     const historicalBaseline = !isNaN(rawHist) && rawHist > 0 ? rawHist : base;

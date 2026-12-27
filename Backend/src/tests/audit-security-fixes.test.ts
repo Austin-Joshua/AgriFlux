@@ -11,6 +11,7 @@
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
+import ts from 'typescript';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
@@ -551,6 +552,151 @@ export async function runAuditSecurityFixesTests(): Promise<
     } catch (e: any) {
       results.push({
         name: 'Audit 7: Socket.IO handshake & iot-control enforce tokenVersion and disconnect on logout',
+        passed: false,
+        error: e.message,
+      });
+    }
+
+    // 8. Client logout captures token before clearing axios global header and sends it explicitly
+    try {
+      const logoutHelperPath = path.resolve(
+        __dirname,
+        '../../../Frontend/src/context/logoutRequest.ts'
+      );
+      const logoutSource = fs.readFileSync(logoutHelperPath, 'utf8');
+      const transpiled = ts.transpileModule(logoutSource, {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2020,
+        },
+        fileName: logoutHelperPath,
+      }).outputText;
+
+      const mod: { exports: Record<string, any> } = { exports: {} };
+      const mockRequire = (spec: string) => {
+        if (spec === 'axios') return { default: {} };
+        throw new Error(`Unexpected import in logoutRequest.ts: ${spec}`);
+      };
+      new Function('exports', 'module', 'require', transpiled)(mod.exports, mod, mockRequire);
+
+      const calls: Array<{ url: string; data: unknown; config: any }> = [];
+      const fakeClient = {
+        defaults: { headers: { common: { Authorization: 'Bearer old-global' } } },
+        post: async (url: string, data?: unknown, config?: any) => {
+          calls.push({ url, data, config });
+          return { data: { success: true } };
+        },
+      };
+
+      await mod.exports.sendLogoutRequest('https://api.example.com/api', 'jwt-abc-123', fakeClient);
+      assert.strictEqual(
+        fakeClient.defaults.headers.common['Authorization'],
+        undefined,
+        'Global Authorization header must be cleared'
+      );
+      assert.strictEqual(calls.length, 1);
+      assert.strictEqual(calls[0].url, 'https://api.example.com/api/auth/logout');
+      assert.strictEqual(
+        calls[0].config?.headers?.Authorization,
+        'Bearer jwt-abc-123',
+        'Captured token must be sent explicitly on POST /auth/logout'
+      );
+
+      results.push({
+        name: 'Audit 8: Client logout sends captured Bearer token on POST /auth/logout after clearing global header',
+        passed: true,
+      });
+    } catch (e: any) {
+      results.push({
+        name: 'Audit 8: Client logout sends captured Bearer token on POST /auth/logout after clearing global header',
+        passed: false,
+        error: e.message,
+      });
+    }
+
+    // 9. Legacy token WITHOUT `tv` claim treated as version 0 and revoked once tokenVersion > 0
+    try {
+      const legacyUser: any = await User.create({
+        id: 'no-tv-uuid-1',
+        name: 'No TV User',
+        email: 'notv@example.com',
+        password: await bcrypt.hash('notvPass123', 10),
+        role: 'farmer',
+        tokenVersion: 0,
+      });
+
+      const tokenWithoutTv = jwt.sign(
+        { id: String(legacyUser._id), role: 'farmer', email: 'notv@example.com' },
+        env.JWT_SECRET,
+        { expiresIn: '1h' }
+      );
+      const decodedNoTv: any = jwt.verify(tokenWithoutTv, env.JWT_SECRET);
+      assert.strictEqual(decodedNoTv.tv, undefined, 'Fixture token must omit tv claim');
+      assert.strictEqual(
+        await isTokenVersionValid(decodedNoTv),
+        true,
+        'Legacy token without tv must be valid while tokenVersion is 0'
+      );
+
+      await User.updateOne({ _id: legacyUser._id }, { $inc: { tokenVersion: 1 } });
+      assert.strictEqual(
+        await isTokenVersionValid(decodedNoTv),
+        false,
+        'Legacy token without tv must be rejected once tokenVersion > 0'
+      );
+
+      let nextCalled = false;
+      const rLegacyRevoked = mockRes();
+      await auth(
+        mockReq({ headers: { authorization: `Bearer ${tokenWithoutTv}` } }),
+        rLegacyRevoked,
+        () => {
+          nextCalled = true;
+        }
+      );
+      assert.strictEqual(nextCalled, false);
+      assert.strictEqual(rLegacyRevoked.statusCode, 401);
+
+      results.push({
+        name: 'Audit 9: Legacy JWT without tv claim treated as 0 and rejected after tokenVersion bump',
+        passed: true,
+      });
+    } catch (e: any) {
+      results.push({
+        name: 'Audit 9: Legacy JWT without tv claim treated as 0 and rejected after tokenVersion bump',
+        passed: false,
+        error: e.message,
+      });
+    }
+
+    // 10. Yield formula responds to fertilizerUsed
+    try {
+      const lowFert = await AIService.predictYield({
+        cropType: 'Rice',
+        nitrogen: 80,
+        phosphorus: 45,
+        potassium: 60,
+        fertilizerUsed: 20,
+      });
+      const highFert = await AIService.predictYield({
+        cropType: 'Rice',
+        nitrogen: 80,
+        phosphorus: 45,
+        potassium: 60,
+        fertilizerUsed: 250,
+      });
+      assert.ok(
+        highFert.predictedYield > lowFert.predictedYield,
+        `Expected higher fertilizerUsed yield (${highFert.predictedYield}) > low (${lowFert.predictedYield})`
+      );
+
+      results.push({
+        name: 'Audit 10: AIService.predictYield incorporates fertilizerUsed',
+        passed: true,
+      });
+    } catch (e: any) {
+      results.push({
+        name: 'Audit 10: AIService.predictYield incorporates fertilizerUsed',
         passed: false,
         error: e.message,
       });
