@@ -4,6 +4,7 @@ import CultivationCycle from '../../../Database/Models/CultivationCycle';
 import FarmActivity from '../../../Database/Models/FarmActivity';
 import Field from '../../../Database/Models/Field';
 import { isDBConnected } from '../config/db';
+import { isOwnerOrAdmin, isRealAdmin } from '../middleware/auth';
 import { canUserAccessField } from '../services/iot-domain.service';
 
 const ALLOWED_CATEGORIES = new Set([
@@ -26,9 +27,6 @@ const ensureDB = (res: Response): boolean => {
   }
   return true;
 };
-
-const isOwnerOrAdmin = (ownerId: any, user: any): boolean =>
-  Boolean(user && (user.role === 'admin' || String(ownerId) === String(user.id)));
 
 const parseOptionalDate = (val: unknown): Date | null | 'INVALID' => {
   if (val === undefined || val === null || val === '') return null;
@@ -69,7 +67,7 @@ export const listCycles = async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
     const ownerOid = new mongoose.Types.ObjectId(String(user.id));
-    const filter: Record<string, any> = user.role === 'admin' ? {} : { ownerId: ownerOid };
+    const filter: Record<string, any> = isRealAdmin(user) ? {} : { ownerId: ownerOid };
     if (req.query?.fieldId && mongoose.isValidObjectId(String(req.query.fieldId))) {
       filter.fieldId = new mongoose.Types.ObjectId(String(req.query.fieldId));
     }
@@ -263,7 +261,7 @@ export const listActivities = async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
     const ownerOid = new mongoose.Types.ObjectId(String(user.id));
-    const filter: Record<string, any> = user.role === 'admin' ? {} : { ownerId: ownerOid };
+    const filter: Record<string, any> = isRealAdmin(user) ? {} : { ownerId: ownerOid };
     if (req.query?.fieldId && mongoose.isValidObjectId(String(req.query.fieldId))) {
       filter.fieldId = new mongoose.Types.ObjectId(String(req.query.fieldId));
     }

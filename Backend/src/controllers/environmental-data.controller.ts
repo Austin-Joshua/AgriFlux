@@ -8,6 +8,7 @@ import { SatelliteProcessingService } from '../services/satellite-processing.ser
 import { CopernicusStacService } from '../services/copernicus-stac.service';
 import { fetchFieldNdviStatistics } from '../services/cdse-statistics.service';
 import { canUserAccessField } from '../services/iot-domain.service';
+import { isRealAdmin } from '../middleware/auth';
 import Field from '../../../Database/Models/Field';
 import Farm from '../../../Database/Models/Farm';
 import SatelliteObservation from '../../../Database/Models/SatelliteObservation';
@@ -174,7 +175,7 @@ export const getSatelliteNDVI = async (req: Request, res: Response) => {
 
     if (role === 'farmer') {
       scopedOwnerId = String(user.id);
-    } else if (role === 'admin') {
+    } else if (isRealAdmin(user)) {
       // Admin may view all observations or filter by validated fieldId
     } else if (role === 'agronomist') {
       if (!scopedFieldId) {

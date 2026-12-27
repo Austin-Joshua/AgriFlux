@@ -5,7 +5,7 @@ import MarketplaceOrderRequest from '../../../Database/Models/MarketplaceOrderRe
 import Farm from '../../../Database/Models/Farm';
 import FarmExpense, { ExpenseCategory } from '../../../Database/Models/FarmExpense';
 import { isDBConnected } from '../config/db';
-import { isOwnerOrAdmin, isRealAdmin } from '../middleware/auth';
+import { escapeRegExp, isOwnerOrAdmin, isRealAdmin } from '../middleware/auth';
 
 const MARKETPLACE_CATEGORIES = [
   'seeds',
@@ -78,10 +78,10 @@ export const listMarketplaceListings = async (req: Request, res: Response) => {
       filter.category = category;
     }
     if (location) {
-      filter.location = { $regex: location.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+      filter.location = { $regex: escapeRegExp(location), $options: 'i' };
     }
     if (q) {
-      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escaped = escapeRegExp(q);
       filter.$or = [
         { name: { $regex: escaped, $options: 'i' } },
         { description: { $regex: escaped, $options: 'i' } },
@@ -438,7 +438,7 @@ export const updateEnquiryStatus = async (req: Request, res: Response) => {
 
     const isBuyer = String(enquiry.buyerId) === String(user.id);
     const isSeller = String(enquiry.sellerId) === String(user.id);
-    const isAdmin = user.role === 'admin';
+    const isAdmin = isRealAdmin(user);
 
     if (targetStatus === 'cancelled') {
       if (!isBuyer && !isAdmin) {

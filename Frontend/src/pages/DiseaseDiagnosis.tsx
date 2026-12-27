@@ -564,7 +564,7 @@ const DiseaseDiagnosis: React.FC = () => {
           {selectedAdvisory.sources.length > 0 && (
             <div className="pt-2 border-t border-[var(--af-border)] flex flex-wrap gap-3 text-[11px]">
               {selectedAdvisory.sources.map((src) => (
-                <a key={src.id} href={src.url} target="_blank" rel="noreferrer" className="af-link font-semibold hover:underline flex items-center gap-1">
+                <a key={src.id} href={src.url} target="_blank" rel="noopener noreferrer" className="af-link font-semibold hover:underline flex items-center gap-1">
                   {src.title} <ExternalLink size={11} />
                 </a>
               ))}

@@ -1,8 +1,26 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
-import { Cpu, Copy, CheckCircle2, AlertTriangle, X, Loader2 } from 'lucide-react';
+import {
+  Cpu,
+  Copy,
+  CheckCircle2,
+  AlertTriangle,
+  X,
+  Loader2,
+  RefreshCw,
+  Ban,
+} from 'lucide-react';
 import { API_URL } from '../config';
+
+interface DeviceRow {
+  _id?: string;
+  id?: string;
+  deviceId: string;
+  fieldId?: string;
+  status: string;
+  lastSeenAt?: string;
+}
 
 interface AddDeviceModalProps {
   isOpen: boolean;
@@ -28,6 +46,36 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({
   const [provisionedToken, setProvisionedToken] = useState<string | null>(null);
   const [provisionedId, setProvisionedId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  const [devices, setDevices] = useState<DeviceRow[]>([]);
+  const [loadingDevices, setLoadingDevices] = useState(false);
+  const [busyDeviceId, setBusyDeviceId] = useState<string | null>(null);
+
+  const authHeaders = useCallback(() => {
+    const token = localStorage.getItem('agriflux-token');
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }, []);
+
+  const loadDevices = useCallback(async () => {
+    if (!farmId || !isOpen) return;
+    setLoadingDevices(true);
+    try {
+      const res = await axios.get(`${API_URL}/farms/${farmId}/devices`, {
+        headers: authHeaders(),
+        timeout: 8000,
+      });
+      const list: DeviceRow[] = Array.isArray(res.data?.data) ? res.data.data : [];
+      setDevices(list.filter((d) => String(d.fieldId) === String(fieldId)));
+    } catch {
+      setDevices([]);
+    } finally {
+      setLoadingDevices(false);
+    }
+  }, [farmId, fieldId, isOpen, authHeaders]);
+
+  useEffect(() => {
+    void loadDevices();
+  }, [loadDevices]);
 
   if (!isOpen) return null;
 
@@ -59,7 +107,6 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({
     setSubmitting(true);
     setError(null);
     try {
-      const token = localStorage.getItem('agriflux-token');
       const res = await axios.post(
         `${API_URL}/farms/${farmId}/devices`,
         {
@@ -68,7 +115,7 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({
           deviceType: 'esp32_soil_node',
         },
         {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          headers: authHeaders(),
           timeout: 15000,
         }
       );
@@ -79,6 +126,7 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({
       // Keep the one-time credential strictly in React memory — never persist to browser storage.
       setProvisionedId(cleaned);
       setProvisionedToken(String(oneTimeToken));
+      void loadDevices();
     } catch (err) {
       const msg =
         axios.isAxiosError(err) && err.response?.data?.message
@@ -87,6 +135,52 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({
       setError(msg);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleRotate = async (targetDeviceId: string) => {
+    setBusyDeviceId(targetDeviceId);
+    setError(null);
+    try {
+      const res = await axios.post(
+        `${API_URL}/farms/devices/${encodeURIComponent(targetDeviceId)}/rotate-token`,
+        {},
+        { headers: authHeaders(), timeout: 15000 }
+      );
+      if (res.data?.deviceToken) {
+        setProvisionedId(targetDeviceId);
+        setProvisionedToken(String(res.data.deviceToken));
+        void loadDevices();
+      }
+    } catch (err) {
+      setError(
+        axios.isAxiosError(err) && err.response?.data?.message
+          ? String(err.response.data.message)
+          : t('irrigation.deviceRotateFailed', 'Could not rotate device token.')
+      );
+    } finally {
+      setBusyDeviceId(null);
+    }
+  };
+
+  const handleRevoke = async (targetDeviceId: string) => {
+    setBusyDeviceId(targetDeviceId);
+    setError(null);
+    try {
+      await axios.post(
+        `${API_URL}/farms/devices/${encodeURIComponent(targetDeviceId)}/revoke`,
+        {},
+        { headers: authHeaders(), timeout: 15000 }
+      );
+      void loadDevices();
+    } catch (err) {
+      setError(
+        axios.isAxiosError(err) && err.response?.data?.message
+          ? String(err.response.data.message)
+          : t('irrigation.deviceRevokeFailed', 'Could not revoke device.')
+      );
+    } finally {
+      setBusyDeviceId(null);
     }
   };
 
@@ -110,7 +204,7 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({
       onClick={handleClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-[var(--af-border-strong)] bg-[var(--af-surface-popover)] p-6 space-y-4 shadow-2xl"
+        className="w-full max-w-md rounded-2xl border border-[var(--af-border-strong)] bg-[var(--af-surface-popover)] p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -123,7 +217,7 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({
                 id="add-device-modal-title"
                 className="text-base font-bold text-[var(--af-text)]"
               >
-                {t('irrigation.addDeviceTitle', 'Add Sensor / Pump Device')}
+                {t('irrigation.addDeviceTitle', 'Manage Sensor / Pump Devices')}
               </h2>
               {fieldName && (
                 <p className="text-xs text-[var(--af-text-secondary)]">{fieldName}</p>
@@ -174,7 +268,11 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({
                   onClick={handleCopy}
                   className="shrink-0 px-3 py-2 rounded-lg border border-[var(--af-border)] bg-[var(--af-card-elevated)] hover:bg-[var(--af-card-interactive)] text-xs font-semibold text-[var(--af-text)] inline-flex items-center gap-1"
                 >
-                  {copied ? <CheckCircle2 size={14} className="text-emerald-500" /> : <Copy size={14} />}
+                  {copied ? (
+                    <CheckCircle2 size={14} className="text-emerald-500" />
+                  ) : (
+                    <Copy size={14} />
+                  )}
                   <span>{copied ? t('common.copied', 'Copied') : t('common.copy', 'Copy')}</span>
                 </button>
               </div>
@@ -189,65 +287,127 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-3">
-            <p className="text-xs text-[var(--af-text-secondary)]">
-              {t(
-                'irrigation.addDeviceDesc',
-                'Register an ESP32 node for this field. You will receive a unique token once to configure your device.'
-              )}
-            </p>
-
-            {error && (
-              <p
-                role="alert"
-                className="text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"
-              >
-                {error}
+          <div className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-3">
+              <p className="text-xs text-[var(--af-text-secondary)]">
+                {t(
+                  'irrigation.addDeviceDesc',
+                  'Register an ESP32 node for this field. You will receive a unique token once to configure your device.'
+                )}
               </p>
-            )}
 
-            <div className="space-y-1">
-              <label
-                htmlFor="add-device-id-input"
-                className="text-xs font-semibold text-[var(--af-text)] block"
-              >
-                {t('irrigation.deviceIdLabel', 'Device ID')}
-              </label>
-              <input
-                id="add-device-id-input"
-                type="text"
-                value={deviceId}
-                onChange={(e) => setDeviceId(e.target.value)}
-                placeholder="e.g. esp32-south-paddy-01"
-                className="af-input w-full h-10 px-3 text-sm font-mono"
-                autoComplete="off"
-                required
-              />
-            </div>
+              {error && (
+                <p
+                  role="alert"
+                  className="text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"
+                >
+                  {error}
+                </p>
+              )}
 
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={handleClose}
-                className="af-btn-ghost h-10 px-4 rounded-xl text-xs font-semibold"
-              >
-                {t('common.cancel', 'Cancel')}
-              </button>
-              <button
-                id="add-device-submit"
-                type="submit"
-                disabled={submitting}
-                className="af-btn-primary h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
-              >
-                {submitting && <Loader2 size={14} className="animate-spin" />}
-                <span>
-                  {submitting
-                    ? t('irrigation.addDeviceSaving', 'Registering...')
-                    : t('irrigation.addDeviceSubmit', 'Register Device')}
-                </span>
-              </button>
+              <div className="space-y-1">
+                <label
+                  htmlFor="add-device-id-input"
+                  className="text-xs font-semibold text-[var(--af-text)] block"
+                >
+                  {t('irrigation.deviceIdLabel', 'Device ID')}
+                </label>
+                <input
+                  id="add-device-id-input"
+                  type="text"
+                  value={deviceId}
+                  onChange={(e) => setDeviceId(e.target.value)}
+                  placeholder="e.g. esp32-south-paddy-01"
+                  className="af-input w-full h-10 px-3 text-sm font-mono"
+                  autoComplete="off"
+                  required
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="af-btn-ghost h-10 px-4 rounded-xl text-xs font-semibold"
+                >
+                  {t('common.cancel', 'Cancel')}
+                </button>
+                <button
+                  id="add-device-submit"
+                  type="submit"
+                  disabled={submitting}
+                  className="af-btn-primary h-10 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  {submitting && <Loader2 size={14} className="animate-spin" />}
+                  <span>
+                    {submitting
+                      ? t('irrigation.addDeviceSaving', 'Registering...')
+                      : t('irrigation.addDeviceSubmit', 'Register Device')}
+                  </span>
+                </button>
+              </div>
+            </form>
+
+            {/* Existing devices on this field: Rotate token / Revoke */}
+            <div className="pt-3 border-t border-[var(--af-border)] space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--af-text-muted)]">
+                {t('irrigation.linkedDevicesTitle', 'Linked Devices')} ({devices.length})
+              </p>
+              {loadingDevices ? (
+                <p className="text-xs text-[var(--af-text-muted)]">Loading...</p>
+              ) : devices.length === 0 ? (
+                <p className="text-xs text-[var(--af-text-muted)]">
+                  {t('irrigation.linkedDevicesEmpty', 'No devices registered for this field yet.')}
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {devices.map((d) => {
+                    const isRevoked = d.status === 'revoked';
+                    const isBusy = busyDeviceId === d.deviceId;
+                    return (
+                      <div
+                        key={d.deviceId}
+                        className="p-2.5 rounded-xl border border-[var(--af-border)] bg-[var(--af-card-botanical)] flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-mono text-xs font-semibold text-[var(--af-text)] truncate">
+                            {d.deviceId}
+                          </p>
+                          <p className="text-[10px] uppercase tracking-wider text-[var(--af-text-muted)]">
+                            {d.status}
+                          </p>
+                        </div>
+                        {!isRevoked && (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleRotate(d.deviceId)}
+                              className="px-2 py-1 rounded-lg border border-[var(--af-border)] text-[11px] font-semibold text-[var(--af-text)] hover:bg-[var(--af-card-interactive)] inline-flex items-center gap-1"
+                              title={t('irrigation.rotateToken', 'Rotate Token')}
+                            >
+                              <RefreshCw size={12} />
+                              <span>{t('irrigation.rotateTokenShort', 'Rotate')}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleRevoke(d.deviceId)}
+                              className="px-2 py-1 rounded-lg border border-rose-500/40 bg-rose-500/10 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 inline-flex items-center gap-1"
+                              title={t('irrigation.revokeDevice', 'Revoke Device')}
+                            >
+                              <Ban size={12} />
+                              <span>{t('irrigation.revokeDeviceShort', 'Revoke')}</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          </form>
+          </div>
         )}
       </div>
     </div>

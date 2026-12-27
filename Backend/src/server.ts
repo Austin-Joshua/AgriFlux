@@ -34,7 +34,11 @@ import equipmentRoutes from './routes/equipment.routes';
 import schedulerRoutes from './routes/scheduler.routes';
 import { schedulerWorker } from './services/scheduler.worker';
 import { blockchain } from './services/blockchain.service';
-import { isTokenVersionValid, registerSocketRevoker } from './middleware/auth';
+import {
+  isTokenVersionValid,
+  registerAllowedOrigins,
+  registerSocketRevoker,
+} from './middleware/auth';
 import { canUserAccessField, verifyDeviceCredential } from './services/iot-domain.service';
 import { WeatherIngestionService } from './services/weather-ingestion.service';
 import { CropStatisticsService } from './services/crop-statistics.service';
@@ -95,6 +99,7 @@ const allowedOrigins = new Set<string>(
 );
 
 const app = express();
+registerAllowedOrigins(allowedOrigins);
 // Enable proxy trust for reverse proxies (Vercel, Cloudflare, AWS, Nginx) so rate limiter inspects client IP
 app.set('trust proxy', 1);
 const isAllowedOrigin = (origin?: string): boolean => {

@@ -321,14 +321,58 @@ export class AIService {
   }
 
   static async simulateClimate(data: any) {
-    const { rainfallChange, tempChange } = data;
-    const rawR = Number(rainfallChange);
-    const rawT = Number(tempChange);
-    const rChange = Math.max(-100, Math.min(100, isNaN(rawR) ? 0 : rawR));
-    const tChange = Math.max(-15, Math.min(20, isNaN(rawT) ? 0 : rawT));
+    const BASE_YIELD: Record<string, number> = {
+      Rice: 4500,
+      Wheat: 3800,
+      Corn: 5000,
+      Maize: 5000,
+      Sugarcane: 70000,
+      Millet: 1800,
+      Sorghum: 2200,
+    };
+    const crop = typeof data?.cropType === 'string' && data.cropType ? data.cropType : 'Rice';
+    const base = BASE_YIELD[crop] || 3500;
 
-    // Formula linking rainfall and temperature shifts to yield swings
-    const impact = rChange * 0.4 - tChange * 2.3;
-    return { impact: `${impact > 0 ? '+' : ''}${impact.toFixed(1)}%` };
+    const calc = (rainfallChange: number, tempChange: number, drought: number) => {
+      const r = Math.max(-100, Math.min(100, Number.isFinite(rainfallChange) ? rainfallChange : 0));
+      const t = Math.max(-15, Math.min(20, Number.isFinite(tempChange) ? tempChange : 0));
+      const d = Math.max(0, Math.min(5, Number.isFinite(drought) ? drought : 0));
+      const rainFactor = r > 0 ? 1 + r * 0.003 : 1 + r * 0.006;
+      const tempFactor = t > 2 ? 1 - (t - 2) * 0.05 : 1;
+      const droughtFactor = Math.max(0.2, 1 - d * 0.08);
+      const predicted = Math.max(0, Math.round(base * rainFactor * tempFactor * droughtFactor));
+      const changeNum = ((predicted - base) / base) * 100;
+      return {
+        predicted,
+        change: changeNum.toFixed(1),
+        impact: `${changeNum > 0 ? '+' : ''}${changeNum.toFixed(1)}%`,
+      };
+    };
+
+    const custom = calc(
+      Number(data?.rainfallChange),
+      Number(data?.tempChange),
+      Number(data?.drought)
+    );
+    const presets = [
+      { id: 'baseline', label: 'Baseline', rainfall: 0, temp: 0, drought: 0 },
+      { id: 'rainDrop', label: '-20% Rain', rainfall: -20, temp: 0, drought: 1 },
+      { id: 'warm', label: '+2°C Temp', rainfall: 0, temp: 2, drought: 0 },
+      { id: 'drought', label: 'Severe Drought', rainfall: -40, temp: 3, drought: 2 },
+      { id: 'elNino', label: 'El Niño', rainfall: -30, temp: 2, drought: 1.5 },
+    ].map((p) => ({ ...p, ...calc(p.rainfall, p.temp, p.drought) }));
+
+    return {
+      crop,
+      base,
+      predicted: custom.predicted,
+      change: custom.change,
+      impact: custom.impact,
+      scenarios: presets,
+      provenance: {
+        isMachineLearningValidated: false,
+        methodology: 'Simple sensitivity planning formula (illustrative estimate)',
+      },
+    };
   }
 }

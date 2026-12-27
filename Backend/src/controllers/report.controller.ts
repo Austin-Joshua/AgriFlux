@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import Report, { AdvisoryReportType } from '../../../Database/Models/Report';
 import { isDBConnected } from '../config/db';
+import { isRealAdmin } from '../middleware/auth';
 import { canUserAccessField } from '../services/iot-domain.service';
 import {
   BuiltAdvisoryReport,
@@ -152,7 +153,7 @@ export const getReportById = async (req: Request, res: Response) => {
     }
     const row: any = await Report.findById(reportId).lean();
     if (!row) return res.status(404).json({ success: false, message: 'Report not found.' });
-    if (String(row.userId) !== String(user.id) && user.role !== 'admin') {
+    if (String(row.userId) !== String(user.id) && !isRealAdmin(user)) {
       return res.status(403).json({ success: false, message: 'Forbidden: report access denied.' });
     }
     return res.status(200).json({ success: true, data: row });
@@ -171,7 +172,7 @@ export const downloadReportPdf = async (req: Request, res: Response) => {
     }
     const row: any = await Report.findById(reportId).lean();
     if (!row) return res.status(404).json({ success: false, message: 'Report not found.' });
-    if (String(row.userId) !== String(user.id) && user.role !== 'admin') {
+    if (String(row.userId) !== String(user.id) && !isRealAdmin(user)) {
       return res.status(403).json({ success: false, message: 'Forbidden: report access denied.' });
     }
 

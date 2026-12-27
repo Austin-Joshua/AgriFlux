@@ -40,35 +40,76 @@ export const isTokenVersionValid = async (decoded: any): Promise<boolean> => {
 
 export const AUTH_COOKIE_NAME = 'agriflux_token';
 
+let allowedCsrfOrigins: Set<string> = new Set();
+
+export const registerAllowedOrigins = (origins: Iterable<string>) => {
+  allowedCsrfOrigins = new Set(Array.from(origins).filter(Boolean));
+};
+
 /**
- * Extracts a JWT from either the Authorization Bearer header or the httpOnly auth cookie.
+ * Extracts a JWT from either the Authorization Bearer header or the httpOnly auth cookie,
+ * returning which source supplied it so CSRF Origin checks run on cookie-only mutations.
  */
-export const extractAuthToken = (req: Request): string | undefined => {
+export const extractAuthTokenWithSource = (
+  req: Request
+): { token?: string; source?: 'bearer' | 'cookie' } => {
   const header = req.header('Authorization');
   if (header?.startsWith('Bearer ')) {
     const t = header.slice(7).trim();
-    if (t) return t;
+    if (t) return { token: t, source: 'bearer' };
   }
   const cookieHeader = req.header('Cookie');
-  if (!cookieHeader) return undefined;
+  if (!cookieHeader) return {};
   for (const part of cookieHeader.split(';')) {
     const idx = part.indexOf('=');
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
     if (key === AUTH_COOKIE_NAME) {
       const val = part.slice(idx + 1).trim();
-      return val ? decodeURIComponent(val) : undefined;
+      return val ? { token: decodeURIComponent(val), source: 'cookie' } : {};
     }
   }
-  return undefined;
+  return {};
+};
+
+export const extractAuthToken = (req: Request): string | undefined =>
+  extractAuthTokenWithSource(req).token;
+
+export const isAllowedCookieMutationOrigin = (req: Request): boolean => {
+  if (allowedCsrfOrigins.size === 0) return false;
+  const originHeader = req.header('Origin');
+  if (originHeader) {
+    return allowedCsrfOrigins.has(originHeader);
+  }
+  const referer = req.header('Referer');
+  if (referer) {
+    try {
+      return allowedCsrfOrigins.has(new URL(referer).origin);
+    } catch {
+      return false;
+    }
+  }
+  return false;
 };
 
 export const auth = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const token = extractAuthToken(req);
+    const { token, source } = extractAuthTokenWithSource(req);
 
     if (!token) {
       return res.status(401).json({ message: 'No authorization token, access denied' });
+    }
+
+    // CSRF guard: cookie-authenticated state-changing requests must originate from an allowlisted origin.
+    if (
+      source === 'cookie' &&
+      ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
+      !isAllowedCookieMutationOrigin(req)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: cross-site cookie mutation blocked.',
+      });
     }
 
     const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as any;

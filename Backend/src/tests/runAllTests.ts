@@ -50,6 +50,7 @@ import { runPhase3LoginDemoCorsTests } from './phase3-login-demo-cors.test';
 import { runPhase4UsabilityTests } from './phase4-usability.test';
 import { runAuditSecurityFixesTests } from './audit-security-fixes.test';
 import { runFullAuditHardeningTests } from './full-audit-hardening.test';
+import { runFinalAuditHardeningTests } from './final-audit-hardening.test';
 
 async function main() {
   console.log('================================================================');
@@ -230,6 +231,10 @@ async function main() {
     {
       name: 'Suite 44: Full Audit Hardening — Certificates, ReDoS Escaping, Demo Admin, CSP & Device Modal',
       runner: runFullAuditHardeningTests,
+    },
+    {
+      name: 'Suite 45: Final Audit Hardening — CSRF Origin Guard, Reset Lockout, Unified Simulator & CSP Cleanliness',
+      runner: runFinalAuditHardeningTests,
     },
   ];
 

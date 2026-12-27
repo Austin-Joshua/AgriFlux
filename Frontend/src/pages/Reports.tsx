@@ -527,7 +527,7 @@ const Reports: React.FC = () => {
                       key={s.url}
                       href={s.url}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 font-semibold af-link hover:underline"
                     >
                       {s.title} <ExternalLink size={11} />

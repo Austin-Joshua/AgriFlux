@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import SmartAlert from '../../../Database/Models/SmartAlert';
 import { isDBConnected } from '../config/db';
+import { isRealAdmin } from '../middleware/auth';
 import {
   getOwnerDashboardOverview,
   syncOwnerSmartAlerts,
@@ -96,7 +97,7 @@ export const markAlertRead = async (req: Request, res: Response) => {
     }
     const alert = await SmartAlert.findById(alertId);
     if (!alert) return res.status(404).json({ success: false, message: 'Alert not found.' });
-    if (String(alert.ownerId) !== String(user.id) && user.role !== 'admin') {
+    if (String(alert.ownerId) !== String(user.id) && !isRealAdmin(user)) {
       return res.status(403).json({ success: false, message: 'Forbidden: alert access denied.' });
     }
     alert.read = true;
@@ -136,7 +137,7 @@ export const dismissAlert = async (req: Request, res: Response) => {
     }
     const alert = await SmartAlert.findById(alertId);
     if (!alert) return res.status(404).json({ success: false, message: 'Alert not found.' });
-    if (String(alert.ownerId) !== String(user.id) && user.role !== 'admin') {
+    if (String(alert.ownerId) !== String(user.id) && !isRealAdmin(user)) {
       return res.status(403).json({ success: false, message: 'Forbidden: alert access denied.' });
     }
     alert.dismissed = true;

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../context/ThemeContext';
@@ -16,36 +16,31 @@ import {
 } from 'recharts';
 import { Play, Wind, Loader2 } from 'lucide-react';
 
-const BASE_YIELD: Record<string, number> = {
-  Rice: 4500,
-  Wheat: 3800,
-  Corn: 5000,
-  Millet: 1800,
-  Sorghum: 2200,
+interface ServerScenario {
+  id: string;
+  label: string;
+  predicted: number;
+  change: string;
+  impact: string;
+}
+
+const CROPS = ['Rice', 'Wheat', 'Corn', 'Sugarcane', 'Millet', 'Sorghum'];
+
+const SCENARIO_COLORS: Record<string, string> = {
+  baseline: '#2ea06b',
+  rainDrop: '#e9a93b',
+  warm: '#f97316',
+  drought: '#ef4444',
+  elNino: '#8b5cf6',
 };
 
-const simulateScenario = (
-  crop: string,
-  rainfallChange: number,
-  tempChange: number,
-  drought: number
-) => {
-  const base = BASE_YIELD[crop] || 3500;
-  const rainFactor = rainfallChange > 0 ? 1 + rainfallChange * 0.003 : 1 + rainfallChange * 0.006;
-  const tempFactor = tempChange > 2 ? 1 - (tempChange - 2) * 0.05 : 1;
-  const droughtFactor = 1 - drought * 0.08;
-  const predicted = Math.round(base * rainFactor * tempFactor * droughtFactor);
-  const change = (((predicted - base) / base) * 100).toFixed(1);
-  return { base, predicted, change };
+const SCENARIO_KEYS: Record<string, string> = {
+  baseline: 'simulator.scenarioBaseline',
+  rainDrop: 'simulator.scenarioRainDrop',
+  warm: 'simulator.scenarioWarm',
+  drought: 'simulator.scenarioDrought',
+  elNino: 'simulator.scenarioElNino',
 };
-
-const SCENARIOS = [
-  { key: 'simulator.scenarioBaseline', fallback: 'Baseline', rainfall: 0, temp: 0, drought: 0, color: '#2ea06b' },
-  { key: 'simulator.scenarioRainDrop', fallback: '-20% Rain', rainfall: -20, temp: 0, drought: 1, color: '#e9a93b' },
-  { key: 'simulator.scenarioWarm', fallback: '+2°C Temp', rainfall: 0, temp: 2, drought: 0, color: '#f97316' },
-  { key: 'simulator.scenarioDrought', fallback: 'Severe Drought', rainfall: -40, temp: 3, drought: 2, color: '#ef4444' },
-  { key: 'simulator.scenarioElNino', fallback: 'El Niño', rainfall: -30, temp: 2, drought: 1.5, color: '#8b5cf6' },
-];
 
 const ClimateSimulator: React.FC = () => {
   const { t } = useTranslation();
@@ -55,53 +50,69 @@ const ClimateSimulator: React.FC = () => {
   const [tempChange, setTempChange] = useState(0);
   const [drought, setDrought] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [backendImpact, setBackendImpact] = useState<string | null>(null);
+  const [serverResult, setServerResult] = useState<{
+    base: number;
+    predicted: number;
+    change: string;
+    impact: string;
+    scenarios: ServerScenario[];
+  } | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
 
-  const result = simulateScenario(crop, rainfallChange, tempChange, drought);
-  const deltaNum = Number(result.change);
-
-  const chartData = [
-    ...SCENARIOS.map((s) => {
-      const r = simulateScenario(crop, s.rainfall, s.temp, s.drought);
-      return {
-        name: t(s.key, s.fallback),
-        yield: r.predicted,
-        change: Number(r.change),
-        color: s.color,
-      };
-    }),
-    {
-      name: t('simulator.scenarioCustom', 'Your Scenario'),
-      yield: result.predicted,
-      change: deltaNum,
-      color: '#3b82f6',
-    },
-  ];
-
-  const handleSimulate = async () => {
+  const handleSimulate = useCallback(async () => {
     setLoading(true);
     setApiError(null);
     try {
       const token = localStorage.getItem('agriflux-token');
       const res = await axios.post(
         `${API_URL}/ai/simulate-climate`,
-        { rainfallChange, tempChange },
+        { cropType: crop, rainfallChange, tempChange, drought },
         {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
-          timeout: 8000,
+          timeout: 15000,
         }
       );
-      setBackendImpact(res.data?.impact || null);
+      if (typeof res.data?.predicted === 'number' && Array.isArray(res.data?.scenarios)) {
+        setServerResult(res.data);
+      } else {
+        throw new Error('Invalid simulation response');
+      }
     } catch {
       setApiError(
         t('simulator.backendError', 'Backend simulation endpoint unavailable (sign in required).')
       );
-      setBackendImpact(null);
+      setServerResult(null);
     } finally {
       setLoading(false);
     }
-  };
+  }, [crop, rainfallChange, tempChange, drought, t]);
+
+  useEffect(() => {
+    void handleSimulate();
+  }, [handleSimulate]);
+
+  const result = serverResult
+    ? { base: serverResult.base, predicted: serverResult.predicted, change: serverResult.change }
+    : { base: 0, predicted: 0, change: '0.0' };
+  const deltaNum = Number(result.change);
+  const backendImpact = serverResult?.impact || null;
+
+  const chartData = serverResult
+    ? [
+        ...serverResult.scenarios.map((s) => ({
+          name: t(SCENARIO_KEYS[s.id] || s.id, s.label),
+          yield: s.predicted,
+          change: Number(s.change),
+          color: SCENARIO_COLORS[s.id] || '#2ea06b',
+        })),
+        {
+          name: t('simulator.scenarioCustom', 'Your Scenario'),
+          yield: serverResult.predicted,
+          change: Number(serverResult.change),
+          color: '#3b82f6',
+        },
+      ]
+    : [];
 
   const axisColor = isDark ? 'rgba(241,236,227,0.72)' : 'rgba(30,41,59,0.75)';
   const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
@@ -150,7 +161,7 @@ const ClimateSimulator: React.FC = () => {
                 onChange={(e) => setCrop(e.target.value)}
                 className="input-field py-2 text-xs"
               >
-                {Object.keys(BASE_YIELD).map((c) => (
+                {CROPS.map((c) => (
                   <option key={c} value={c}>
                     {t(`crops.${c}`, c)}
                   </option>
