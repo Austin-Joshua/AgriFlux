@@ -7,10 +7,12 @@ import { signInWithPopup } from 'firebase/auth';
 import {
   Bell,
   CheckCircle,
+  Copy,
   Cpu,
   Eye,
   EyeOff,
   Globe,
+  KeyRound,
   Loader2,
   Lock,
   LogOut,
@@ -101,6 +103,35 @@ const Settings: React.FC = () => {
   >([]);
   const [loadingAdminUsers, setLoadingAdminUsers] = useState(false);
   const [updatingRoleId, setUpdatingRoleId] = useState<string | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [generatingCodes, setGeneratingCodes] = useState(false);
+
+  const handleGenerateRecoveryCodes = async () => {
+    setGeneratingCodes(true);
+    try {
+      const res = await axios.post(
+        `${API_URL}/auth/recovery-codes/generate`,
+        {},
+        {
+          headers: { Authorization: `Bearer ${localStorage.getItem('agriflux-token') || ''}` },
+          timeout: 15000,
+        }
+      );
+      if (Array.isArray(res.data?.codes)) {
+        // Keep plaintext recovery codes in React memory only — never persist to browser storage.
+        setRecoveryCodes(res.data.codes);
+        toast.success(
+          t('settingsPage.recoveryGenerated', '8 offline recovery codes created. Save them now.')
+        );
+      }
+    } catch {
+      toast.error(
+        t('settingsPage.recoveryError', 'Could not generate recovery codes. Please try again.')
+      );
+    } finally {
+      setGeneratingCodes(false);
+    }
+  };
 
   const fetchAdminUsers = useCallback(async () => {
     if (!isAdmin) return;
@@ -1104,6 +1135,79 @@ const Settings: React.FC = () => {
                 </p>
               )}
             </form>
+
+            {/* Offline Recovery Codes (zero-cost alternative to email/SMS reset) */}
+            <div className="pt-4 mt-4 border-t border-[var(--af-border)] space-y-3 text-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-bold text-[var(--af-text)] flex items-center gap-1.5">
+                    <KeyRound size={14} style={{ color: 'var(--af-gold)' }} />
+                    <span>{t('settingsPage.recoveryTitle', 'Offline Recovery Codes')}</span>
+                  </h3>
+                  <p className="text-[11px] text-[var(--af-text-secondary)] mt-0.5">
+                    {t(
+                      'settingsPage.recoveryDesc',
+                      'Generate 8 one-time codes to reset your password for free — no email or SMS needed.'
+                    )}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  id="generate-recovery-codes"
+                  disabled={generatingCodes || isDemo}
+                  title={isDemo ? demoReadOnlyReason : undefined}
+                  onClick={() => void handleGenerateRecoveryCodes()}
+                  className="af-btn-ghost px-3 py-2 rounded-xl border border-[var(--af-border)] font-semibold inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50"
+                >
+                  {generatingCodes ? (
+                    <Loader2 size={13} className="animate-spin" />
+                  ) : (
+                    <KeyRound size={13} />
+                  )}
+                  <span>
+                    {t('settingsPage.recoveryGenerateBtn', 'Generate 8 Recovery Codes')}
+                  </span>
+                </button>
+              </div>
+
+              {recoveryCodes && (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2.5">
+                  <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-200">
+                    {t(
+                      'settingsPage.recoveryOnceWarning',
+                      'Save or write down these codes now. Each works once and they will never be shown again.'
+                    )}
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs">
+                    {recoveryCodes.map((c) => (
+                      <code
+                        key={c}
+                        className="px-2.5 py-1.5 rounded-lg bg-[var(--af-card-botanical)] border border-[var(--af-border)] text-center text-[var(--af-text)] select-all"
+                      >
+                        {c}
+                      </code>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard
+                        .writeText(recoveryCodes.join('\n'))
+                        .then(() =>
+                          toast.success(
+                            t('settingsPage.recoveryCopied', 'Recovery codes copied.')
+                          )
+                        )
+                        .catch(() => {});
+                    }}
+                    className="af-btn-primary px-3 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Copy size={12} />
+                    <span>{t('settingsPage.recoveryCopyAll', 'Copy All Codes')}</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </section>
 
           {/* 4. ADMIN ACCESS & ROLE MANAGEMENT (Admin-only) */}

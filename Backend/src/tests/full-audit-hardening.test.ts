@@ -8,11 +8,69 @@
  * - Backend Helmet CSP uses defaultSrc: ['none'] and express-rate-limit uses named import
  * - Unused Marketplace.tsx / Commerce.tsx removed
  * - AddDeviceModal never writes deviceToken to localStorage / sessionStorage
+ * - Zero-cost offline recovery codes & admin-issued 30-min reset codes work once & revoke sessions
+ * - httpOnly cookie token extraction works alongside Bearer auth
  */
 import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
-import { escapeRegExp, isOwnerOrAdmin, isRealAdmin } from '../middleware/auth';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import User from '../../../Database/Models/User';
+import * as dbConfig from '../config/db';
+import { env } from '../config/env';
+import {
+  auth,
+  escapeRegExp,
+  extractAuthToken,
+  isOwnerOrAdmin,
+  isRealAdmin,
+} from '../middleware/auth';
+import {
+  generateRecoveryCodes,
+  issueAdminResetCode,
+  resetPasswordWithCode,
+  login,
+} from '../controllers/auth.controller';
+
+const mockRes = () => {
+  const res: any = {
+    statusCode: 200,
+    body: null,
+    cookies: {} as Record<string, any>,
+    status(c: number) {
+      this.statusCode = c;
+      return this;
+    },
+    json(b: any) {
+      this.body = b;
+      return this;
+    },
+    cookie(k: string, v: string, opts: any) {
+      this.cookies[k] = { value: v, opts };
+      return this;
+    },
+    clearCookie(k: string) {
+      delete this.cookies[k];
+      return this;
+    },
+  };
+  return res;
+};
+
+const mockReq = (overrides: Record<string, any> = {}): any => ({
+  headers: {},
+  header(name: string) {
+    const k = name.toLowerCase();
+    return this.headers[k] ?? this.headers[name];
+  },
+  body: {},
+  params: {},
+  query: {},
+  ip: '127.0.0.1',
+  ...overrides,
+});
 
 export async function runFullAuditHardeningTests(): Promise<
   { name: string; passed: boolean; error?: string }[]
@@ -189,6 +247,212 @@ export async function runFullAuditHardeningTests(): Promise<
       passed: false,
       error: e.message,
     });
+  }
+
+  // 6–8. DB-backed tests: zero-cost offline recovery codes, admin reset codes & httpOnly cookie auth
+  const mongod = await MongoMemoryServer.create();
+  try {
+    const modelMongoose = User.db.base;
+    if (modelMongoose.connection.readyState !== 0) await modelMongoose.disconnect();
+    await modelMongoose.connect(mongod.getUri());
+    Object.defineProperty(dbConfig, 'isDBConnected', { get: () => true, configurable: true });
+
+    // 6. User offline recovery codes: generate 8, store hashed only, single-use reset revokes old JWT
+    try {
+      const farmer: any = await User.create({
+        id: 'recov-farmer-uuid-1',
+        name: 'Recovery Farmer',
+        email: 'recover@example.com',
+        password: await bcrypt.hash('oldPass123', 10),
+        role: 'farmer',
+        tokenVersion: 0,
+      });
+      const rGen = mockRes();
+      await generateRecoveryCodes(
+        mockReq({ user: { id: String(farmer._id), role: 'farmer' } }),
+        rGen
+      );
+      assert.strictEqual(rGen.statusCode, 200);
+      assert.strictEqual(rGen.body.codes.length, 8);
+      const firstCode: string = rGen.body.codes[0];
+
+      // Stored values must be SHA-256 hashes, never plaintext
+      const rawDoc: any = await User.findById(farmer._id).select('+recoveryCodeHashes').lean();
+      assert.ok(!rawDoc.recoveryCodeHashes.includes(firstCode));
+
+      const oldToken = jwt.sign({ id: String(farmer._id), role: 'farmer', tv: 0 }, env.JWT_SECRET, {
+        expiresIn: '1h',
+      });
+
+      // Redeem code once -> succeeds & removes that code
+      const rReset = mockRes();
+      await resetPasswordWithCode(
+        mockReq({
+          body: {
+            identifier: 'recover@example.com',
+            code: firstCode.toLowerCase(),
+            newPassword: 'newPass456',
+          },
+        }),
+        rReset
+      );
+      assert.strictEqual(rReset.statusCode, 200);
+      assert.strictEqual(rReset.body.remainingRecoveryCodes, 7);
+
+      // Reusing same code must fail (400)
+      const rReuse = mockRes();
+      await resetPasswordWithCode(
+        mockReq({
+          body: {
+            identifier: 'recover@example.com',
+            code: firstCode,
+            newPassword: 'otherPass789',
+          },
+        }),
+        rReuse
+      );
+      assert.strictEqual(rReuse.statusCode, 400);
+
+      // Old JWT is revoked
+      let nextCalled = false;
+      const rOld = mockRes();
+      await auth(mockReq({ headers: { authorization: `Bearer ${oldToken}` } }), rOld, () => {
+        nextCalled = true;
+      });
+      assert.strictEqual(nextCalled, false);
+      assert.strictEqual(rOld.statusCode, 401);
+
+      // Login with new password succeeds & sets httpOnly cookie
+      const rLogin = mockRes();
+      await login(
+        mockReq({ body: { identifier: 'recover@example.com', password: 'newPass456' } }),
+        rLogin
+      );
+      assert.strictEqual(rLogin.statusCode, 200);
+      assert.ok(rLogin.cookies['agriflux_token']?.opts?.httpOnly === true);
+
+      results.push({
+        name: 'Hardening 6: Zero-cost offline recovery codes hashed, single-use, revoke old sessions & set httpOnly cookie',
+        passed: true,
+      });
+    } catch (e: any) {
+      results.push({
+        name: 'Hardening 6: Zero-cost offline recovery codes hashed, single-use, revoke old sessions & set httpOnly cookie',
+        passed: false,
+        error: e.message,
+      });
+    }
+
+    // 7. Admin-issued 30-min reset code (single-use, rejects demo admin & expired codes)
+    try {
+      const target: any = await User.create({
+        id: 'admin-reset-target-1',
+        name: 'Target Farmer',
+        email: 'target-reset@example.com',
+        password: await bcrypt.hash('initPass123', 10),
+        role: 'farmer',
+        tokenVersion: 0,
+      });
+
+      const rDemoAdmin = mockRes();
+      await issueAdminResetCode(
+        mockReq({
+          user: { id: 'demo-admin', role: 'admin', isDemo: true },
+          params: { userId: String(target._id) },
+        }),
+        rDemoAdmin
+      );
+      assert.strictEqual(rDemoAdmin.statusCode, 403);
+
+      const rIssue = mockRes();
+      await issueAdminResetCode(
+        mockReq({
+          user: { id: 'real-admin', role: 'admin', isDemo: false },
+          params: { userId: String(target._id) },
+        }),
+        rIssue
+      );
+      assert.strictEqual(rIssue.statusCode, 200);
+      const adminCode: string = rIssue.body.code;
+
+      const rRedeem = mockRes();
+      await resetPasswordWithCode(
+        mockReq({
+          body: {
+            identifier: 'target-reset@example.com',
+            code: adminCode,
+            newPassword: 'resetByAdmin1',
+          },
+        }),
+        rRedeem
+      );
+      assert.strictEqual(rRedeem.statusCode, 200);
+
+      const rReuse = mockRes();
+      await resetPasswordWithCode(
+        mockReq({
+          body: {
+            identifier: 'target-reset@example.com',
+            code: adminCode,
+            newPassword: 'resetAgain2',
+          },
+        }),
+        rReuse
+      );
+      assert.strictEqual(rReuse.statusCode, 400);
+
+      results.push({
+        name: 'Hardening 7: Admin-issued 30-min reset code rejects demo admin and is single-use',
+        passed: true,
+      });
+    } catch (e: any) {
+      results.push({
+        name: 'Hardening 7: Admin-issued 30-min reset code rejects demo admin and is single-use',
+        passed: false,
+        error: e.message,
+      });
+    }
+
+    // 8. Dual-mode cookie extraction authenticates cookie-only requests
+    try {
+      const cookieUser: any = await User.create({
+        id: 'cookie-user-1',
+        name: 'Cookie User',
+        email: 'cookie-user@example.com',
+        password: await bcrypt.hash('cookiePass123', 10),
+        role: 'farmer',
+        tokenVersion: 0,
+      });
+      const tok = jwt.sign({ id: String(cookieUser._id), role: 'farmer', tv: 0 }, env.JWT_SECRET, {
+        expiresIn: '1h',
+      });
+      assert.strictEqual(
+        extractAuthToken(mockReq({ headers: { cookie: `foo=bar; agriflux_token=${tok}` } })),
+        tok
+      );
+
+      let cookieAuthed = false;
+      const rCookie = mockRes();
+      await auth(mockReq({ headers: { cookie: `agriflux_token=${tok}` } }), rCookie, () => {
+        cookieAuthed = true;
+      });
+      assert.strictEqual(cookieAuthed, true, 'auth middleware must accept httpOnly cookie token');
+
+      results.push({
+        name: 'Hardening 8: Dual-mode httpOnly cookie extraction authenticates cookie-only requests',
+        passed: true,
+      });
+    } catch (e: any) {
+      results.push({
+        name: 'Hardening 8: Dual-mode httpOnly cookie extraction authenticates cookie-only requests',
+        passed: false,
+        error: e.message,
+      });
+    }
+  } finally {
+    const modelMongoose = User.db.base;
+    if (modelMongoose.connection.readyState !== 0) await modelMongoose.disconnect();
+    await mongod.stop();
   }
 
   return results;

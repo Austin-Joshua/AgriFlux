@@ -38,9 +38,34 @@ export const isTokenVersionValid = async (decoded: any): Promise<boolean> => {
   return true;
 };
 
+export const AUTH_COOKIE_NAME = 'agriflux_token';
+
+/**
+ * Extracts a JWT from either the Authorization Bearer header or the httpOnly auth cookie.
+ */
+export const extractAuthToken = (req: Request): string | undefined => {
+  const header = req.header('Authorization');
+  if (header?.startsWith('Bearer ')) {
+    const t = header.slice(7).trim();
+    if (t) return t;
+  }
+  const cookieHeader = req.header('Cookie');
+  if (!cookieHeader) return undefined;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === AUTH_COOKIE_NAME) {
+      const val = part.slice(idx + 1).trim();
+      return val ? decodeURIComponent(val) : undefined;
+    }
+  }
+  return undefined;
+};
+
 export const auth = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const token = req.header('Authorization')?.replace('Bearer ', '');
+    const token = extractAuthToken(req);
 
     if (!token) {
       return res.status(401).json({ message: 'No authorization token, access denied' });
