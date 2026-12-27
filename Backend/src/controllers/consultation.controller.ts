@@ -333,10 +333,8 @@ export const updateConsultationStatus = async (req: Request, res: Response) => {
           });
         }
       } else if (authUser.role === 'agronomist') {
-        if (
-          consultation.expertId !== authUser.id &&
-          !(authUser.name && consultation.expertName === authUser.name)
-        ) {
+        const memKeys = [authUser.id, authUser.email].filter(Boolean).map(String);
+        if (!memKeys.includes(String(consultation.expertId))) {
           return res.status(403).json({
             success: false,
             message:

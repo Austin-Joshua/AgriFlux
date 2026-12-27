@@ -539,7 +539,7 @@ export async function runStaleTelemetrySafetyTests(): Promise<
         forceOverride: true,
         overrideReason: 'Admin emergency override after verified field inspection.',
       },
-      user: { email: 'admin@agriflux.com', role: 'admin' },
+      user: { email: 'austinjoshuamj@gmail.com', role: 'admin', isDemo: false },
     };
     const adminOverrideRes = createMockRes();
     await controlPump(adminOverrideReq, adminOverrideRes);

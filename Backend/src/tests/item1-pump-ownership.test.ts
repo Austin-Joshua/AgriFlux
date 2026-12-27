@@ -199,7 +199,12 @@ export async function runItem1PumpOwnershipTests(): Promise<
         pumpStatus: true,
         fieldId: String(fieldB._id),
         deviceId: 'dev-b-01',
-        user: { id: String(admin), email: 'admin@test.com', role: 'admin' },
+        user: {
+          id: String(admin),
+          email: 'austinjoshuamj@gmail.com',
+          role: 'admin',
+          isDemo: false,
+        },
         forceOverride: true,
         channel: 'rest',
       });

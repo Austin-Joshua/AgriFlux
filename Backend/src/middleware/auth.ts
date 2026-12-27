@@ -57,7 +57,12 @@ export const extractCookieToken = (cookieHeader?: string): string | undefined =>
     const key = part.slice(0, idx).trim();
     if (key === AUTH_COOKIE_NAME) {
       const val = part.slice(idx + 1).trim();
-      return val ? decodeURIComponent(val) : undefined;
+      if (!val) return undefined;
+      try {
+        return decodeURIComponent(val);
+      } catch {
+        return undefined;
+      }
     }
   }
   return undefined;

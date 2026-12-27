@@ -284,7 +284,10 @@ export const recordAgronomistReview = async (req: Request, res: Response) => {
     const status = error.statusCode || 500;
     return res.status(status).json({
       success: false,
-      message: error.message || 'Error recording agronomist review',
+      message:
+        status >= 500
+          ? safeErr(error, 'Error recording agronomist review', 'field-intelligence')
+          : error.message || 'Error recording agronomist review',
     });
   }
 };

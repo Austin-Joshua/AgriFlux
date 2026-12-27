@@ -664,5 +664,90 @@ export async function runAuditSecuritySuite47Tests(): Promise<
     });
   }
 
+  // 8. Final polish: recordAgronomistReview safeErr on 500, issueActuatorCommand isRealAdmin, route RBAC & rate limiters
+  try {
+    const fiCtrlSrc = fs.readFileSync(
+      path.resolve(__dirname, '../controllers/field-intelligence.controller.ts'),
+      'utf8'
+    );
+    assert.ok(
+      fiCtrlSrc.includes('status >= 500') &&
+        fiCtrlSrc.includes("safeErr(error, 'Error recording agronomist review'"),
+      'recordAgronomistReview must mask 500 errors with safeErr()'
+    );
+
+    const iotCtrlSrc = fs.readFileSync(
+      path.resolve(__dirname, '../controllers/iot.controller.ts'),
+      'utf8'
+    );
+    assert.ok(
+      iotCtrlSrc.includes('const allowOverride = requestedOverride && isRealAdmin(input.user);'),
+      'issueActuatorCommand override must require isRealAdmin(input.user)'
+    );
+    assert.strictEqual(
+      /actorRole === 'admin' && !callerIsDemo/.test(iotCtrlSrc),
+      false,
+      'issueActuatorCommand must not use inline admin check without owner email check'
+    );
+
+    const schedSrc = fs.readFileSync(
+      path.resolve(__dirname, '../routes/scheduler.routes.ts'),
+      'utf8'
+    );
+    assert.ok(
+      schedSrc.includes("'/health', requireRole('admin'") &&
+        schedSrc.includes("'/run-now', requireRole('admin'"),
+      'scheduler.routes.ts must mount requireRole(admin) on /health and /run-now'
+    );
+
+    const reportRoutesSrc = fs.readFileSync(
+      path.resolve(__dirname, '../routes/report.routes.ts'),
+      'utf8'
+    );
+    assert.ok(
+      reportRoutesSrc.includes('reportGenerateLimiter'),
+      'report.routes.ts must rate-limit POST /generate'
+    );
+
+    const dashRoutesSrc = fs.readFileSync(
+      path.resolve(__dirname, '../routes/dashboard.routes.ts'),
+      'utf8'
+    );
+    assert.ok(
+      dashRoutesSrc.includes('alertSyncLimiter'),
+      'dashboard.routes.ts must rate-limit POST /alerts/sync'
+    );
+
+    const intelRoutesSrc = fs.readFileSync(
+      path.resolve(__dirname, '../routes/intelligence.routes.ts'),
+      'utf8'
+    );
+    assert.ok(
+      intelRoutesSrc.includes("'/models', requireRole('admin'"),
+      'intelligence.routes.ts must restrict GET /models to admin'
+    );
+
+    const consultSrc = fs.readFileSync(
+      path.resolve(__dirname, '../controllers/consultation.controller.ts'),
+      'utf8'
+    );
+    assert.strictEqual(
+      consultSrc.includes('consultation.expertName === authUser.name'),
+      false,
+      'consultation memory fallback must match by id/email, never display name'
+    );
+
+    results.push({
+      name: 'Sec47 8: review 500 safeErr, issueActuatorCommand isRealAdmin, scheduler/intel RBAC, report/alert limiters & consult ID match',
+      passed: true,
+    });
+  } catch (e: any) {
+    results.push({
+      name: 'Sec47 8: review 500 safeErr, issueActuatorCommand isRealAdmin, scheduler/intel RBAC, report/alert limiters & consult ID match',
+      passed: false,
+      error: e.message,
+    });
+  }
+
   return results;
 }

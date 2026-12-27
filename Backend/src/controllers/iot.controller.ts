@@ -144,7 +144,7 @@ export const issueActuatorCommand = async (
   const rawDeviceId = input.deviceId ? String(input.deviceId).trim() : '';
   const rawFieldId = input.fieldId ? String(input.fieldId).trim() : '';
 
-  if (dbReady && (actorRole !== 'admin' || callerIsDemo)) {
+  if (dbReady && !isRealAdmin(input.user)) {
     if (!rawFieldId || !rawDeviceId) {
       return {
         statusCode: 400,
@@ -224,7 +224,7 @@ export const issueActuatorCommand = async (
   const targetDeviceId = rawDeviceId || 'esp32-node-01';
   const targetFieldId = rawFieldId || (targetDeviceId === 'esp32-node-01' ? 'field-01' : undefined);
   const requestedOverride = input.forceOverride === true || input.bypassSafetyInterlock === true;
-  const allowOverride = requestedOverride && actorRole === 'admin' && !callerIsDemo;
+  const allowOverride = requestedOverride && isRealAdmin(input.user);
 
   if (targetPumpStatus === true) {
     let relevantReading: any = null;
@@ -261,8 +261,8 @@ export const issueActuatorCommand = async (
 
     const quality = evaluateTelemetryQuality(relevantReading);
 
-    // Security rule: farmers are NEVER allowed to bypass the irrigation safety interlock
-    if (requestedOverride && actorRole !== 'admin') {
+    // Security rule: farmers/non-owner admins/demo accounts are NEVER allowed to bypass the irrigation safety interlock
+    if (requestedOverride && !isRealAdmin(input.user)) {
       return {
         statusCode: 403,
         body: {

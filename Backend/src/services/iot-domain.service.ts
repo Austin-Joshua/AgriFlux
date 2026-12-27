@@ -62,7 +62,12 @@ export async function verifyDeviceCredential(
   deviceId: string,
   rawToken: string
 ): Promise<DeviceAuthResult> {
-  if (!deviceId || !rawToken) {
+  if (
+    typeof deviceId !== 'string' ||
+    typeof rawToken !== 'string' ||
+    !deviceId.trim() ||
+    !rawToken
+  ) {
     return { authenticated: false, reason: 'Missing deviceId or device credential token.' };
   }
 
@@ -70,7 +75,9 @@ export async function verifyDeviceCredential(
     return { authenticated: false, reason: 'Persistent device registry unavailable.' };
   }
 
-  const device = await Device.findOne({ deviceId }).select('+credentialHash');
+  const device = await Device.findOne({ deviceId: { $eq: deviceId.trim() } }).select(
+    '+credentialHash'
+  );
   if (!device) {
     return { authenticated: false, reason: 'Device is not registered.' };
   }
