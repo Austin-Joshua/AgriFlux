@@ -137,7 +137,7 @@ demoUsersList.forEach(registerInMemoryUser);
  */
 export const register = async (req: Request, res: Response) => {
   try {
-    const { phone, password, name, farmName, location, email } = req.body;
+    const { phone, password, name, farmName, location, email } = req.body || {};
 
     // ── Check In-Memory Store if DB Offline in Production ───────────────────
     if (!isDBConnected && (env.NODE_ENV === 'production' || !env.ALLOW_DEMO_LOGIN)) {
@@ -147,17 +147,25 @@ export const register = async (req: Request, res: Response) => {
       });
     }
 
-    if (!password || !name || (!phone && !email)) {
+    if (
+      typeof password !== 'string' ||
+      typeof name !== 'string' ||
+      (phone !== undefined && typeof phone !== 'string') ||
+      (email !== undefined && typeof email !== 'string') ||
+      !password ||
+      !name.trim() ||
+      (!phone && !email)
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Please provide full name, password, and mobile number or email.',
       });
     }
 
-    if (password.length < 8) {
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
       return res.status(400).json({
         success: false,
-        message: 'Password must be at least 8 characters in length.',
+        message: 'Password must be at least 8 characters and include both letters and numbers.',
       });
     }
 
@@ -257,7 +265,7 @@ export const register = async (req: Request, res: Response) => {
       });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, 12);
     const newUser = await User.create({
       id: crypto.randomUUID(),
       phone: cleanPhone || undefined,
@@ -330,9 +338,14 @@ export const register = async (req: Request, res: Response) => {
  */
 export const login = async (req: Request, res: Response) => {
   try {
-    const { identifier, password } = req.body;
+    const { identifier, password } = req.body || {};
 
-    if (!identifier || !password) {
+    if (
+      typeof identifier !== 'string' ||
+      typeof password !== 'string' ||
+      !identifier.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Please provide Email or Phone Number, and Password.',
@@ -426,7 +439,7 @@ export const login = async (req: Request, res: Response) => {
         ...(cleanPhone ? [{ phone: cleanPhone }] : []),
         { phone: rawId },
       ],
-    });
+    }).select('+password');
 
     // Constant-time execution defense: execute dummy hash comparison when user is missing to neutralize timing enumeration
     const DUMMY_HASH = '$2a$10$e8A2pB9yC1zD2e3f4g5h6ueKqE5lG7mH8nI9oJ0pK1qL2rM3sN4tO';
@@ -866,13 +879,14 @@ const sanitizeUserProfile = (u: any) => ({
   updatedAt: u.updatedAt,
 });
 
-const findAuthenticatedUser = async (req: Request) => {
+const findAuthenticatedUser = async (req: Request, includePassword = false) => {
   const jwtUser = (req as any).user;
   if (!jwtUser?.id) return null;
   const uid = String(jwtUser.id);
-  return User.findOne({
+  const query = User.findOne({
     $or: [{ id: uid }, ...(mongoose.isValidObjectId(uid) ? [{ _id: uid }] : [])],
   });
+  return includePassword ? query.select('+password') : query;
 };
 
 export const getMe = async (req: Request, res: Response) => {
@@ -1117,7 +1131,7 @@ export const changePassword = async (req: Request, res: Response) => {
       });
     }
 
-    const targetUser = await findAuthenticatedUser(req);
+    const targetUser = await findAuthenticatedUser(req, true);
     if (!targetUser) {
       return res.status(404).json({ success: false, message: 'User profile not found.' });
     }

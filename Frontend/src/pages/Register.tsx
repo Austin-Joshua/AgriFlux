@@ -40,6 +40,11 @@ const Register: React.FC = () => {
       return;
     }
 
+    if (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/\d/.test(form.password)) {
+      setError('Password must be at least 8 characters and include both letters and numbers.');
+      return;
+    }
+
     if (form.password !== form.confirmPassword) {
       setError('Passwords do not match.');
       return;

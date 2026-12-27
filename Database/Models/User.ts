@@ -28,7 +28,7 @@ const UserSchema: Schema = new Schema({
     name:         { type: String, required: true, maxlength: 100 },
     email:        { type: String, unique: true, sparse: true, lowercase: true },
     phone:        { type: String, required: false },
-    password:     { type: String, required: true },
+    password:     { type: String, required: true, select: false },
     role:         { type: String, enum: ['farmer', 'agronomist', 'admin'], default: 'farmer' },
     plan:         { type: String, enum: ['free', 'premium', 'organization'], default: 'free' },
     preferences:  { type: Object, default: {} },

@@ -18,6 +18,7 @@ import User from '../../../Database/Models/User';
 import { env, OWNER_ADMIN_EMAIL, validateProductionSecurity } from '../config/env';
 import { auth } from '../middleware/auth';
 import { getUserConsultations } from '../controllers/consultation.controller';
+import { login, register } from '../controllers/auth.controller';
 import blockchainRoutes from '../routes/blockchain.routes';
 import iotRoutes from '../routes/iot.routes';
 
@@ -287,6 +288,50 @@ export async function runAuditSecuritySuite47Tests(): Promise<
       opRes
     );
     assert.strictEqual(opStatus, 400);
+
+    // Auth hardening regression: non-string identifier/password rejected with 400, weak password 400, select:false on password
+    let loginTypeStatus = 0;
+    const mkRes = (setter: (c: number) => void): any => ({
+      status(c: number) {
+        setter(c);
+        return this;
+      },
+      json() {
+        return this;
+      },
+    });
+    await login(
+      { body: { identifier: { $ne: '' }, password: 'x' } } as any,
+      mkRes((c) => (loginTypeStatus = c))
+    );
+    assert.strictEqual(loginTypeStatus, 400);
+
+    let regTypeStatus = 0;
+    await register(
+      { body: { name: {}, email: 'a@b.com', password: 'Password1' } } as any,
+      mkRes((c) => (regTypeStatus = c))
+    );
+    assert.strictEqual(regTypeStatus, 400);
+
+    let regWeakStatus = 0;
+    await register(
+      { body: { name: 'Weak Pass', email: 'weak@example.com', password: 'onlyletters' } } as any,
+      mkRes((c) => (regWeakStatus = c))
+    );
+    assert.strictEqual(regWeakStatus, 400);
+
+    const userModelSrc = fs.readFileSync(
+      path.resolve(__dirname, '../../../Database/Models/User.ts'),
+      'utf8'
+    );
+    assert.ok(
+      /password:\s*\{[^}]*select:\s*false/.test(userModelSrc),
+      'User.password must have select: false'
+    );
+    assert.ok(
+      authCtrlSrc.includes('bcrypt.hash(password, 12)'),
+      'register() must use bcrypt cost 12'
+    );
 
     results.push({
       name: 'Sec47 4: trust proxy=2, farm isRealAdmin(), user/device-keyed limiters, env checks, report isDemo, finance bounds & 0 raw 500s',
