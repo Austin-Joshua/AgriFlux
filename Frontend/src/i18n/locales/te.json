@@ -2431,7 +2431,12 @@
     "recoveryGenerateBtn": "8 రికవరీ కోడ్‌లు రూపొందించండి",
     "recoveryOnceWarning": "ఈ కోడ్‌లను ఇప్పుడే సేవ్ చేయండి. ప్రతి ఒక్కటి ఒకసారి మాత్రమే పని చేస్తుంది.",
     "recoveryCopied": "రికవరీ కోడ్‌లు కాపీ చేయబడ్డాయి.",
-    "recoveryCopyAll": "అన్నీ కాపీ చేయండి"
+    "recoveryCopyAll": "అన్నీ కాపీ చేయండి",
+    "tabProfile": "ప్రొఫైల్",
+    "tabPrefs": "ప్రాధాన్యത",
+    "tabSecurity": "భద్రత",
+    "tabAccess": "యాక్సెస్",
+    "tabDevices": "పరికరాలు"
   },
   "knowledgeArticles": {
     "tnau-rice-irrigation-01": {

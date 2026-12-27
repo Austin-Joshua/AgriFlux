@@ -12,6 +12,7 @@ import {
   formatLocalizedNumber,
 } from '../utils/localeFormat';
 import { getOptionalAuthHeaders } from '../lib/authToken';
+import { useAuth } from '../context/AuthContext';
 
 interface FinanceData {
   summary: {
@@ -60,7 +61,11 @@ const EXPENSE_CATEGORIES = [
   'other',
 ];
 
+const FINANCE_CACHE_TTL_MS = 60_000;
+let financeSummaryCache: { key: string; at: number; data: FinanceData | null } | null = null;
+
 const Finance: React.FC = () => {
+  const { user } = useAuth();
   const { t, i18n } = useTranslation();
   const [selectedCtx, setSelectedCtx] = useState<SelectedFieldContext>({
     farm: null,
@@ -98,20 +103,32 @@ const Finance: React.FC = () => {
   const authHeaders = () => getOptionalAuthHeaders();
 
   const loadData = useCallback(async () => {
-    setLoading(true);
+    const cacheKey = user?.id || 'anon';
+    if (
+      financeSummaryCache &&
+      financeSummaryCache.key === cacheKey &&
+      Date.now() - financeSummaryCache.at < FINANCE_CACHE_TTL_MS
+    ) {
+      setData(financeSummaryCache.data);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const res = await axios.get(`${API_URL}/finance/summary`, {
         headers: authHeaders(),
         timeout: 8000,
       });
-      setData(res.data?.data || null);
+      const next = res.data?.data || null;
+      setData(next);
+      financeSummaryCache = { key: cacheKey, at: Date.now(), data: next };
     } catch (err: unknown) {
       setError(getFriendlyApiError(err, t('financePage.loadError', 'Failed to load data.')));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, user?.id]);
 
   useEffect(() => {
     void loadData();

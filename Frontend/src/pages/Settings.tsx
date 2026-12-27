@@ -94,6 +94,7 @@ const Settings: React.FC = () => {
   const [loadingDevices, setLoadingDevices] = useState(false);
 
   const isAdmin = isOwnerAdminUser(user);
+  const [mobileTab, setMobileTab] = useState<'profile' | 'prefs' | 'security' | 'extra'>('profile');
   const isDemo = Boolean(user?.isDemo);
   const demoReadOnlyReason = t(
     'demo.writeDisabledReason',
@@ -643,8 +644,33 @@ const Settings: React.FC = () => {
         </div>
       ) : (
         <>
+          {/* Compact mobile-only tab strip so /settings stays <=2 swipes on phones */}
+          <div className="grid grid-cols-4 gap-1.5 md:hidden" role="tablist" aria-label="Settings sections">
+            {([
+              { id: 'profile', label: t('settingsPage.tabProfile', 'Profile') },
+              { id: 'prefs', label: t('settingsPage.tabPrefs', 'Prefs') },
+              { id: 'security', label: t('settingsPage.tabSecurity', 'Security') },
+              { id: 'extra', label: isAdmin ? t('settingsPage.tabAccess', 'Access') : t('settingsPage.tabDevices', 'Devices') },
+            ] as const).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === tab.id}
+                onClick={() => setMobileTab(tab.id)}
+                className={`px-2 py-2 rounded-xl text-[11px] font-semibold transition-colors ${
+                  mobileTab === tab.id
+                    ? 'bg-[var(--af-forest)] text-[#f6f1e8]'
+                    : 'bg-[var(--af-card-elevated)] text-[var(--af-text-secondary)] border border-[var(--af-border)]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           {/* 1. UNIFIED PROFILE + ACCOUNT DATA */}
-          <section className="af-panel p-5 sm:p-6 space-y-5">
+          <section className={`af-panel p-4 sm:p-6 space-y-4 sm:space-y-5 ${mobileTab !== 'profile' ? 'hidden md:block' : ''}`}>
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-[var(--af-border)]">
               <div className="flex items-center gap-3.5 min-w-0">
                 {avatarUrl ? (
@@ -928,7 +954,7 @@ const Settings: React.FC = () => {
           </section>
 
           {/* 2. UNIFIED PREFERENCES — Appearance + Language + Notifications in ONE card */}
-          <section className="af-panel p-5 sm:p-6 space-y-5">
+          <section className={`af-panel p-4 sm:p-6 space-y-4 sm:space-y-5 ${mobileTab !== 'prefs' ? 'hidden md:block' : ''}`}>
             <h2 className="section-header text-base text-[var(--af-heading-primary)] flex items-center gap-2">
               <SlidersHorizontal size={17} style={{ color: 'var(--af-gold)' }} />
               <span>{t('settingsPage.preferencesHeading', 'Appearance, Language & Notifications')}</span>
@@ -1046,7 +1072,7 @@ const Settings: React.FC = () => {
           </section>
 
           {/* 3. SECURITY — Compact Horizontal Password Form */}
-          <section className="af-panel p-5 sm:p-6 space-y-4">
+          <section className={`af-panel p-4 sm:p-6 space-y-4 ${mobileTab !== 'security' ? 'hidden md:block' : ''}`}>
             <h2 className="section-header text-base text-[var(--af-heading-primary)] flex items-center gap-2">
               <Shield size={17} style={{ color: 'var(--af-gold)' }} />
               <span>{t('settings.securitySettings', 'Security Settings')}</span>
@@ -1211,7 +1237,7 @@ const Settings: React.FC = () => {
 
           {/* 4. ADMIN ACCESS & ROLE MANAGEMENT (Admin-only) */}
           {isAdmin ? (
-            <section className="af-panel p-5 sm:p-6 space-y-3">
+            <section className={`af-panel p-4 sm:p-6 space-y-3 ${mobileTab !== 'extra' ? 'hidden md:block' : ''}`}>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="section-header text-base text-[var(--af-heading-primary)] flex items-center gap-2">
                   <Shield size={17} style={{ color: 'var(--af-gold)' }} />
@@ -1291,7 +1317,7 @@ const Settings: React.FC = () => {
             </section>
           ) : (
           /* 4. CONNECTED IOT DEVICES (Farmer / Agronomist) */
-          <section className="af-panel p-5 sm:p-6 space-y-3">
+          <section className={`af-panel p-4 sm:p-6 space-y-3 ${mobileTab !== 'extra' ? 'hidden md:block' : ''}`}>
             <div className="flex items-center justify-between gap-2">
               <h2 className="section-header text-base text-[var(--af-heading-primary)] flex items-center gap-2">
                 <Cpu size={17} style={{ color: 'var(--af-teal)' }} />

@@ -2431,7 +2431,12 @@
     "recoveryGenerateBtn": "8 மீட்பு குறியீடுகளை உருவாக்கு",
     "recoveryOnceWarning": "இவற்றை இப்போதே எழுதி/சேமித்து வைக்கவும். ஒவ்வொன்றும் ஒருமுறை மட்டுமே வேலை செய்யும்.",
     "recoveryCopied": "மீட்பு குறியீடுகள் நகலெடுக்கப்பட்டன.",
-    "recoveryCopyAll": "அனைத்தையும் நகலெடு"
+    "recoveryCopyAll": "அனைத்தையும் நகலெடு",
+    "tabProfile": "சுயவிவரம்",
+    "tabPrefs": "அமைப்பு",
+    "tabSecurity": "பாதுகாப்பு",
+    "tabAccess": "அணுகல்",
+    "tabDevices": "சாதனங்கள்"
   },
   "knowledgeArticles": {
     "tnau-rice-irrigation-01": {

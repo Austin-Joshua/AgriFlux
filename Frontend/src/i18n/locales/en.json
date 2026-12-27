@@ -2431,7 +2431,12 @@
     "recoveryGenerateBtn": "Generate 8 Recovery Codes",
     "recoveryOnceWarning": "Save or write down these codes now. Each works once and they will never be shown again.",
     "recoveryCopied": "Recovery codes copied.",
-    "recoveryCopyAll": "Copy All Codes"
+    "recoveryCopyAll": "Copy All Codes",
+    "tabProfile": "Profile",
+    "tabPrefs": "Prefs",
+    "tabSecurity": "Security",
+    "tabAccess": "Access",
+    "tabDevices": "Devices"
   },
   "knowledgeArticles": {
     "tnau-rice-irrigation-01": {

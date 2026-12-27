@@ -18,6 +18,7 @@ import SEO from '../components/SEO';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
 import { formatLocalizedDate, formatLocalizedNumber } from '../utils/localeFormat';
 import { getOptionalAuthHeaders } from '../lib/authToken';
+import { useAuth } from '../context/AuthContext';
 
 interface GrowthStageEntry {
   stage: string;
@@ -104,7 +105,22 @@ const prettyLabel = (s: string) =>
 
 type TabKey = 'overview' | 'cycles' | 'activities' | 'calendar' | 'timeline';
 
+interface OpsSummary {
+  activeCyclesCount: number;
+  harvestedCyclesCount: number;
+  upcomingActivitiesCount: number;
+  completedActivitiesCount: number;
+  fieldsUnderCultivation: number;
+}
+
+const OPS_CACHE_TTL_MS = 60_000;
+const opsOverviewCache = new Map<
+  string,
+  { at: number; summary: OpsSummary; cycles: CycleItem[]; activities: ActivityItem[] }
+>();
+
 const FarmOperations: React.FC = () => {
+  const { user } = useAuth();
   const { t, i18n } = useTranslation();
   const [tab, setTab] = useState<TabKey>('overview');
   const [calendarView, setCalendarView] = useState<'list' | 'weekly' | 'monthly'>('list');
@@ -166,7 +182,16 @@ const FarmOperations: React.FC = () => {
   const authHeaders = () => getOptionalAuthHeaders();
 
   const loadData = useCallback(async (fieldId?: string) => {
-    setLoading(true);
+    const cacheKey = `${user?.id || 'anon'}:${fieldId || 'all'}`;
+    const cached = opsOverviewCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < OPS_CACHE_TTL_MS) {
+      setSummary(cached.summary);
+      setCycles(cached.cycles);
+      setActivities(cached.activities);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
       const qs = fieldId ? `?fieldId=${encodeURIComponent(fieldId)}` : '';
@@ -176,16 +201,24 @@ const FarmOperations: React.FC = () => {
       });
       const d = res.data?.data;
       if (d) {
+        const nextCycles = Array.isArray(d.cycles) ? d.cycles : [];
+        const nextActivities = Array.isArray(d.activities) ? d.activities : [];
         setSummary(d.summary);
-        setCycles(Array.isArray(d.cycles) ? d.cycles : []);
-        setActivities(Array.isArray(d.activities) ? d.activities : []);
+        setCycles(nextCycles);
+        setActivities(nextActivities);
+        opsOverviewCache.set(cacheKey, {
+          at: Date.now(),
+          summary: d.summary,
+          cycles: nextCycles,
+          activities: nextActivities,
+        });
       }
     } catch (err: unknown) {
       setError(getFriendlyApiError(err, t('operationsPage.loadError', 'Failed to load farm operations.')));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, user?.id]);
 
   useEffect(() => {
     void loadData(selectedCtx.field?._id);

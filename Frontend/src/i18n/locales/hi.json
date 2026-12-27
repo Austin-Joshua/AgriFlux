@@ -2431,7 +2431,12 @@
     "recoveryGenerateBtn": "8 रिकवरी कोड बनाएं",
     "recoveryOnceWarning": "इन कोड को अभी सहेज लें या लिख लें। हर कोड एक बार काम करता है और फिर नहीं दिखेगा।",
     "recoveryCopied": "रिकवरी कोड कॉपी हो गए।",
-    "recoveryCopyAll": "सभी कोड कॉपी करें"
+    "recoveryCopyAll": "सभी कोड कॉपी करें",
+    "tabProfile": "प्रोफ़ाइल",
+    "tabPrefs": "पसंद",
+    "tabSecurity": "सुरक्षा",
+    "tabAccess": "पहुँच",
+    "tabDevices": "उपकरण"
   },
   "knowledgeArticles": {
     "tnau-rice-irrigation-01": {

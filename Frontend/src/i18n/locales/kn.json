@@ -2431,7 +2431,12 @@
     "recoveryGenerateBtn": "8 ಕೋಡ್‌ಗಳನ್ನು ರಚಿಸಿ",
     "recoveryOnceWarning": "ಇವುಗಳನ್ನು ಈಗಲೇ ಬರೆದಿಡಿ ಅಥವಾ ಉಳಿಸಿ. ಪ್ರತಿಯೊಂದು ಒಮ್ಮೆ ಮಾತ್ರ ಕೆಲಸ ಮಾಡುತ್ತದೆ.",
     "recoveryCopied": "ಕೋಡ್‌ಗಳು ನಕಲಾಗಿವೆ.",
-    "recoveryCopyAll": "ಎಲ್ಲವನ್ನು ನಕಲಿಸಿ"
+    "recoveryCopyAll": "ಎಲ್ಲವನ್ನು ನಕಲಿಸಿ",
+    "tabProfile": "ಪ್ರೊಫೈಲ್",
+    "tabPrefs": "ಆದ್ಯತೆ",
+    "tabSecurity": "ಭದ್ರತೆ",
+    "tabAccess": "ಪ್ರವೇಶ",
+    "tabDevices": "ಸಾಧನಗಳು"
   },
   "knowledgeArticles": {
     "tnau-rice-irrigation-01": {

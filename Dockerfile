@@ -3,7 +3,7 @@
 # ==============================================================================
 # Stage 1: Build Frontend Assets
 # ==============================================================================
-FROM node:20-alpine AS frontend-builder
+FROM node:22-alpine AS frontend-builder
 WORKDIR /app/Frontend
 
 # Install dependencies (cached if package files are unchanged)
@@ -17,7 +17,7 @@ RUN npm run build
 # ==============================================================================
 # Stage 2: Build Backend TypeScript
 # ==============================================================================
-FROM node:20-alpine AS backend-builder
+FROM node:22-alpine AS backend-builder
 WORKDIR /app
 
 # Install Backend dependencies
@@ -34,7 +34,7 @@ RUN cd Backend && npm run build
 # ==============================================================================
 # Stage 3: Production Runtime Environment
 # ==============================================================================
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 
 # Create non-root system user and group for security
