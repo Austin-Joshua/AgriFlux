@@ -161,6 +161,22 @@ export async function runAuditSecuritySuite47Tests(): Promise<
   try {
     const serverSrc = fs.readFileSync(path.resolve(__dirname, '../server.ts'), 'utf8');
     assert.ok(serverSrc.includes("app.set('trust proxy', env.NODE_ENV === 'production' ? 2 : 1)"));
+    assert.ok(
+      !serverSrc.includes('isDeviceRequest'),
+      'server.ts must not grant 3000/10m limit from unverified header presence'
+    );
+
+    const integRouteSrc = fs.readFileSync(
+      path.resolve(__dirname, '../routes/integration.routes.ts'),
+      'utf8'
+    );
+    assert.ok(integRouteSrc.includes('integrationLimiter'));
+    const integCtrlSrc = fs.readFileSync(
+      path.resolve(__dirname, '../controllers/integration.controller.ts'),
+      'utf8'
+    );
+    assert.ok(integCtrlSrc.includes('email: { $eq: cleanEmail }'));
+    assert.ok(integCtrlSrc.includes('phone: { $eq: cleanId }'));
 
     const farmSrc = fs.readFileSync(
       path.resolve(__dirname, '../controllers/farm.controller.ts'),

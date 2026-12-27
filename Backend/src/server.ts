@@ -335,27 +335,28 @@ app.use(hpp());
 app.use(compression());
 app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-// Rate Limiting (Optimized for higher traffic)
+// Rate Limiting: all /api/* traffic stays on the 500 / 10 min global limiter except the 3
+// hardware endpoints below, which apply their 3000 / 10 min bucket ONLY AFTER cryptographic
+// device verification inside iot.routes.ts (dummy headers stay capped at 500 / 10 min per IP).
 const limiter = rateLimit({
   windowMs: 10 * 60 * 1000, // 10 minutes
-  max: 500, // Increased limit for heavy traffic
+  max: 500,
   message: { success: false, message: 'Too many requests, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
 });
-// Field devices poll for pump commands, and several may share one farm connection with the
-// farmer's phone. Give them their own bucket so they cannot lock the farmer out of STOP.
-const isDeviceRequest = (req: Request) =>
-  req.originalUrl.startsWith('/api/iot-data') &&
-  Boolean(req.headers['x-device-id'] && req.headers['x-iot-api-key']);
-const deviceLimiter = rateLimit({
-  windowMs: 10 * 60 * 1000,
-  max: 3000,
-  message: { success: false, message: 'Too many device requests.' },
-});
+
+const isHardwareDeviceRoute = (req: Request): boolean => {
+  const pathOnly = (req.originalUrl || '').split('?')[0];
+  return (
+    (req.method === 'POST' && pathOnly === '/api/iot-data') ||
+    (req.method === 'POST' && pathOnly === '/api/iot-data/actuator-ack') ||
+    (req.method === 'GET' && pathOnly === '/api/iot-data/pending-command')
+  );
+};
 
 app.use('/api/', (req, res, next) =>
-  isDeviceRequest(req) ? deviceLimiter(req, res, next) : limiter(req, res, next)
+  isHardwareDeviceRoute(req) ? next() : limiter(req, res, next)
 );
 
 // Route-scoped higher JSON limit for base64 leaf image uploads only (keeps 50kb globally)

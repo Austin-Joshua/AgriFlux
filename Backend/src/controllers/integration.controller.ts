@@ -41,9 +41,16 @@ export const getFarmerStats = async (req: Request, res: Response) => {
       return res.status(401).json({ success: false, message: 'Invalid integration key' });
     }
 
+    // Normalize identifier and use literal $eq to avoid operator/casing mismatches
+    const cleanId = String(identifier || '').trim();
+    if (!cleanId || cleanId.length > 254) {
+      return res.status(400).json({ success: false, message: 'Valid identifier is required.' });
+    }
+    const cleanEmail = cleanId.toLowerCase();
+
     // Find user by email or phone
     const user = await User.findOne({
-      $or: [{ email: identifier }, { phone: identifier }],
+      $or: [{ email: { $eq: cleanEmail } }, { phone: { $eq: cleanId } }],
     });
 
     if (!user) {

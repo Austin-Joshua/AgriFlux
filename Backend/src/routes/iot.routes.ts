@@ -22,6 +22,32 @@ const iotIngestLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Elevated 3000 / 10 min bucket applies ONLY to cryptographically verified registered devices.
+// JWT simulator ACKs or legacy shared-key requests stay capped at 500 / 10 min.
+const verifiedDeviceLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: (req) => ((req as any).device?.deviceId ? 3000 : 500),
+  keyGenerator: (req) => {
+    const devId = (req as any).device?.deviceId;
+    return devId ? `vdev:${devId}` : ipKeyGenerator(req.ip || 'unknown');
+  },
+  message: { success: false, message: 'Too many device requests.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Unverified/rejected traffic on hardware routes stays capped at the 500 / 10 min global IP limit.
+const unverifiedIpLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 500,
+  message: { success: false, message: 'Too many requests, please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const rejectWithIpLimit = (req: Request, res: Response, message: string) =>
+  unverifiedIpLimiter(req, res, () => res.status(401).json({ success: false, message }));
+
 /**
  * IoT Device Auth Middleware (Per-Device Credentials + Documented Legacy Transition)
  * 1. If x-device-id and x-iot-api-key are supplied, authenticate against persistent Device registry
@@ -55,7 +81,7 @@ const iotDeviceAuth = async (req: Request, res: Response, next: NextFunction) =>
           result.reason &&
           (result.reason.includes('revoked') || result.reason.includes('Invalid device'))
         ) {
-          return res.status(401).json({ success: false, message: result.reason });
+          return rejectWithIpLimit(req, res, result.reason);
         }
       } catch {
         // Fall through only if legacy mode is explicitly permitted
@@ -78,15 +104,15 @@ const iotDeviceAuth = async (req: Request, res: Response, next: NextFunction) =>
     }
   }
 
-  // Allow JWT-authenticated dashboard users to push test data
+  // Allow JWT-authenticated dashboard users to push test data (capped at global IP limit)
   const bearer = req.headers['authorization'];
-  if (bearer) return auth(req, res, next);
+  if (bearer) return unverifiedIpLimiter(req, res, () => auth(req, res, next));
 
-  return res.status(401).json({
-    success: false,
-    message:
-      'Unauthorized: valid per-device credential (x-device-id + x-iot-api-key) or JWT token required.',
-  });
+  return rejectWithIpLimit(
+    req,
+    res,
+    'Unauthorized: valid per-device credential (x-device-id + x-iot-api-key) or JWT token required.'
+  );
 };
 
 /**
@@ -109,17 +135,18 @@ const deviceOnlyAuth = async (req: Request, res: Response, next: NextFunction) =
         result.reason &&
         (result.reason.includes('revoked') || result.reason.includes('Invalid device'))
       ) {
-        return res.status(401).json({ success: false, message: result.reason });
+        return rejectWithIpLimit(req, res, result.reason);
       }
     } catch {
-      return res.status(401).json({ success: false, message: 'Device authentication failed.' });
+      return rejectWithIpLimit(req, res, 'Device authentication failed.');
     }
   }
 
-  return res.status(401).json({
-    success: false,
-    message: 'Unauthorized: per-device credential (x-device-id + x-iot-api-key) required.',
-  });
+  return rejectWithIpLimit(
+    req,
+    res,
+    'Unauthorized: per-device credential (x-device-id + x-iot-api-key) required.'
+  );
 };
 
 /**
@@ -140,13 +167,23 @@ router.post('/control', auth, requireRole('farmer', 'admin'), iotController.cont
  * POST /api/iot-data/actuator-ack
  * Physical acknowledgement from ESP32 hardware or simulator.
  */
-router.post('/actuator-ack', iotDeviceAuth, iotController.acknowledgeActuator);
+router.post(
+  '/actuator-ack',
+  iotDeviceAuth,
+  verifiedDeviceLimiter,
+  iotController.acknowledgeActuator
+);
 
 /**
  * GET /api/iot-data/pending-command
  * Polled by the ESP32 to receive pump commands (per-device credential only).
  */
-router.get('/pending-command', deviceOnlyAuth, iotController.getPendingCommand);
+router.get(
+  '/pending-command',
+  deviceOnlyAuth,
+  verifiedDeviceLimiter,
+  iotController.getPendingCommand
+);
 
 /**
  * GET /api/iot-data/actuator-state
