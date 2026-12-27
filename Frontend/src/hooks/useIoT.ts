@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { API_URL } from '../config';
+import { getInMemoryToken } from '../lib/authToken';
 import {
   AckState,
   INITIAL_ACK_STATE,
@@ -88,11 +89,7 @@ export const useIoT = (options: UseIoTOptions = {}) => {
       return;
     }
 
-    const token = localStorage.getItem('agriflux-token');
-    if (!token) {
-      setSocketConnected(false);
-      return;
-    }
+    const token = getInMemoryToken();
 
     const wsUrl =
       import.meta.env.VITE_WS_URL ||
@@ -102,7 +99,8 @@ export const useIoT = (options: UseIoTOptions = {}) => {
         : 'https://agriflux-backend.onrender.com');
 
     const socket = io(wsUrl, {
-      auth: { token },
+      withCredentials: true,
+      ...(token ? { auth: { token } } : {}),
       reconnectionAttempts: 5,
       timeout: 10000,
     });
@@ -197,14 +195,17 @@ export const useIoT = (options: UseIoTOptions = {}) => {
     }
     setIsLoading(true);
     try {
-      const token = localStorage.getItem('agriflux-token');
+      const token = getInMemoryToken();
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
       const params = new URLSearchParams();
       if (fieldId) params.set('fieldId', fieldId);
       if (deviceId) params.set('deviceId', deviceId);
 
-      const response = await fetch(`${API_URL}/iot-data?${params.toString()}`, { headers });
+      const response = await fetch(`${API_URL}/iot-data?${params.toString()}`, {
+        headers,
+        credentials: 'include',
+      });
       const result = await response.json();
       if (response.ok && result.success && result.data) {
         const { data } = result;
@@ -282,13 +283,14 @@ export const useIoT = (options: UseIoTOptions = {}) => {
       }
 
       try {
-        const token = localStorage.getItem('agriflux-token');
+        const token = getInMemoryToken();
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) headers['Authorization'] = `Bearer ${token}`;
 
         const response = await fetch(`${API_URL}/iot-data/control`, {
           method: 'POST',
           headers,
+          credentials: 'include',
           body: JSON.stringify({ pumpStatus: targetState, fieldId, deviceId }),
         });
         const result = await response.json();

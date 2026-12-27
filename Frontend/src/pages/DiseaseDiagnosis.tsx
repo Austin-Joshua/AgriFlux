@@ -18,6 +18,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { API_URL } from '../config';
 import SEO from '../components/SEO';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
+import { getInMemoryToken } from '../lib/authToken';
 
 interface DiseaseAdvisory {
   diseaseClass: string;
@@ -109,7 +110,7 @@ const DiseaseDiagnosis: React.FC = () => {
   const [selectedAdvisory, setSelectedAdvisory] = useState<DiseaseAdvisory | null>(null);
 
   const authHeaders = () => ({
-    Authorization: `Bearer ${localStorage.getItem('agriflux-token') || ''}`,
+    Authorization: `Bearer ${getInMemoryToken() || ''}`,
   });
 
   const loadStatusAndHistory = useCallback(async () => {

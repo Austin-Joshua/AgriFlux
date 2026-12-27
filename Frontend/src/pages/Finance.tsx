@@ -11,6 +11,7 @@ import {
   formatLocalizedDate,
   formatLocalizedNumber,
 } from '../utils/localeFormat';
+import { getInMemoryToken } from '../lib/authToken';
 
 interface FinanceData {
   summary: {
@@ -95,7 +96,7 @@ const Finance: React.FC = () => {
   });
 
   const authHeaders = () => ({
-    Authorization: `Bearer ${localStorage.getItem('agriflux-token') || ''}`,
+    Authorization: `Bearer ${getInMemoryToken() || ''}`,
   });
 
   const loadData = useCallback(async () => {

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { API_URL } from '../config';
 import { getFriendlyApiError } from '../utils/apiError';
+import { getInMemoryToken } from '../lib/authToken';
 
 interface AlertItem {
   _id: string;
@@ -84,7 +85,7 @@ const SmartAlerts: React.FC<SmartAlertsProps> = ({ onUnreadCountChange, compact 
   const [error, setError] = useState<string | null>(null);
 
   const authHeaders = () => ({
-    Authorization: `Bearer ${localStorage.getItem('agriflux-token') || ''}`,
+    Authorization: `Bearer ${getInMemoryToken() || ''}`,
   });
 
   const loadAlerts = useCallback(async () => {

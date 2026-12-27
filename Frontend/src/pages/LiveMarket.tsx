@@ -37,6 +37,7 @@ import { getFriendlyApiError } from '../utils/apiError';
 import SEO from '../components/SEO';
 import { getCommodityVisual } from '../utils/commodityVisuals';
 import { localizeCommodity, localizePlace } from '../utils/marketLocale';
+import { getInMemoryToken } from '../lib/authToken';
 
 interface MarketRecord {
   crop: string;
@@ -272,7 +273,7 @@ const LiveMarket: React.FC = () => {
     setEnquirySubmitting(true);
     setEnquiryError(null);
     try {
-      const token = localStorage.getItem('agriflux-token') || '';
+      const token = getInMemoryToken() || '';
       await axios.post(
         `${API_URL}/marketplace/enquiries`,
         {

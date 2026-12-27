@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { API_URL } from '../config';
 import { computeBoundaryCentroid } from '../utils/geo';
 import { localizeCrop } from '../utils/marketLocale';
+import { getInMemoryToken } from '../lib/authToken';
 
 export interface FarmSummary {
   _id: string;
@@ -78,7 +79,7 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
   useEffect(() => {
     let active = true;
     const load = async () => {
-      const token = localStorage.getItem('agriflux-token');
+      const token = getInMemoryToken();
       if (!token) {
         if (active) setLoading(false);
         return;

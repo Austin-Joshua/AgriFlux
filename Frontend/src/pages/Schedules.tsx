@@ -7,6 +7,7 @@ import { API_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import SEO from '../components/SEO';
 import { formatLocalizedDate, formatLocalizedNumber } from '../utils/localeFormat';
+import { getInMemoryToken } from '../lib/authToken';
 
 interface ScheduledJobItem {
   _id: string;
@@ -31,7 +32,7 @@ interface ScheduledJobItem {
 }
 
 const authHeaders = () => {
-  const token = localStorage.getItem('agriflux-token');
+  const token = getInMemoryToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 

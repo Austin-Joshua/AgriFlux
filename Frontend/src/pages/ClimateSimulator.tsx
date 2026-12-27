@@ -15,6 +15,7 @@ import {
   Cell,
 } from 'recharts';
 import { Play, Wind, Loader2 } from 'lucide-react';
+import { getInMemoryToken } from '../lib/authToken';
 
 interface ServerScenario {
   id: string;
@@ -63,7 +64,7 @@ const ClimateSimulator: React.FC = () => {
     setLoading(true);
     setApiError(null);
     try {
-      const token = localStorage.getItem('agriflux-token');
+      const token = getInMemoryToken();
       const res = await axios.post(
         `${API_URL}/ai/simulate-climate`,
         { cropType: crop, rainfallChange, tempChange, drought },

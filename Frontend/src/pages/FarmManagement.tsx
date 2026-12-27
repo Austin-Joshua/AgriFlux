@@ -32,6 +32,7 @@ import { formatLocalizedDate } from '../utils/localeFormat';
 import SearchableSelect from '../components/farm/SearchableSelect';
 import FarmLocationMapPicker from '../components/farm/FarmLocationMapPicker';
 import FieldBoundaryMapEditor from '../components/farm/FieldBoundaryMapEditor';
+import { getInMemoryToken } from '../lib/authToken';
 
 interface DeviceItem {
   _id?: string;
@@ -156,7 +157,7 @@ const FarmManagement: React.FC = () => {
   const districtOptions = useMemo(() => getDistrictsForState(farmState), [farmState]);
 
   const authHeaders = () => ({
-    Authorization: `Bearer ${localStorage.getItem('agriflux-token') || ''}`,
+    Authorization: `Bearer ${getInMemoryToken() || ''}`,
   });
 
   const loadFarms = useCallback(async () => {

@@ -16,6 +16,7 @@ import { toast } from 'react-toastify';
 import { API_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import SEO from '../components/SEO';
+import { getInMemoryToken } from '../lib/authToken';
 
 type Tab = 'browse' | 'my-equipment' | 'requests';
 
@@ -76,7 +77,7 @@ const CATEGORY_VALUES = [
 ] as const;
 
 const authHeaders = () => {
-  const token = localStorage.getItem('agriflux-token');
+  const token = getInMemoryToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 

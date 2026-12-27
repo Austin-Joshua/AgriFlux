@@ -46,6 +46,20 @@ export const registerAllowedOrigins = (origins: Iterable<string>) => {
   allowedCsrfOrigins = new Set(Array.from(origins).filter(Boolean));
 };
 
+export const extractCookieToken = (cookieHeader?: string): string | undefined => {
+  if (!cookieHeader) return undefined;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === AUTH_COOKIE_NAME) {
+      const val = part.slice(idx + 1).trim();
+      return val ? decodeURIComponent(val) : undefined;
+    }
+  }
+  return undefined;
+};
+
 /**
  * Extracts a JWT from either the Authorization Bearer header or the httpOnly auth cookie,
  * returning which source supplied it so CSRF Origin checks run on cookie-only mutations.
@@ -58,18 +72,8 @@ export const extractAuthTokenWithSource = (
     const t = header.slice(7).trim();
     if (t) return { token: t, source: 'bearer' };
   }
-  const cookieHeader = req.header('Cookie');
-  if (!cookieHeader) return {};
-  for (const part of cookieHeader.split(';')) {
-    const idx = part.indexOf('=');
-    if (idx === -1) continue;
-    const key = part.slice(0, idx).trim();
-    if (key === AUTH_COOKIE_NAME) {
-      const val = part.slice(idx + 1).trim();
-      return val ? { token: decodeURIComponent(val), source: 'cookie' } : {};
-    }
-  }
-  return {};
+  const cookieToken = extractCookieToken(req.header('Cookie'));
+  return cookieToken ? { token: cookieToken, source: 'cookie' } : {};
 };
 
 export const extractAuthToken = (req: Request): string | undefined =>

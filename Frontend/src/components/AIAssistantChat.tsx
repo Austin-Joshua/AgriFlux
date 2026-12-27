@@ -17,6 +17,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { API_URL } from '../config';
 import FieldSelector from './FieldSelector';
+import { getInMemoryToken } from '../lib/authToken';
 
 interface SourceRef {
   id: string;
@@ -82,7 +83,7 @@ const AIAssistantChat: React.FC = () => {
 
   useEffect(() => {
     if (!open) return;
-    const token = localStorage.getItem('agriflux-token');
+    const token = getInMemoryToken();
     if (!token) return;
     axios
       .get(`${API_URL}/assistant/status`, {
@@ -132,7 +133,7 @@ const AIAssistantChat: React.FC = () => {
     setMessages((prev) => [...prev, { role: 'user', text: userMsg }]);
     setLoading(true);
 
-    const token = localStorage.getItem('agriflux-token');
+    const token = getInMemoryToken();
     if (!token) {
       setLoading(false);
       setMessages((prev) => [

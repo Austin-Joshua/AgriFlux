@@ -13,6 +13,7 @@ import {
 import { CloudLightning, Sun, AlertCircle, RefreshCw, MapPin } from 'lucide-react';
 import { API_URL } from '../config';
 import FieldSelector from '../components/FieldSelector';
+import { getInMemoryToken } from '../lib/authToken';
 
 interface LiveForecastDay {
   date: string;
@@ -72,7 +73,7 @@ const ClimateRisk: React.FC = () => {
       });
       setWeather(wRes.data);
 
-      const token = localStorage.getItem('agriflux-token');
+      const token = getInMemoryToken();
       if (token && wRes.data?.current) {
         const totalRain7d = (wRes.data.dailyForecast || []).reduce(
           (acc: number, d: LiveForecastDay) => acc + (d.precipitationMm || 0),

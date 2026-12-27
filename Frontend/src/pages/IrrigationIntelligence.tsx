@@ -23,6 +23,7 @@ import { useIoT } from '../hooks/useIoT';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
 import { toast } from 'react-toastify';
 import { localizeCrop } from '../utils/marketLocale';
+import { getInMemoryToken } from '../lib/authToken';
 
 const IrrigationIntelligence: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -47,7 +48,7 @@ const IrrigationIntelligence: React.FC = () => {
     }
     const loadDevices = async () => {
       try {
-        const token = localStorage.getItem('agriflux-token');
+        const token = getInMemoryToken();
         const res = await axios.get(`${API_URL}/farms/${farmId}/devices`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
           timeout: 8000,

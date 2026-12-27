@@ -289,6 +289,43 @@ export async function runFinalAuditHardeningTests(): Promise<
         error: e.message,
       });
     }
+
+    // 5. Complete localStorage JWT removal + Socket.IO cookie handshake support
+    try {
+      const serverSrc = fs.readFileSync(path.resolve(__dirname, '../server.ts'), 'utf8');
+      assert.ok(
+        serverSrc.includes('extractCookieToken(socket.handshake.headers?.cookie)'),
+        'Socket.IO handshake must accept httpOnly agriflux_token cookie'
+      );
+
+      const useIoTSrc = fs.readFileSync(
+        path.resolve(__dirname, '../../../Frontend/src/hooks/useIoT.ts'),
+        'utf8'
+      );
+      assert.ok(
+        useIoTSrc.includes('withCredentials: true'),
+        'useIoT Socket.IO client must send credentials/cookie'
+      );
+      assert.ok(!useIoTSrc.includes("localStorage.getItem('agriflux-token')"));
+
+      const authCtxSrc = fs.readFileSync(
+        path.resolve(__dirname, '../../../Frontend/src/context/AuthContext.tsx'),
+        'utf8'
+      );
+      assert.ok(!authCtxSrc.includes("localStorage.setItem('agriflux-token'"));
+      assert.ok(!authCtxSrc.includes("localStorage.getItem('agriflux-token'"));
+
+      results.push({
+        name: 'Final 5: localStorage JWT storage removed and Socket.IO supports httpOnly cookie handshake',
+        passed: true,
+      });
+    } catch (e: any) {
+      results.push({
+        name: 'Final 5: localStorage JWT storage removed and Socket.IO supports httpOnly cookie handshake',
+        passed: false,
+        error: e.message,
+      });
+    }
   } finally {
     const modelMongoose = User.db.base;
     if (modelMongoose.connection.readyState !== 0) await modelMongoose.disconnect();

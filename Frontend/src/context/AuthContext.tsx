@@ -3,6 +3,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import axios from 'axios';
 import { invalidateFieldSelectorCache } from '../components/FieldSelector';
 import { API_URL } from '../config';
+import { getInMemoryToken, setInMemoryToken } from '../lib/authToken';
 import { sendLogoutRequest } from './logoutRequest';
 import { toast } from 'react-toastify';
 
@@ -66,75 +67,54 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState(true);
   const [requiresOnboarding, setRequiresOnboarding] = useState(false);
 
-  // ── Token Expiry Verification (Fail-Closed in Production) ────────────────
-  const isTokenExpired = (tokenStr: string | null): boolean => {
-    if (!tokenStr) return true;
-    const isDemoToken =
-      tokenStr.startsWith('demo-') ||
-      tokenStr.startsWith('mock-') ||
-      tokenStr.includes('demo') ||
-      tokenStr.includes('offline');
+  // ── Session Expiry Unused Helper Removed (server verifies httpOnly cookie) ─
 
-    if (isDemoToken) {
-      // Never accept synthetic demo tokens in production builds
-      if (!import.meta.env.DEV) return true;
-      const loginTime = localStorage.getItem('agriflux-login-time');
-      if (loginTime) {
-        const elapsed = Date.now() - Number(loginTime);
-        if (Number.isFinite(elapsed) && elapsed > 24 * 60 * 60 * 1000) {
-          return true;
-        }
-      }
-      return false;
-    }
-    try {
-      const parts = tokenStr.split('.');
-      if (parts.length !== 3) {
-        return true; // Non-JWT tokens are rejected
-      }
-      const payload = JSON.parse(atob(parts[1]));
-      if (payload && typeof payload.exp === 'number') {
-        return Date.now() >= payload.exp * 1000;
-      }
-      return false;
-    } catch {
-      return true;
-    }
-  };
-
-  // Restore session from localStorage on mount
+  // Restore session via httpOnly cookie (/auth/me); purge any legacy localStorage JWT.
   useEffect(() => {
-    const savedToken = localStorage.getItem('agriflux-token');
-    const savedUser = localStorage.getItem('agriflux-user');
+    let active = true;
+    localStorage.removeItem('agriflux-token');
+    sessionStorage.removeItem('agriflux-token');
 
-    if (savedToken && savedUser) {
-      if (isTokenExpired(savedToken)) {
-        localStorage.removeItem('agriflux-token');
-        localStorage.removeItem('agriflux-user');
-        localStorage.removeItem('agriflux-login-time');
-        invalidateFieldSelectorCache();
-        setUser(null);
-        setToken(null);
-      } else {
-        try {
-          const parsedUser = JSON.parse(savedUser);
-          setToken(savedToken);
-          setUser(parsedUser);
-          axios.defaults.headers.common['Authorization'] = `Bearer ${savedToken}`;
-        } catch {
-          localStorage.removeItem('agriflux-token');
-          localStorage.removeItem('agriflux-user');
-          localStorage.removeItem('agriflux-login-time');
+    const restoreSession = async () => {
+      try {
+        const res = await axios.get(`${API_URL}/auth/me`, {
+          withCredentials: true,
+          timeout: 15000,
+        });
+        if (!active) return;
+        if (res.data?.success && res.data?.user) {
+          setUser(res.data.user);
+          localStorage.setItem('agriflux-user', JSON.stringify(res.data.user));
+          setIsLoading(false);
+          return;
         }
+      } catch {
+        // No valid httpOnly session cookie — clear cached profile metadata
       }
-    }
-    setIsLoading(false);
+      if (!active) return;
+      localStorage.removeItem('agriflux-user');
+      localStorage.removeItem('agriflux-login-time');
+      invalidateFieldSelectorCache();
+      setUser(null);
+      setToken(null);
+      setInMemoryToken(null);
+      delete axios.defaults.headers.common['Authorization'];
+      setIsLoading(false);
+    };
+
+    void restoreSession();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleAuthResponse = (data: { token: string; user: User }) => {
     setUser(data.user);
+    // Keep JWT in React memory only — never persist it in localStorage/sessionStorage.
     setToken(data.token);
-    localStorage.setItem('agriflux-token', data.token);
+    setInMemoryToken(data.token);
+    localStorage.removeItem('agriflux-token');
+    sessionStorage.removeItem('agriflux-token');
     localStorage.setItem('agriflux-user', JSON.stringify(data.user));
     localStorage.setItem('agriflux-login-time', Date.now().toString());
     axios.defaults.headers.common['Authorization'] = `Bearer ${data.token}`;
@@ -269,17 +249,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // ── Logout ────────────────────────────────────────────────────────────────
   const logout = () => {
-    // 1. Capture active token BEFORE clearing storage and global axios Authorization header
-    const activeToken =
-      token ||
-      localStorage.getItem('agriflux-token') ||
-      sessionStorage.getItem('agriflux-token') ||
-      null;
+    // 1. Capture active in-memory token BEFORE clearing state and global axios Authorization header
+    const activeToken = token || getInMemoryToken() || null;
 
     // 2. Synchronously reset user state and purge storage immediately to prevent redirect race conditions
     invalidateFieldSelectorCache();
     setUser(null);
     setToken(null);
+    setInMemoryToken(null);
     setRequiresOnboarding(false);
     localStorage.removeItem('agriflux-token');
     localStorage.removeItem('agriflux-user');

@@ -12,6 +12,7 @@ import {
   Ban,
 } from 'lucide-react';
 import { API_URL } from '../config';
+import { getInMemoryToken } from '../lib/authToken';
 
 interface DeviceRow {
   _id?: string;
@@ -52,7 +53,7 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({
   const [busyDeviceId, setBusyDeviceId] = useState<string | null>(null);
 
   const authHeaders = useCallback(() => {
-    const token = localStorage.getItem('agriflux-token');
+    const token = getInMemoryToken();
     return token ? { Authorization: `Bearer ${token}` } : {};
   }, []);
 

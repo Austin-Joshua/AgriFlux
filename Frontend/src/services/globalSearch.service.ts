@@ -8,6 +8,7 @@ import {
   localizePlace,
   matchesGlossaryQuery,
 } from '../utils/marketLocale';
+import { getInMemoryToken } from '../lib/authToken';
 
 export type SearchCategory =
   | 'pages'
@@ -102,7 +103,7 @@ let reportsCache: CacheEntry<Array<{ _id: string; title: string; type: string; c
 let knowledgeCache: CacheEntry<Array<{ id: string; title: string; source: string; category?: string }>> | null = null;
 
 function authHeaders() {
-  const token = localStorage.getItem('agriflux-token') || '';
+  const token = getInMemoryToken() || '';
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 

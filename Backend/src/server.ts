@@ -35,6 +35,7 @@ import schedulerRoutes from './routes/scheduler.routes';
 import { schedulerWorker } from './services/scheduler.worker';
 import { blockchain } from './services/blockchain.service';
 import {
+  extractCookieToken,
   isTokenVersionValid,
   registerAllowedOrigins,
   registerSocketRevoker,
@@ -152,7 +153,8 @@ registerSocketRevoker((userId: string) => {
 io.use(async (socket, next) => {
   const token =
     (socket.handshake.auth?.token as string) ||
-    socket.handshake.headers?.authorization?.replace('Bearer ', '');
+    socket.handshake.headers?.authorization?.replace('Bearer ', '') ||
+    extractCookieToken(socket.handshake.headers?.cookie);
 
   if (token) {
     try {

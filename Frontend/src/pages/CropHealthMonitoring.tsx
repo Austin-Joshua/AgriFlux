@@ -7,6 +7,7 @@ import { getFriendlyApiError } from '../utils/apiError';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
 import { formatLocalizedDate } from '../utils/localeFormat';
 import { localizePlace, localizeVegetationHealth } from '../utils/marketLocale';
+import { getInMemoryToken } from '../lib/authToken';
 
 interface SatelliteObs {
   regionName: string;
@@ -59,7 +60,7 @@ const CropHealthMonitoring: React.FC = () => {
   const loadSatelliteData = async () => {
     setLoading(true);
     setError(null);
-    const token = localStorage.getItem('agriflux-token');
+    const token = getInMemoryToken();
     if (!token) {
       setRecords([]);
       setError('Please sign in to view satellite NDVI observations for your fields.');
@@ -96,7 +97,7 @@ const CropHealthMonitoring: React.FC = () => {
       setStacError('Select a registered field with a saved GeoJSON Polygon boundary first.');
       return;
     }
-    const token = localStorage.getItem('agriflux-token');
+    const token = getInMemoryToken();
     if (!token) {
       setStacError('Please sign in to search Copernicus STAC scenes for your field.');
       return;
@@ -134,7 +135,7 @@ const CropHealthMonitoring: React.FC = () => {
       setStacError('Select a field with a saved GeoJSON Polygon boundary to process NDVI.');
       return;
     }
-    const token = localStorage.getItem('agriflux-token');
+    const token = getInMemoryToken();
     if (!token) {
       setStacError('Please sign in to process satellite NDVI.');
       return;

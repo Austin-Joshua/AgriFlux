@@ -52,6 +52,7 @@ import {
   localizePlace,
   localizeVegetationHealth,
 } from '../utils/marketLocale';
+import { getInMemoryToken } from '../lib/authToken';
 
 interface DashboardOverviewData {
   summary: {
@@ -282,7 +283,7 @@ const Dashboard: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   const authHeaders = () => ({
-    Authorization: `Bearer ${localStorage.getItem('agriflux-token') || ''}`,
+    Authorization: `Bearer ${getInMemoryToken() || ''}`,
   });
 
   const loadDashboard = useCallback(async (fieldId?: string) => {

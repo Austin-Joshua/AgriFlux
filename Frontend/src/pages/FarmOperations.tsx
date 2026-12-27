@@ -17,6 +17,7 @@ import { getFriendlyApiError } from '../utils/apiError';
 import SEO from '../components/SEO';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
 import { formatLocalizedDate, formatLocalizedNumber } from '../utils/localeFormat';
+import { getInMemoryToken } from '../lib/authToken';
 
 interface GrowthStageEntry {
   stage: string;
@@ -163,7 +164,7 @@ const FarmOperations: React.FC = () => {
   });
 
   const authHeaders = () => ({
-    Authorization: `Bearer ${localStorage.getItem('agriflux-token') || ''}`,
+    Authorization: `Bearer ${getInMemoryToken() || ''}`,
   });
 
   const loadData = useCallback(async (fieldId?: string) => {

@@ -34,6 +34,7 @@ import {
   retryOnGatewayBlip,
 } from '../utils/apiError';
 import SEO from '../components/SEO';
+import { getInMemoryToken } from '../lib/authToken';
 
 const LANGUAGES = [
   { code: 'en', label: 'English', native: 'English' },
@@ -113,7 +114,7 @@ const Settings: React.FC = () => {
         `${API_URL}/auth/recovery-codes/generate`,
         {},
         {
-          headers: { Authorization: `Bearer ${localStorage.getItem('agriflux-token') || ''}` },
+          headers: { Authorization: `Bearer ${getInMemoryToken() || ''}` },
           timeout: 15000,
         }
       );
@@ -138,7 +139,7 @@ const Settings: React.FC = () => {
     setLoadingAdminUsers(true);
     try {
       const res = await axios.get(`${API_URL}/auth/users`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem('agriflux-token') || ''}` },
+        headers: { Authorization: `Bearer ${getInMemoryToken() || ''}` },
         timeout: 10000,
       });
       if (Array.isArray(res.data?.users)) {
@@ -165,7 +166,7 @@ const Settings: React.FC = () => {
         `${API_URL}/auth/users/${targetId}/role`,
         { role: nextRole },
         {
-          headers: { Authorization: `Bearer ${localStorage.getItem('agriflux-token') || ''}` },
+          headers: { Authorization: `Bearer ${getInMemoryToken() || ''}` },
           timeout: 10000,
         }
       );
@@ -219,7 +220,7 @@ const Settings: React.FC = () => {
   const [pwSuccess, setPwSuccess] = useState<string | null>(null);
 
   const authHeaders = () => ({
-    Authorization: `Bearer ${localStorage.getItem('agriflux-token') || ''}`,
+    Authorization: `Bearer ${getInMemoryToken() || ''}`,
   });
 
   const fetchAccountData = useCallback(async () => {
