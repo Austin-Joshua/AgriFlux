@@ -7,7 +7,11 @@ import ActuatorCommandModel from '../../../Database/Models/ActuatorCommand';
 import Device from '../../../Database/Models/Device';
 import Field from '../../../Database/Models/Field';
 import { isDBConnected } from '../config/db';
-import { canUserAccessField } from '../services/iot-domain.service';
+import {
+  canUserAccessField,
+  getAssignedFarmerIdsForAgronomist,
+} from '../services/iot-domain.service';
+import { isRealAdmin } from '../middleware/auth';
 import { evaluateTelemetryQuality } from '../types/telemetry';
 import { safeErr } from '../utils/errors';
 
@@ -503,7 +507,7 @@ export const postIoTData = async (req: Request, res: Response) => {
 
     // Hand-posted readings (dashboard login, no device credential) are only for your own
     // simulators. Otherwise any account could fake "fresh" data and unlock someone's pump.
-    const handPosted = Boolean(authUser) && !authDevice && authUser.role !== 'admin';
+    const handPosted = Boolean(authUser) && !authDevice && !isRealAdmin(authUser);
     if (handPosted && !dbReady && process.env.NODE_ENV === 'production') {
       return res.status(503).json({
         success: false,
@@ -659,7 +663,7 @@ const authorizeIoTRead = async (
 ): Promise<{ ok: true } | { ok: false; statusCode: number; message: string }> => {
   const dbReady =
     isDBConnected || mongoose.connection.readyState === 1 || Device.db?.readyState === 1;
-  if (!dbReady || (user?.role === 'admin' && !user?.isDemo)) return { ok: true };
+  if (!dbReady || isRealAdmin(user)) return { ok: true };
   if (!user?.id) {
     return { ok: false, statusCode: 401, message: 'Authentication required.' };
   }
@@ -939,7 +943,7 @@ export const acknowledgeActuator = async (req: Request, res: Response) => {
         message: "Forbidden: this device cannot acknowledge another device's command.",
       });
     }
-    if (!authDevice && authUser && (authUser.role !== 'admin' || authUser.isDemo)) {
+    if (!authDevice && authUser && !isRealAdmin(authUser)) {
       let ownsSimulator = false;
       if (isDBConnected || mongoose.connection.readyState === 1 || Device.db?.readyState === 1) {
         const dev: any = await Device.findOne({ deviceId: targetCommand.deviceId })
@@ -1232,16 +1236,53 @@ export const getCommandHistory = async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
     const limit = Math.min(100, Math.max(1, Number(req.query?.limit) || 25));
-    const fieldId = req.query?.fieldId ? String(req.query.fieldId) : undefined;
-    const deviceId = req.query?.deviceId ? String(req.query.deviceId) : undefined;
+    if (
+      (req.query?.fieldId !== undefined && typeof req.query.fieldId !== 'string') ||
+      (req.query?.deviceId !== undefined && typeof req.query.deviceId !== 'string')
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid query parameters: fieldId and deviceId must be strings.',
+      });
+    }
+    const fieldId =
+      typeof req.query?.fieldId === 'string' && req.query.fieldId.trim()
+        ? req.query.fieldId.trim()
+        : undefined;
+    const deviceId =
+      typeof req.query?.deviceId === 'string' && req.query.deviceId.trim()
+        ? req.query.deviceId.trim()
+        : undefined;
+
+    const ownerKeys = [user?.email, user?.id].filter(Boolean).map(String);
 
     if (isDBConnected || mongoose.connection.readyState === 1) {
       const filter: Record<string, any> = {};
-      if (user?.role !== 'admin' && user?.role !== 'agronomist') {
-        filter.requestedBy = { $in: [user?.email, user?.id].filter(Boolean) };
+      if (!isRealAdmin(user)) {
+        if (user?.role === 'agronomist' && !user?.isDemo) {
+          const assignedIds = await getAssignedFarmerIdsForAgronomist(user);
+          const allowedFieldKeys: string[] = [];
+          if (assignedIds.length > 0) {
+            const assignedFields = await Field.find({
+              ownerId: { $in: assignedIds },
+            })
+              .select('_id fieldCode')
+              .lean();
+            for (const f of assignedFields as any[]) {
+              if (f?._id) allowedFieldKeys.push(String(f._id));
+              if (f?.fieldCode) allowedFieldKeys.push(String(f.fieldCode));
+            }
+          }
+          filter.$or = [
+            { requestedBy: { $in: ownerKeys } },
+            ...(allowedFieldKeys.length > 0 ? [{ fieldId: { $in: allowedFieldKeys } }] : []),
+          ];
+        } else {
+          filter.requestedBy = { $in: ownerKeys };
+        }
       }
-      if (fieldId) filter.fieldId = fieldId;
-      if (deviceId) filter.deviceId = deviceId;
+      if (fieldId) filter.fieldId = { $eq: fieldId };
+      if (deviceId) filter.deviceId = { $eq: deviceId };
 
       const records = await ActuatorCommandModel.find(filter)
         .sort({ issuedAt: -1 })
@@ -1257,9 +1298,10 @@ export const getCommandHistory = async (req: Request, res: Response) => {
     }
 
     const filtered = commandHistory.filter((c) => {
-      if (user?.role !== 'admin' && user?.role !== 'agronomist') {
+      if (!isRealAdmin(user)) {
         if (c.issuedBy !== user?.email && c.issuedBy !== user?.id) return false;
       }
+      if (fieldId && c.fieldId !== fieldId) return false;
       if (deviceId && c.deviceId !== deviceId) return false;
       return true;
     });

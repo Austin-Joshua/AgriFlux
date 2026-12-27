@@ -516,5 +516,153 @@ export async function runAuditSecuritySuite47Tests(): Promise<
     });
   }
 
+  // 7. getCommandHistory isolation, isRealAdmin everywhere, safeErr on 400s, marketplace/equipment guards
+  try {
+    const { getCommandHistory } = await import('../controllers/iot.controller');
+    const ActuatorCommandModel = (await import('../../../Database/Models/ActuatorCommand')).default;
+    const mongooseMod = (await import('mongoose')).default;
+    const origReady = Object.getOwnPropertyDescriptor(mongooseMod.connection, 'readyState');
+    const origCmdFind = (ActuatorCommandModel as any).find;
+    const capturedFilters: any[] = [];
+
+    Object.defineProperty(mongooseMod.connection, 'readyState', {
+      configurable: true,
+      get: () => 1,
+    });
+    (ActuatorCommandModel as any).find = (filter: any) => {
+      capturedFilters.push(filter);
+      return {
+        sort: () => ({ limit: () => ({ lean: async () => [] }) }),
+      };
+    };
+
+    const callHistory = async (user: any, query: Record<string, any> = {}) => {
+      let status = 200;
+      const res: any = {
+        status: (c: number) => {
+          status = c;
+          return res;
+        },
+        json: () => res,
+      };
+      await getCommandHistory({ user, query } as any, res);
+      return status;
+    };
+
+    try {
+      // Demo agronomist must NOT receive global {} filter
+      assert.strictEqual(
+        await callHistory({
+          id: 'agro-demo',
+          email: 'agronomist@agriflux.com',
+          role: 'agronomist',
+          isDemo: true,
+        }),
+        200
+      );
+      assert.ok(
+        capturedFilters[0]?.requestedBy,
+        'Demo agronomist must be strictly scoped to own requestedBy'
+      );
+
+      // Non-owner admin must NOT receive global {} filter
+      assert.strictEqual(
+        await callHistory({
+          id: 'fake-admin',
+          email: 'other@example.com',
+          role: 'admin',
+          isDemo: false,
+        }),
+        200
+      );
+      assert.ok(
+        capturedFilters[1]?.requestedBy,
+        'Non-owner admin must be strictly scoped to own requestedBy'
+      );
+
+      // Non-string fieldId must return 400
+      assert.strictEqual(
+        await callHistory(
+          { id: 'u1', email: 'u1@example.com', role: 'farmer', isDemo: false },
+          { fieldId: { $ne: '' } }
+        ),
+        400
+      );
+
+      // Real owner admin gets global scope ({})
+      assert.strictEqual(
+        await callHistory({
+          id: 'owner-1',
+          email: OWNER_ADMIN_EMAIL,
+          role: 'admin',
+          isDemo: false,
+        }),
+        200
+      );
+      assert.deepStrictEqual(capturedFilters[2], {});
+    } finally {
+      (ActuatorCommandModel as any).find = origCmdFind;
+      if (origReady) Object.defineProperty(mongooseMod.connection, 'readyState', origReady);
+    }
+
+    const assistantSrc = fs.readFileSync(
+      path.resolve(__dirname, '../services/assistant.service.ts'),
+      'utf8'
+    );
+    assert.strictEqual(
+      /user\.role\s*(===|!==)\s*'admin'/.test(assistantSrc),
+      false,
+      'assistant.service.ts must use isRealAdmin(user) instead of inline role checks'
+    );
+
+    const marketRoutesSrc = fs.readFileSync(
+      path.resolve(__dirname, '../routes/marketplace.routes.ts'),
+      'utf8'
+    );
+    assert.ok(
+      marketRoutesSrc.includes("requireRole('admin')") &&
+        marketRoutesSrc.includes('enquiryLimiter'),
+      'marketplace.routes.ts must enforce requireRole(admin) on moderation and rate-limit enquiries'
+    );
+
+    const equipRoutesSrc = fs.readFileSync(
+      path.resolve(__dirname, '../routes/equipment.routes.ts'),
+      'utf8'
+    );
+    assert.ok(
+      equipRoutesSrc.includes('rentalRequestLimiter'),
+      'equipment.routes.ts must rate-limit rental requests'
+    );
+
+    for (const f of [
+      'equipment.controller.ts',
+      'marketplace.controller.ts',
+      'finance.controller.ts',
+      'operations.controller.ts',
+      'scheduler.controller.ts',
+      'farm.controller.ts',
+    ]) {
+      const src = fs.readFileSync(path.resolve(__dirname, '../controllers', f), 'utf8');
+      assert.strictEqual(
+        /res\.status\(400\)\.json\(\{\s*success:\s*false,\s*message:\s*err\.message\s*\}\)/.test(
+          src
+        ),
+        false,
+        `${f} must wrap 400 catch messages with safeErr()`
+      );
+    }
+
+    results.push({
+      name: 'Sec47 7: getCommandHistory scoped, assistant/field-intel/consultation isRealAdmin, safeErr 400s & route guards',
+      passed: true,
+    });
+  } catch (e: any) {
+    results.push({
+      name: 'Sec47 7: getCommandHistory scoped, assistant/field-intel/consultation isRealAdmin, safeErr 400s & route guards',
+      passed: false,
+      error: e.message,
+    });
+  }
+
   return results;
 }

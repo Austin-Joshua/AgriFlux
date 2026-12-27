@@ -261,10 +261,9 @@ export const getAllConsultations = async (req: Request, res: Response) => {
 
     // Agronomists see only bookings made with them; admins see all
     const authUser = (req as any).user;
-    const scope: Record<string, any> =
-      authUser?.role === 'admin' && !authUser?.isDemo
-        ? {}
-        : { expertId: { $in: await getExpertKeys(authUser || {}) } };
+    const scope: Record<string, any> = isRealAdmin(authUser)
+      ? {}
+      : { expertId: { $in: await getExpertKeys(authUser || {}) } };
 
     let consultations;
     try {

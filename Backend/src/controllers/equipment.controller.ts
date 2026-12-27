@@ -235,7 +235,10 @@ export const createEquipmentListing = async (req: Request, res: Response) => {
 
     return res.status(201).json({ success: true, data: sanitizePublicEquipment(doc) });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'equipment'),
+    });
   }
 };
 
@@ -294,7 +297,10 @@ export const updateEquipmentListing = async (req: Request, res: Response) => {
     await doc.save();
     return res.status(200).json({ success: true, data: sanitizePublicEquipment(doc) });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'equipment'),
+    });
   }
 };
 
@@ -320,7 +326,10 @@ export const markEquipmentUnavailable = async (req: Request, res: Response) => {
     await doc.save();
     return res.status(200).json({ success: true, data: sanitizePublicEquipment(doc) });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'equipment'),
+    });
   }
 };
 
@@ -403,7 +412,10 @@ export const createRentalRequest = async (req: Request, res: Response) => {
 
     return res.status(201).json({ success: true, data: doc });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'equipment'),
+    });
   }
 };
 
@@ -602,7 +614,10 @@ export const updateRentalRequestStatus = async (req: Request, res: Response) => 
 
     return res.status(200).json({ success: true, data: updated });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'equipment'),
+    });
   }
 };
 
@@ -666,6 +681,9 @@ export const recordRentalExpense = async (req: Request, res: Response) => {
     await rental.save();
     return res.status(201).json({ success: true, data: { rental, expense } });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'equipment'),
+    });
   }
 };

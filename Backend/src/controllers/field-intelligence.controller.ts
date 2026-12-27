@@ -7,6 +7,7 @@ import {
   canUserAccessField,
   getAssignedFarmerIdsForAgronomist,
 } from '../services/iot-domain.service';
+import { isRealAdmin } from '../middleware/auth';
 import { safeErr } from '../utils/errors';
 
 /** A client-supplied field or device id must belong to the caller before its data is read. */
@@ -16,10 +17,11 @@ const canReadRequestedScope = async (
   deviceId?: unknown
 ): Promise<boolean> => {
   if (!isDBConnected && mongoose.connection.readyState !== 1) return true;
-  if (user?.role === 'admin' && !user?.isDemo) return true;
+  if (isRealAdmin(user)) return true;
   if (fieldId && !(await canUserAccessField(user, String(fieldId)))) return false;
-  if (deviceId) {
-    const device: any = await Device.findOne({ deviceId: String(deviceId) })
+  if (deviceId !== undefined && deviceId !== null && deviceId !== '') {
+    if (typeof deviceId !== 'string') return false;
+    const device: any = await Device.findOne({ deviceId: { $eq: deviceId } })
       .select('ownerId')
       .lean();
     if (!device || String(device.ownerId) !== String(user?.id)) return false;
@@ -194,7 +196,7 @@ export const getFieldTimeline = async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
     const userId = user?.id || 'demo-farmer';
-    const isAdmin = user?.role === 'admin' && !user?.isDemo;
+    const isAdmin = isRealAdmin(user);
     const isAgronomist = user?.role === 'agronomist';
     const fieldIdParam = req.params.fieldId;
     const fieldIdQuery = req.query.fieldId;

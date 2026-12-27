@@ -160,7 +160,10 @@ export const createCycle = async (req: Request, res: Response) => {
 
     return res.status(201).json({ success: true, data: cycle });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'operations'),
+    });
   }
 };
 
@@ -215,7 +218,10 @@ export const updateCycle = async (req: Request, res: Response) => {
     await cycle.save();
     return res.status(200).json({ success: true, data: cycle });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'operations'),
+    });
   }
 };
 
@@ -258,7 +264,10 @@ export const recordGrowthStage = async (req: Request, res: Response) => {
     await cycle.save();
     return res.status(200).json({ success: true, data: cycle });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'operations'),
+    });
   }
 };
 
@@ -401,7 +410,10 @@ export const createActivity = async (req: Request, res: Response) => {
 
     return res.status(201).json({ success: true, data: activity });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'operations'),
+    });
   }
 };
 
@@ -453,7 +465,10 @@ export const updateActivity = async (req: Request, res: Response) => {
     await act.save();
     return res.status(200).json({ success: true, data: act });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'operations'),
+    });
   }
 };
 

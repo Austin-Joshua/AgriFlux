@@ -16,6 +16,7 @@ import { CropStatisticsService } from './crop-statistics.service';
 import { queryMarketPrices } from './market.service';
 import { getInMemoryIoTReading } from '../controllers/iot.controller';
 import { canUserAccessField } from './iot-domain.service';
+import { isRealAdmin } from '../middleware/auth';
 import { retrieveAgriculturalKnowledge, RetrievedChunk } from './assistant-knowledge';
 import { evaluateTelemetryQuality } from '../types/telemetry';
 
@@ -664,7 +665,7 @@ export async function executeAuthorizedTool(
             data: [],
           };
         }
-        const filter = user.role === 'admin' ? {} : { ownerId: user.id };
+        const filter = isRealAdmin(user) ? {} : { ownerId: user.id };
         const farms = await Farm.find(filter).select('name location region coordinates').lean();
         return {
           tool: toolName,
@@ -682,7 +683,7 @@ export async function executeAuthorizedTool(
             data: [],
           };
         }
-        const filter = user.role === 'admin' ? {} : { ownerId: user.id };
+        const filter = isRealAdmin(user) ? {} : { ownerId: user.id };
         const fields = await Field.find(filter)
           .select('fieldCode name areaHectares cropType cropStage season')
           .lean();
@@ -781,10 +782,9 @@ export async function executeAuthorizedTool(
             data: [],
           };
         }
-        const filter: Record<string, any> =
-          user.role === 'admin'
-            ? {}
-            : { requestedBy: { $in: [user.email, user.id].filter(Boolean) } };
+        const filter: Record<string, any> = isRealAdmin(user)
+          ? {}
+          : { requestedBy: { $in: [user.email, user.id].filter(Boolean) } };
         if (fieldId) filter.fieldId = fieldId;
         const cmds = await ActuatorCommand.find(filter).sort({ issuedAt: -1 }).limit(10).lean();
         return {
@@ -803,10 +803,9 @@ export async function executeAuthorizedTool(
             data: [],
           };
         }
-        const filter: Record<string, any> =
-          user.role === 'admin'
-            ? { classification: { $ne: 'qa_test' } }
-            : { userId: String(user.id), classification: { $ne: 'qa_test' } };
+        const filter: Record<string, any> = isRealAdmin(user)
+          ? { classification: { $ne: 'qa_test' } }
+          : { userId: String(user.id), classification: { $ne: 'qa_test' } };
         if (fieldId) filter.fieldId = fieldId;
         const rows = await DiseaseAssessment.find(filter).sort({ createdAt: -1 }).limit(5).lean();
         return {
@@ -853,7 +852,7 @@ export async function executeAuthorizedTool(
         const filter: Record<string, any> = {};
         if (fieldId && mongoose.isValidObjectId(fieldId)) {
           filter.fieldId = fieldId;
-        } else if (user.role !== 'admin') {
+        } else if (!isRealAdmin(user)) {
           filter.ownerId = user.id;
         }
         const obs = await SatelliteObservation.find(filter)
@@ -1119,7 +1118,7 @@ export async function chatWithAssistant(
   ) {
     try {
       const fDoc: any = await Field.findById(targetFieldHint).lean();
-      if (fDoc && (user.role === 'admin' || String(fDoc.ownerId) === String(user.id))) {
+      if (fDoc && (isRealAdmin(user) || String(fDoc.ownerId) === String(user.id))) {
         const farmDoc: any = fDoc.farmId ? await Farm.findById(fDoc.farmId).lean() : null;
         authoritativeFieldContext =
           `Authoritative selected field (from MongoDB): ` +

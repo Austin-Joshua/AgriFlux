@@ -114,7 +114,10 @@ export const createSchedule = async (req: Request, res: Response) => {
         message: 'A reminder with the same schedule and source already exists.',
       });
     }
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'scheduler'),
+    });
   }
 };
 
@@ -173,7 +176,10 @@ export const updateSchedule = async (req: Request, res: Response) => {
     await job.save();
     return res.status(200).json({ success: true, data: job });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'scheduler'),
+    });
   }
 };
 
@@ -199,7 +205,10 @@ export const cancelSchedule = async (req: Request, res: Response) => {
     await job.save();
     return res.status(200).json({ success: true, data: job });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'scheduler'),
+    });
   }
 };
 

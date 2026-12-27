@@ -232,7 +232,10 @@ export const createMarketplaceListing = async (req: Request, res: Response) => {
 
     return res.status(201).json({ success: true, data: sanitizePublicListing(doc) });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'marketplace'),
+    });
   }
 };
 
@@ -293,7 +296,10 @@ export const updateMarketplaceListing = async (req: Request, res: Response) => {
     await listing.save();
     return res.status(200).json({ success: true, data: sanitizePublicListing(listing) });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'marketplace'),
+    });
   }
 };
 
@@ -314,7 +320,10 @@ export const archiveMarketplaceListing = async (req: Request, res: Response) => 
     await listing.save();
     return res.status(200).json({ success: true, data: sanitizePublicListing(listing) });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'marketplace'),
+    });
   }
 };
 
@@ -339,7 +348,10 @@ export const moderateMarketplaceListing = async (req: Request, res: Response) =>
     await listing.save();
     return res.status(200).json({ success: true, data: sanitizePublicListing(listing) });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'marketplace'),
+    });
   }
 };
 
@@ -393,7 +405,10 @@ export const createEnquiry = async (req: Request, res: Response) => {
 
     return res.status(201).json({ success: true, data: doc });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'marketplace'),
+    });
   }
 };
 
@@ -542,7 +557,10 @@ export const updateEnquiryStatus = async (req: Request, res: Response) => {
     }
     return res.status(200).json({ success: true, data: updated });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'marketplace'),
+    });
   }
 };
 
@@ -606,6 +624,9 @@ export const recordEnquiryExpense = async (req: Request, res: Response) => {
     await enquiry.save();
     return res.status(201).json({ success: true, data: { enquiry, expense } });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'marketplace'),
+    });
   }
 };

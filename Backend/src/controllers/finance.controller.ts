@@ -123,7 +123,10 @@ export const createExpense = async (req: Request, res: Response) => {
     });
     return res.status(201).json({ success: true, data: doc });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'finance'),
+    });
   }
 };
 
@@ -172,7 +175,10 @@ export const createRevenue = async (req: Request, res: Response) => {
     });
     return res.status(201).json({ success: true, data: doc });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'finance'),
+    });
   }
 };
 
@@ -220,7 +226,10 @@ export const createInventoryItem = async (req: Request, res: Response) => {
     });
     return res.status(201).json({ success: true, data: doc });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'finance'),
+    });
   }
 };
 
@@ -264,6 +273,9 @@ export const recordStockMovement = async (req: Request, res: Response) => {
     await item.save();
     return res.status(200).json({ success: true, data: item });
   } catch (err: any) {
-    return res.status(400).json({ success: false, message: err.message });
+    return res.status(400).json({
+      success: false,
+      message: safeErr(err, 'Invalid request data.', 'finance'),
+    });
   }
 };
