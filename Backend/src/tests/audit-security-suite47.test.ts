@@ -17,6 +17,7 @@ import jwt from 'jsonwebtoken';
 import User from '../../../Database/Models/User';
 import { env, OWNER_ADMIN_EMAIL, validateProductionSecurity } from '../config/env';
 import { auth } from '../middleware/auth';
+import { getUserConsultations } from '../controllers/consultation.controller';
 import blockchainRoutes from '../routes/blockchain.routes';
 import iotRoutes from '../routes/iot.routes';
 
@@ -248,6 +249,28 @@ export async function runAuditSecuritySuite47Tests(): Promise<
       !authCtrlSrc.includes('Demo Admin (Austin Joshua)'),
       'auth.controller must not include Demo Admin in demoUsersList'
     );
+
+    // CodeQL #10 regression: consultation query uses literal $eq and rejects non-string userId operators
+    const consultSrc = fs.readFileSync(
+      path.resolve(__dirname, '../controllers/consultation.controller.ts'),
+      'utf8'
+    );
+    assert.ok(consultSrc.includes('userId: { $eq: userId }'));
+    let opStatus = 0;
+    const opRes: any = {
+      status(c: number) {
+        opStatus = c;
+        return this;
+      },
+      json() {
+        return this;
+      },
+    };
+    await getUserConsultations(
+      { user: { id: 'f1', role: 'farmer' }, query: { userId: { $ne: '' } } } as any,
+      opRes
+    );
+    assert.strictEqual(opStatus, 400);
 
     results.push({
       name: 'Sec47 4: trust proxy=2, farm isRealAdmin(), user/device-keyed limiters, env checks, report isDemo, finance bounds & 0 raw 500s',

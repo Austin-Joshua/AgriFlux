@@ -5,6 +5,7 @@ import Consultation from '../../../Database/Models/Consultation';
 import { isDBConnected } from '../config/db';
 import { env } from '../config/env';
 import { getExpertKeys } from '../services/iot-domain.service';
+import { isRealAdmin } from '../middleware/auth';
 import { safeErr } from '../utils/errors';
 
 interface MockUser {
@@ -214,9 +215,20 @@ export const getUserConsultations = async (req: Request, res: Response) => {
       });
     }
 
-    // Role-governed access: Only agronomists and admins can inspect arbitrary farmer bookings via ?userId=
-    const isElevated = ['agronomist', 'admin'].includes(authUser.role);
-    const userId = isElevated && req.query.userId ? String(req.query.userId) : authUser.id;
+    // Reject non-string query values (e.g. ?userId[$ne]=... objects or arrays) to prevent NoSQL operator injection
+    const rawQueryUserId = req.query.userId;
+    if (rawQueryUserId !== undefined && typeof rawQueryUserId !== 'string') {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid userId query parameter: must be a string.',
+      });
+    }
+
+    // Role-governed access: only the real owner admin or an agronomist (scoped to assigned bookings) may filter by ?userId=
+    const isAdminUser = isRealAdmin(authUser);
+    const isAgronomist = authUser.role === 'agronomist';
+    const userId =
+      (isAdminUser || isAgronomist) && rawQueryUserId ? rawQueryUserId.trim() : String(authUser.id);
 
     if (!isDBConnected) {
       const list = tempConsultations.filter((c) => {
@@ -227,9 +239,11 @@ export const getUserConsultations = async (req: Request, res: Response) => {
     }
 
     const safeLimit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
-    const consultations = await Consultation.find({ userId })
-      .sort({ createdAt: -1 })
-      .limit(safeLimit);
+    const filter: Record<string, any> = { userId: { $eq: userId } };
+    if (isAgronomist && rawQueryUserId && !isAdminUser) {
+      filter.expertId = { $in: await getExpertKeys(authUser) };
+    }
+    const consultations = await Consultation.find(filter).sort({ createdAt: -1 }).limit(safeLimit);
     res.json({ success: true, data: consultations });
   } catch (error: any) {
     res.status(500).json({ message: safeErr(error, 'Internal server error.', 'consultation') });
