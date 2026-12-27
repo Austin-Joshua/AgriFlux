@@ -758,7 +758,19 @@
     "ackLateConfirmed": "Late hardware acknowledgement received: pump is confirmed {{state}}.",
     "ackLateTelemetry": "Late telemetry update received: pump is now reported {{state}}.",
     "ackFailed": "Hardware reported actuator failure. Please check the pump physically.",
-    "ackLateFailed": "Late hardware acknowledgement reported actuator failure. Please check the pump physically."
+    "ackLateFailed": "Late hardware acknowledgement reported actuator failure. Please check the pump physically.",
+    "addDeviceButton": "Add Sensor / Pump Device",
+    "addDeviceTitle": "Add Sensor / Pump Device",
+    "addDeviceDesc": "Register an ESP32 node for this field. You will receive a unique token once to configure your device.",
+    "addDeviceInvalidId": "Device ID must be 3–64 characters (letters, numbers, underscore, or hyphen).",
+    "addDeviceFailed": "Could not register device. Please try again.",
+    "addDeviceSaving": "Registering...",
+    "addDeviceSubmit": "Register Device",
+    "addDeviceTokenOnce": "Copy this token into your ESP32 firmware now. For security, it will never be shown again.",
+    "addDeviceDone": "I Saved My Token — Done",
+    "addDeviceLinked": "Device linked. Configure your ESP32 with the saved token.",
+    "deviceIdLabel": "Device ID",
+    "deviceTokenLabel": "One-time Device Token"
   },
   "climate": {
     "title": "Climate Risk Forecasting",
@@ -1141,7 +1153,9 @@
     "good": "Good",
     "search": "Search",
     "slowServerHint": "Still loading — on free hosting, the server can take 20–40 seconds to wake up.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "copy": "Copy",
+    "copied": "Copied"
   },
   "ai": {
     "title": "AgriFlux AI",
@@ -2177,7 +2191,7 @@
     "previewAlt": "Selected rice leaf preview",
     "replaceBtn": "Replace",
     "removeBtn": "Remove",
-    "analyzing": "Analyzing leaf image…",
+    "analyzing": "Waking up disease detection service (first scan may take up to 45s)…",
     "serviceOfflineBtn": "Inference Service Offline",
     "runBtn": "Run AI Diagnosis",
     "predictionDisclaimer": "Outputs are model predictions, not confirmed laboratory diagnoses. Confirm serious cases with a qualified agronomist.",
@@ -2573,7 +2587,8 @@
         "eligibility": "All farmers through district ATMA offices and State Agriculture Departments.",
         "statusNote": "Contact your district Agriculture / ATMA office for training calendars"
       }
-    }
+    },
+    "lastChecked": "Last checked"
   },
   "fieldSelector": {
     "label": "Active Field",

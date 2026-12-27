@@ -16,6 +16,7 @@ import IoTReading from '../../../Database/Models/IoTReading';
 import DiseaseAssessment from '../../../Database/Models/DiseaseAssessment';
 import SatelliteObservation from '../../../Database/Models/SatelliteObservation';
 import MarketPrice from '../../../Database/Models/MarketPrice';
+import { escapeRegExp } from '../middleware/auth';
 import SmartAlert from '../../../Database/Models/SmartAlert';
 import CultivationCycle from '../../../Database/Models/CultivationCycle';
 import FarmActivity from '../../../Database/Models/FarmActivity';
@@ -308,7 +309,6 @@ export async function syncOwnerSmartAlerts(ownerId: string): Promise<SyncAlertsS
 
 export async function getOwnerDashboardOverview(ownerId: string, selectedFieldId?: string) {
   const ownerOid = new mongoose.Types.ObjectId(ownerId);
-  const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   const [
     farms,

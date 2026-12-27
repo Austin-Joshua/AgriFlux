@@ -5,6 +5,7 @@ import EquipmentRentalRequest from '../../../Database/Models/EquipmentRentalRequ
 import Farm from '../../../Database/Models/Farm';
 import FarmExpense from '../../../Database/Models/FarmExpense';
 import { isDBConnected } from '../config/db';
+import { isOwnerOrAdmin, isRealAdmin } from '../middleware/auth';
 
 const EQUIPMENT_CATEGORIES = [
   'tractor',
@@ -25,9 +26,6 @@ const ensureDB = (res: Response): boolean => {
   }
   return true;
 };
-
-const isOwnerOrAdmin = (ownerId: any, user: any): boolean =>
-  Boolean(user && (user.role === 'admin' || String(ownerId) === String(user.id)));
 
 const sanitizePublicEquipment = (doc: any) => ({
   _id: doc._id,
@@ -452,7 +450,7 @@ export const updateRentalRequestStatus = async (req: Request, res: Response) => 
 
     const isRenter = String(requestDoc.renterId) === String(user.id);
     const isOwner = String(requestDoc.ownerId) === String(user.id);
-    const isAdmin = user.role === 'admin';
+    const isAdmin = isRealAdmin(user);
 
     if (targetStatus === 'cancelled') {
       if (!isRenter && !isAdmin) {
@@ -614,7 +612,7 @@ export const recordRentalExpense = async (req: Request, res: Response) => {
     const rental: any = await EquipmentRentalRequest.findById(id);
     if (!rental)
       return res.status(404).json({ success: false, message: 'Rental request not found.' });
-    if (String(rental.renterId) !== String(user.id) && user.role !== 'admin') {
+    if (String(rental.renterId) !== String(user.id) && !isRealAdmin(user)) {
       return res
         .status(403)
         .json({ success: false, message: 'Forbidden: renter access required.' });

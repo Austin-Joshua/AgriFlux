@@ -70,6 +70,17 @@ export const auth = async (req: Request, res: Response, next: NextFunction) => {
   }
 };
 
+export const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export const isRealAdmin = (user: any): boolean =>
+  Boolean(user && user.role === 'admin' && user.isDemo !== true);
+
+export const isOwnerOrAdmin = (ownerId: any, user: any): boolean => {
+  if (!user) return false;
+  if (isRealAdmin(user)) return true;
+  return String(ownerId) === String(user.id);
+};
+
 export const requireRole =
   (...roles: string[]) =>
   (req: Request, res: Response, next: NextFunction) => {

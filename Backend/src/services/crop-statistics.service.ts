@@ -5,6 +5,7 @@ import CropProductionStatistic, {
   ICropProductionStatistic,
 } from '../../../Database/Models/CropProductionStatistic';
 import { isDBConnected } from '../config/db';
+import { escapeRegExp } from '../middleware/auth';
 
 export interface CropStatisticRecord {
   state: string;
@@ -155,8 +156,8 @@ export class CropStatisticsService {
     const isConnected = isDBConnected || mongoose.connection.readyState === 1;
     if (isConnected) {
       const query: Record<string, any> = {
-        district: new RegExp(`^${targetDistrict}$`, 'i'),
-        crop: new RegExp(`^${targetCrop}$`, 'i'),
+        district: new RegExp(`^${escapeRegExp(targetDistrict)}$`, 'i'),
+        crop: new RegExp(`^${escapeRegExp(targetCrop)}$`, 'i'),
       };
       if (filter.agriculturalYear) {
         query.agriculturalYear = filter.agriculturalYear;

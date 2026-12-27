@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import * as authController from '../controllers/auth.controller';
 import { auth, requireRole } from '../middleware/auth';
 import { env } from '../config/env';
