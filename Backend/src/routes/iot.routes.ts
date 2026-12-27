@@ -95,6 +95,12 @@ router.post('/control', auth, requireRole('farmer', 'admin'), iotController.cont
 router.post('/actuator-ack', iotDeviceAuth, iotController.acknowledgeActuator);
 
 /**
+ * GET /api/iot-data/pending-command
+ * Polled by the ESP32 to receive pump commands (per-device credential only).
+ */
+router.get('/pending-command', iotDeviceAuth, iotController.getPendingCommand);
+
+/**
  * GET /api/iot-data/actuator-state
  * Current actuator state machine status (authenticated farmers/specialists only).
  */

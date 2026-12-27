@@ -4,6 +4,7 @@ import User from '../../../Database/Models/User';
 import Consultation from '../../../Database/Models/Consultation';
 import { isDBConnected } from '../config/db';
 import { env } from '../config/env';
+import { getExpertKeys } from '../services/iot-domain.service';
 
 interface MockUser {
   id: string;
@@ -239,15 +240,22 @@ export const getAllConsultations = async (req: Request, res: Response) => {
       return res.json({ success: true, data: tempConsultations.slice(skip, skip + limit) });
     }
 
+    // Agronomists see only bookings made with them; admins see all
+    const authUser = (req as any).user;
+    const scope: Record<string, any> =
+      authUser?.role === 'admin' && !authUser?.isDemo
+        ? {}
+        : { expertId: { $in: await getExpertKeys(authUser || {}) } };
+
     let consultations;
     try {
-      consultations = await Consultation.find({})
+      consultations = await Consultation.find(scope)
         .populate('userId', 'name farmName location')
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit);
     } catch {
-      consultations = await Consultation.find({}).sort({ createdAt: -1 }).skip(skip).limit(limit);
+      consultations = await Consultation.find(scope).sort({ createdAt: -1 }).skip(skip).limit(limit);
     }
     res.json({ success: true, data: consultations });
   } catch (error: any) {
@@ -306,8 +314,7 @@ export const updateConsultationStatus = async (req: Request, res: Response) => {
       } else if (authUser.role === 'agronomist') {
         if (
           consultation.expertId !== authUser.id &&
-          consultation.expertName !== authUser.name &&
-          authUser.role !== 'admin'
+          !(authUser.name && consultation.expertName === authUser.name)
         ) {
           return res.status(403).json({
             success: false,
@@ -345,11 +352,7 @@ export const updateConsultationStatus = async (req: Request, res: Response) => {
           .json({ success: false, message: 'Farmers are only permitted to cancel appointments.' });
       }
     } else if (authUser.role === 'agronomist') {
-      if (
-        consultation.expertId !== authUser.id &&
-        consultation.expertName !== authUser.name &&
-        authUser.role !== 'admin'
-      ) {
+      if (!(await getExpertKeys(authUser)).includes(String(consultation.expertId))) {
         return res.status(403).json({
           success: false,
           message:

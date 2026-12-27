@@ -334,7 +334,20 @@ const limiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
-app.use('/api/', limiter);
+// Field devices poll for pump commands, and several may share one farm connection with the
+// farmer's phone. Give them their own bucket so they cannot lock the farmer out of STOP.
+const isDeviceRequest = (req: Request) =>
+  req.originalUrl.startsWith('/api/iot-data') &&
+  Boolean(req.headers['x-device-id'] && req.headers['x-iot-api-key']);
+const deviceLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 3000,
+  message: { success: false, message: 'Too many device requests.' },
+});
+
+app.use('/api/', (req, res, next) =>
+  isDeviceRequest(req) ? deviceLimiter(req, res, next) : limiter(req, res, next)
+);
 
 // Route-scoped higher JSON limit for base64 leaf image uploads only (keeps 50kb globally)
 app.use('/api/disease/predict', express.json({ limit: '15mb' }));

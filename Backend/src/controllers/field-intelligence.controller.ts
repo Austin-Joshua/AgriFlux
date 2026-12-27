@@ -1,5 +1,27 @@
 import { Request, Response } from 'express';
+import mongoose from 'mongoose';
 import { FieldIntelligenceService } from '../services/field-intelligence.service';
+import Device from '../../../Database/Models/Device';
+import { isDBConnected } from '../config/db';
+import { canUserAccessField } from '../services/iot-domain.service';
+
+/** A client-supplied field or device id must belong to the caller before its data is read. */
+const canReadRequestedScope = async (
+  user: any,
+  fieldId?: unknown,
+  deviceId?: unknown
+): Promise<boolean> => {
+  if (!isDBConnected && mongoose.connection.readyState !== 1) return true;
+  if (user?.role === 'admin' && !user?.isDemo) return true;
+  if (fieldId && !(await canUserAccessField(user, String(fieldId)))) return false;
+  if (deviceId) {
+    const device: any = await Device.findOne({ deviceId: String(deviceId) })
+      .select('ownerId')
+      .lean();
+    if (!device || String(device.ownerId) !== String(user?.id)) return false;
+  }
+  return true;
+};
 
 /**
  * GET /api/field-intelligence/context
@@ -13,6 +35,10 @@ export const getFieldContext = async (req: Request, res: Response) => {
     const cropStage = (req.query.cropStage as string) || undefined;
     const moistureOverride =
       req.query.moistureOverride !== undefined ? Number(req.query.moistureOverride) : undefined;
+
+    if (!(await canReadRequestedScope((req as any).user, fieldId))) {
+      return res.status(403).json({ success: false, message: 'Forbidden: not your field.' });
+    }
 
     const context = await FieldIntelligenceService.getFieldContext(userId, {
       fieldId,
@@ -42,6 +68,10 @@ export const getRecommendation = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).user?.id || 'demo-farmer';
     const context = req.body || {};
+
+    if (!(await canReadRequestedScope((req as any).user, context.fieldId, context.deviceId))) {
+      return res.status(403).json({ success: false, message: 'Forbidden: not your field.' });
+    }
 
     const recommendation = await FieldIntelligenceService.generateRecommendation(userId, context);
 
