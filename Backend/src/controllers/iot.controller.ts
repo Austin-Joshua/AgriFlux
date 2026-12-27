@@ -933,7 +933,7 @@ export const acknowledgeActuator = async (req: Request, res: Response) => {
     if (authDevice && String(authDevice.deviceId) !== targetCommand.deviceId) {
       return res.status(403).json({
         success: false,
-        message: 'Forbidden: this device cannot acknowledge another device\'s command.',
+        message: "Forbidden: this device cannot acknowledge another device's command.",
       });
     }
     if (!authDevice && authUser && (authUser.role !== 'admin' || authUser.isDemo)) {

@@ -255,7 +255,10 @@ export const getAllConsultations = async (req: Request, res: Response) => {
         .skip(skip)
         .limit(limit);
     } catch {
-      consultations = await Consultation.find(scope).sort({ createdAt: -1 }).skip(skip).limit(limit);
+      consultations = await Consultation.find(scope)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit);
     }
     res.json({ success: true, data: consultations });
   } catch (error: any) {
