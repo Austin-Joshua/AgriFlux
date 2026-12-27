@@ -14,9 +14,11 @@ import {
   CheckCircle2,
   ArrowUpRight,
   ArrowRight,
+  Plus,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ReportModal from '../components/ReportModal';
+import AddDeviceModal from '../components/AddDeviceModal';
 import { useIoT } from '../hooks/useIoT';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
 import { toast } from 'react-toastify';
@@ -32,6 +34,7 @@ const IrrigationIntelligence: React.FC = () => {
   });
   const [linkedDeviceId, setLinkedDeviceId] = useState<string | undefined>(undefined);
   const [deviceLookupError, setDeviceLookupError] = useState<string | null>(null);
+  const [showAddDevice, setShowAddDevice] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -576,6 +579,18 @@ const IrrigationIntelligence: React.FC = () => {
             >
               {t('irrigation.stopPumpEmergency', 'STOP PUMP')}
             </button>
+
+            {selectedFieldCtx.farm?._id && selectedFieldCtx.field?._id && (
+              <button
+                id="open-add-device-modal"
+                type="button"
+                onClick={() => setShowAddDevice(true)}
+                className="w-full py-2.5 rounded-xl font-semibold text-xs border border-[var(--af-border)] bg-[var(--af-card-elevated)] hover:bg-[var(--af-card-interactive)] text-[var(--af-text)] inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Plus size={14} />
+                <span>{t('irrigation.addDeviceButton', 'Add Sensor / Pump Device')}</span>
+              </button>
+            )}
           </div>
 
           <div className="absolute -right-4 -bottom-4 opacity-5 pointer-events-none">
@@ -626,6 +641,23 @@ const IrrigationIntelligence: React.FC = () => {
           </p>
         </div>
       </div>
+
+      {selectedFieldCtx.farm?._id && selectedFieldCtx.field?._id && (
+        <AddDeviceModal
+          isOpen={showAddDevice}
+          farmId={selectedFieldCtx.farm._id}
+          fieldId={selectedFieldCtx.field._id}
+          fieldName={selectedFieldCtx.field.name}
+          onClose={() => setShowAddDevice(false)}
+          onRegistered={(newId) => {
+            setLinkedDeviceId(newId);
+            setDeviceLookupError(null);
+            toast.success(
+              t('irrigation.addDeviceLinked', 'Device linked. Configure your ESP32 with the saved token.')
+            );
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -402,6 +402,9 @@ const GovernmentSubsidies: React.FC = () => {
                     <p className="text-[11px] af-mono text-[var(--af-text-muted)]">
                       {t(`subsidiesPage.levels.${scheme.level}`, scheme.level)} · {t(`subsidiesPage.states.${scheme.state}`, scheme.state)}
                     </p>
+                    <p className="text-[10px] af-mono text-[var(--af-text-muted)]">
+                      {t('subsidiesPage.lastChecked', 'Last checked')}: 2026-12-26
+                    </p>
                   </div>
                 </div>
 

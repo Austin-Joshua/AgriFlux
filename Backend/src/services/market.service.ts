@@ -1,6 +1,7 @@
 import axios from 'axios';
 import mongoose from 'mongoose';
 import MarketPrice from '../../../Database/Models/MarketPrice';
+import { escapeRegExp } from '../middleware/auth';
 import { isDBConnected } from '../config/db';
 
 export interface MarketPriceRecord {
@@ -417,10 +418,11 @@ export async function queryMarketPrices(params: {
   // 2. Fall back to genuinely persisted MongoDB historical observations (labeled historical)
   if (dbReady) {
     const filter: Record<string, any> = {};
-    if (params.crop) filter.crop = new RegExp(`^${params.crop.trim()}$`, 'i');
-    if (params.state) filter.state = new RegExp(`^${params.state.trim()}$`, 'i');
-    if (params.district) filter.district = new RegExp(`^${params.district.trim()}$`, 'i');
-    if (params.market) filter.market = new RegExp(params.market.trim(), 'i');
+    if (params.crop) filter.crop = new RegExp(`^${escapeRegExp(params.crop.trim())}$`, 'i');
+    if (params.state) filter.state = new RegExp(`^${escapeRegExp(params.state.trim())}$`, 'i');
+    if (params.district)
+      filter.district = new RegExp(`^${escapeRegExp(params.district.trim())}$`, 'i');
+    if (params.market) filter.market = new RegExp(escapeRegExp(params.market.trim()), 'i');
 
     const docs = await MarketPrice.find(filter).sort({ date: -1 }).limit(limit).lean();
     if (docs.length > 0) {

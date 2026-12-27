@@ -21,7 +21,9 @@ import {
   RefreshCw,
   CheckCircle2,
   AlertTriangle,
+  Copy,
   Database,
+  KeyRound,
   Server,
 } from 'lucide-react';
 import axios from 'axios';
@@ -164,6 +166,41 @@ const AdminDashboard: React.FC = () => {
       toast.error(t('admin.roleUpdateFailed', 'Could not update user role.'));
     } finally {
       setUpdatingUserId(null);
+    }
+  };
+
+  const [issuingResetId, setIssuingResetId] = useState<string | null>(null);
+  const [issuedReset, setIssuedReset] = useState<{
+    name: string;
+    code: string;
+    expiresAt: string;
+  } | null>(null);
+
+  const handleIssueResetCode = async (target: RealUserRow) => {
+    setIssuingResetId(target.id);
+    try {
+      const res = await axios.post(
+        `${API_URL}/auth/users/${target.id}/issue-reset-code`,
+        {},
+        { headers: authHeaders(), timeout: 10000 }
+      );
+      if (res.data?.code) {
+        setIssuedReset({
+          name: target.name,
+          code: String(res.data.code),
+          expiresAt: String(res.data.expiresAt || ''),
+        });
+        toast.success(
+          t('admin.resetCodeIssued', 'One-time reset code generated (valid 30 min).')
+        );
+      }
+    } catch (err) {
+      const msg = axios.isAxiosError(err)
+        ? err.response?.data?.message || t('admin.resetCodeFailed', 'Could not issue reset code.')
+        : t('admin.resetCodeFailed', 'Could not issue reset code.');
+      toast.error(msg);
+    } finally {
+      setIssuingResetId(null);
     }
   };
 
@@ -536,6 +573,44 @@ const AdminDashboard: React.FC = () => {
             </div>
           </div>
 
+          {issuedReset && (
+            <div className="mb-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+              <div className="space-y-0.5">
+                <p className="font-bold text-amber-800 dark:text-amber-200">
+                  Reset code for {issuedReset.name} (expires{' '}
+                  {issuedReset.expiresAt
+                    ? new Date(issuedReset.expiresAt).toLocaleTimeString()
+                    : 'in 30 min'}
+                  )
+                </p>
+                <p className="font-mono text-sm font-bold text-[var(--af-text)] select-all">
+                  {issuedReset.code}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard
+                      .writeText(issuedReset.code)
+                      .then(() => toast.success(t('common.copied', 'Copied')))
+                      .catch(() => {});
+                  }}
+                  className="af-btn-primary px-3 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1"
+                >
+                  <Copy size={12} />
+                  <span>{t('common.copy', 'Copy')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIssuedReset(null)}
+                  className="af-btn-ghost px-2.5 py-1.5 rounded-lg text-[11px]"
+                >
+                  {t('common.close', 'Close')}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
@@ -565,18 +640,30 @@ const AdminDashboard: React.FC = () => {
                       {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '—'}
                     </td>
                     <td className="py-2.5 px-2 text-right whitespace-nowrap">
-                      <select
-                        value={u.role}
-                        disabled={updatingUserId === u.id}
-                        onChange={(e) =>
-                          void handleRoleChange(u.id, e.target.value as RealUserRow['role'])
-                        }
-                        className="af-input h-8 px-2 text-xs rounded-lg"
-                      >
-                        <option value="farmer">{t('auth.roleFarmer', 'Farmer')}</option>
-                        <option value="agronomist">{t('auth.roleAgronomist', 'Agronomist')}</option>
-                        <option value="admin">{t('auth.roleAdmin', 'Admin')}</option>
-                      </select>
+                      <div className="inline-flex items-center gap-2">
+                        <select
+                          value={u.role}
+                          disabled={updatingUserId === u.id}
+                          onChange={(e) =>
+                            void handleRoleChange(u.id, e.target.value as RealUserRow['role'])
+                          }
+                          className="af-input h-8 px-2 text-xs rounded-lg"
+                        >
+                          <option value="farmer">{t('auth.roleFarmer', 'Farmer')}</option>
+                          <option value="agronomist">{t('auth.roleAgronomist', 'Agronomist')}</option>
+                          <option value="admin">{t('auth.roleAdmin', 'Admin')}</option>
+                        </select>
+                        <button
+                          type="button"
+                          disabled={issuingResetId === u.id}
+                          onClick={() => void handleIssueResetCode(u)}
+                          className="af-btn-ghost h-8 px-2.5 rounded-lg border border-[var(--af-border)] text-[11px] font-semibold inline-flex items-center gap-1"
+                          title={t('admin.issueResetCode', 'Issue 30-min reset code')}
+                        >
+                          <KeyRound size={12} />
+                          <span>{t('admin.resetCodeBtn', 'Reset Code')}</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

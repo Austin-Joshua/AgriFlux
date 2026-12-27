@@ -1,8 +1,21 @@
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import * as environmentalController from '../controllers/environmental-data.controller';
 import { auth, requireRole } from '../middleware/auth';
+import { env } from '../config/env';
 
 const router = Router();
+
+const publicUpstreamLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: env.NODE_ENV === 'production' ? 60 : 500,
+  message: {
+    success: false,
+    message: 'Too many requests to live environmental data. Please try again shortly.',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 /**
  * Public / Authenticated Read Endpoints
@@ -11,8 +24,8 @@ const router = Router();
  */
 router.get('/registry', environmentalController.getEnvironmentalRegistry);
 router.get('/weather', environmentalController.getHistoricalWeather);
-router.get('/weather/live', environmentalController.getLiveWeatherForecast);
-router.get('/market/prices', environmentalController.getMarketPrices);
+router.get('/weather/live', publicUpstreamLimiter, environmentalController.getLiveWeatherForecast);
+router.get('/market/prices', publicUpstreamLimiter, environmentalController.getMarketPrices);
 router.get('/satellite/ndvi', auth, environmentalController.getSatelliteNDVI);
 router.get('/satellite/stac/status', auth, environmentalController.getCopernicusStacStatus);
 router.post('/satellite/stac/search', auth, environmentalController.searchCopernicusScenes);

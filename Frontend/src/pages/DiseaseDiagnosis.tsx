@@ -205,7 +205,7 @@ const DiseaseDiagnosis: React.FC = () => {
           filename: file.name,
           ...(selectedCtx.field?._id ? { fieldId: selectedCtx.field._id } : {}),
         },
-        { headers: authHeaders(), timeout: 30000 }
+        { headers: authHeaders(), timeout: 60000 }
       );
       const payload = res.data as PredictionResult;
       setResult(payload);
@@ -439,7 +439,10 @@ const DiseaseDiagnosis: React.FC = () => {
             {running ? <Loader2 size={14} className="animate-spin" /> : <Leaf size={14} />}
             <span>
               {running
-                ? t('diseasePage.analyzing', 'Analyzing leaf image…')
+                ? t(
+                    'diseasePage.analyzing',
+                    'Waking up disease detection service (first scan may take up to 45s)…'
+                  )
                 : serviceStatus === 'offline'
                   ? t('diseasePage.serviceOfflineBtn', 'Inference Service Offline')
                   : t('diseasePage.runBtn', 'Run AI Diagnosis')}

@@ -490,7 +490,11 @@
     "irrigationPumpControl": "Irrigation Pump Control",
     "emergencyCutoffActive": "Emergency Cutoff Active",
     "safetyInterlockArmed": "Safety Interlock Armed",
-    "roleUpdated": "User role updated."
+    "roleUpdated": "User role updated.",
+    "resetCodeIssued": "One-time reset code generated (valid 30 min).",
+    "resetCodeFailed": "Could not issue reset code.",
+    "issueResetCode": "Issue 30-min reset code",
+    "resetCodeBtn": "Reset Code"
   },
   "auth": {
     "login": "Sign In",
@@ -558,7 +562,17 @@
     "tryDemo": "Try demo",
     "demoModeToast": "Signed in to read-only demo mode ({{role}}).",
     "demoUnavailable": "Demo login is unavailable right now. Please try again.",
-    "resetUnavailable": "Password reset email delivery is currently unavailable. Please contact an administrator for assistance."
+    "resetUnavailable": "Password reset email delivery is currently unavailable. Please contact an administrator for assistance.",
+    "passwordsDoNotMatch": "Passwords do not match.",
+    "passwordStrengthRule": "New password must be at least 8 characters and include both letters and numbers.",
+    "resetCodeInvalid": "Invalid or expired recovery code.",
+    "resetSuccessTitle": "Password Updated",
+    "resetSuccessDesc": "Your password has been reset and all older sessions have been signed out.",
+    "resetFreeSubtitle": "Enter one of your saved offline recovery codes, or a 30-minute reset code from an administrator. No paid email or SMS is required.",
+    "recoveryCodeLabel": "Recovery or Admin Reset Code",
+    "resettingPassword": "Updating Password...",
+    "resetWithCodeSubmit": "Reset Password",
+    "resetAdminHelp": "Lost both your password and recovery codes? Ask your AgriFlux administrator to issue a 30-minute reset code."
   },
   "dashboard": {
     "title": "Farm Dashboard",
@@ -758,7 +772,19 @@
     "ackLateConfirmed": "Late hardware acknowledgement received: pump is confirmed {{state}}.",
     "ackLateTelemetry": "Late telemetry update received: pump is now reported {{state}}.",
     "ackFailed": "Hardware reported actuator failure. Please check the pump physically.",
-    "ackLateFailed": "Late hardware acknowledgement reported actuator failure. Please check the pump physically."
+    "ackLateFailed": "Late hardware acknowledgement reported actuator failure. Please check the pump physically.",
+    "addDeviceButton": "Add Sensor / Pump Device",
+    "addDeviceTitle": "Add Sensor / Pump Device",
+    "addDeviceDesc": "Register an ESP32 node for this field. You will receive a unique token once to configure your device.",
+    "addDeviceInvalidId": "Device ID must be 3–64 characters (letters, numbers, underscore, or hyphen).",
+    "addDeviceFailed": "Could not register device. Please try again.",
+    "addDeviceSaving": "Registering...",
+    "addDeviceSubmit": "Register Device",
+    "addDeviceTokenOnce": "Copy this token into your ESP32 firmware now. For security, it will never be shown again.",
+    "addDeviceDone": "I Saved My Token — Done",
+    "addDeviceLinked": "Device linked. Configure your ESP32 with the saved token.",
+    "deviceIdLabel": "Device ID",
+    "deviceTokenLabel": "One-time Device Token"
   },
   "climate": {
     "title": "Climate Risk Forecasting",
@@ -1141,7 +1167,9 @@
     "good": "Good",
     "search": "Search",
     "slowServerHint": "Still loading — on free hosting, the server can take 20–40 seconds to wake up.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "copy": "Copy",
+    "copied": "Copied"
   },
   "ai": {
     "title": "AgriFlux AI",
@@ -2177,7 +2205,7 @@
     "previewAlt": "Selected rice leaf preview",
     "replaceBtn": "Replace",
     "removeBtn": "Remove",
-    "analyzing": "Analyzing leaf image…",
+    "analyzing": "Waking up disease detection service (first scan may take up to 45s)…",
     "serviceOfflineBtn": "Inference Service Offline",
     "runBtn": "Run AI Diagnosis",
     "predictionDisclaimer": "Outputs are model predictions, not confirmed laboratory diagnoses. Confirm serious cases with a qualified agronomist.",
@@ -2386,7 +2414,15 @@
     "connectGoogle": "Import from Google",
     "googleSynced": "Google details loaded. Click Save Changes to persist updates.",
     "googleUnavailable": "Google sign-in is not configured in this environment.",
-    "googleSyncErr": "Could not sync Google profile details."
+    "googleSyncErr": "Could not sync Google profile details.",
+    "recoveryGenerated": "8 offline recovery codes created. Save them now.",
+    "recoveryError": "Could not generate recovery codes. Please try again.",
+    "recoveryTitle": "Offline Recovery Codes",
+    "recoveryDesc": "Generate 8 one-time codes to reset your password for free — no email or SMS needed.",
+    "recoveryGenerateBtn": "Generate 8 Recovery Codes",
+    "recoveryOnceWarning": "Save or write down these codes now. Each works once and they will never be shown again.",
+    "recoveryCopied": "Recovery codes copied.",
+    "recoveryCopyAll": "Copy All Codes"
   },
   "knowledgeArticles": {
     "tnau-rice-irrigation-01": {
@@ -2573,7 +2609,8 @@
         "eligibility": "All farmers through district ATMA offices and State Agriculture Departments.",
         "statusNote": "Contact your district Agriculture / ATMA office for training calendars"
       }
-    }
+    },
+    "lastChecked": "Last checked"
   },
   "fieldSelector": {
     "label": "Active Field",

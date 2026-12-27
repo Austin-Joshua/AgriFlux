@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import * as authController from '../controllers/auth.controller';
 import { auth, requireRole } from '../middleware/auth';
 import { env } from '../config/env';
@@ -32,15 +32,23 @@ router.post('/register', authLimiter, authController.register);
 router.post('/login', authLimiter, authController.login);
 router.post('/social-login', socialLimiter, authController.socialLogin);
 router.post('/forgot-password', authLimiter, authController.forgotPassword);
+router.post('/reset-with-code', authLimiter, authController.resetPasswordWithCode);
 router.post('/logout', authController.logout);
 
 // Authenticated User Profile & Security Endpoints
 router.get('/me', auth, authController.getMe);
 router.patch('/profile', auth, authController.updateProfile);
 router.post('/change-password', auth, authController.changePassword);
+router.post('/recovery-codes/generate', auth, authController.generateRecoveryCodes);
 
-// Administrative user directory & role elevation: strictly requires valid admin token
+// Administrative user directory, role elevation & assisted reset code: strictly non-demo admin
 router.get('/users', auth, requireRole('admin'), authController.listUsers);
 router.patch('/users/:userId/role', auth, requireRole('admin'), authController.updateUserRole);
+router.post(
+  '/users/:userId/issue-reset-code',
+  auth,
+  requireRole('admin'),
+  authController.issueAdminResetCode
+);
 
 export default router;

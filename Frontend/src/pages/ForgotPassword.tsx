@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Mail, ArrowLeft, CheckCircle2, AlertCircle } from 'lucide-react';
+import { User, KeyRound, Lock, ArrowLeft, CheckCircle2, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import { API_URL } from '../config';
@@ -9,26 +9,49 @@ import logo from '../assets/logo-icon.png';
 
 const ForgotPassword: React.FC = () => {
   const { t } = useTranslation();
-  const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
+  const [identifier, setIdentifier] = useState('');
+  const [code, setCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [done, setDone] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    if (newPassword !== confirmPassword) {
+      setError(t('auth.passwordsDoNotMatch', 'Passwords do not match.'));
+      return;
+    }
+    if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      setError(
+        t(
+          'auth.passwordStrengthRule',
+          'New password must be at least 8 characters and include both letters and numbers.'
+        )
+      );
+      return;
+    }
+
     setIsLoading(true);
     try {
-      await axios.post(`${API_URL}/auth/forgot-password`, { email }, { timeout: 25000 });
-      setSent(true);
+      await axios.post(
+        `${API_URL}/auth/reset-with-code`,
+        {
+          identifier: identifier.trim(),
+          code: code.trim(),
+          newPassword,
+        },
+        { timeout: 25000 }
+      );
+      setDone(true);
     } catch (err) {
       const errorMsg =
         axios.isAxiosError(err) && err.response?.data?.message
-          ? err.response.data.message
-          : t(
-              'auth.resetUnavailable',
-              'Password reset email delivery is currently unavailable. Please contact an administrator for assistance.'
-            );
+          ? String(err.response.data.message)
+          : t('auth.resetCodeInvalid', 'Invalid or expired recovery code.');
       setError(errorMsg);
     } finally {
       setIsLoading(false);
@@ -37,7 +60,7 @@ const ForgotPassword: React.FC = () => {
 
   return (
     <div className="w-full">
-      <SEO title={t('auth.forgotPassword', 'Forgot Password')} />
+      <SEO title={t('auth.forgotPassword', 'Reset Password')} />
 
       {/* Mobile Branding */}
       <Link to="/" className="lg:hidden inline-flex items-center gap-2.5 mb-6">
@@ -49,17 +72,19 @@ const ForgotPassword: React.FC = () => {
         <span className="af-display text-lg font-semibold text-[var(--af-auth-text)]">AgriFlux</span>
       </Link>
 
-      {sent ? (
+      {done ? (
         <div className="rounded-2xl p-6 sm:p-8 bg-[var(--af-auth-surface)] border border-[var(--af-auth-border)] text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--af-auth-botanical)]">
             <CheckCircle2 size={24} className="af-auth-link" />
           </div>
           <h2 className="af-display text-2xl font-semibold text-[var(--af-auth-text)] mb-2">
-            {t('auth.checkYourEmail', 'Check Your Email')}
+            {t('auth.resetSuccessTitle', 'Password Updated')}
           </h2>
           <p className="text-sm text-[var(--af-auth-muted)] leading-relaxed mb-6">
-            {t('auth.sentResetLinkTo', 'We sent a password reset link to')}{' '}
-            <strong className="text-[var(--af-auth-text)] font-semibold">{email}</strong>
+            {t(
+              'auth.resetSuccessDesc',
+              'Your password has been reset and all older sessions have been signed out.'
+            )}
           </p>
           <Link
             to="/login"
@@ -71,12 +96,15 @@ const ForgotPassword: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="mb-6">
+          <div className="mb-5">
             <h2 className="af-display text-3xl font-semibold text-[var(--af-auth-text)]">
               {t('auth.forgotPassword', 'Forgot Password?')}
             </h2>
-            <p className="text-sm text-[var(--af-auth-muted)] mt-1.5">
-              {t('auth.enterEmailReset', 'Enter your email to receive a reset link')}
+            <p className="text-sm text-[var(--af-auth-muted)] mt-1.5 leading-relaxed">
+              {t(
+                'auth.resetFreeSubtitle',
+                'Enter one of your saved offline recovery codes, or a 30-minute reset code from an administrator. No paid email or SMS is required.'
+              )}
             </p>
           </div>
 
@@ -91,27 +119,109 @@ const ForgotPassword: React.FC = () => {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-1.5">
+          <form onSubmit={handleSubmit} className="space-y-3.5" autoComplete="off">
+            <div className="space-y-1">
               <label
-                htmlFor="forgot-email-input"
+                htmlFor="forgot-identifier-input"
                 className="text-xs font-semibold text-[var(--af-auth-text)] block"
               >
-                {t('auth.email', 'Email Address')}
+                {t('auth.emailOrPhone', 'Email or Phone Number')}
               </label>
               <div className="relative">
-                <Mail
+                <User
                   size={16}
                   className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]"
                 />
                 <input
-                  id="forgot-email-input"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  id="forgot-identifier-input"
+                  type="text"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
                   className="af-auth-input pl-10 pr-3 h-11"
-                  placeholder={t('auth.placeholderEmail', 'farmer@agriflux.com')}
-                  autoComplete="email"
+                  placeholder={t('auth.emailOrPhonePlaceholder', 'e.g. farmer@agriflux.com or 9876543210')}
+                  autoComplete="username"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="forgot-code-input"
+                className="text-xs font-semibold text-[var(--af-auth-text)] block"
+              >
+                {t('auth.recoveryCodeLabel', 'Recovery or Admin Reset Code')}
+              </label>
+              <div className="relative">
+                <KeyRound
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]"
+                />
+                <input
+                  id="forgot-code-input"
+                  type="text"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  className="af-auth-input pl-10 pr-3 h-11 font-mono tracking-wider"
+                  placeholder="XXXX-XXXX"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="forgot-newpw-input"
+                className="text-xs font-semibold text-[var(--af-auth-text)] block"
+              >
+                {t('settings.newPassword', 'New Password')}
+              </label>
+              <div className="relative">
+                <Lock
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]"
+                />
+                <input
+                  id="forgot-newpw-input"
+                  type={showPassword ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="af-auth-input pl-10 pr-10 h-11"
+                  placeholder="••••••••"
+                  autoComplete="new-password"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)] p-1"
+                  aria-label={showPassword ? t('auth.hidePassword', 'Hide password') : t('auth.showPassword', 'Show password')}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="forgot-confirmpw-input"
+                className="text-xs font-semibold text-[var(--af-auth-text)] block"
+              >
+                {t('settings.confirmNewPassword', 'Confirm New Password')}
+              </label>
+              <div className="relative">
+                <Lock
+                  size={16}
+                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--af-auth-muted)]"
+                />
+                <input
+                  id="forgot-confirmpw-input"
+                  type={showPassword ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="af-auth-input pl-10 pr-3 h-11"
+                  placeholder="••••••••"
+                  autoComplete="new-password"
                   required
                 />
               </div>
@@ -126,15 +236,22 @@ const ForgotPassword: React.FC = () => {
               {isLoading ? (
                 <>
                   <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                  <span>{t('common.loading', 'Sending Link...')}</span>
+                  <span>{t('auth.resettingPassword', 'Updating Password...')}</span>
                 </>
               ) : (
-                <span>{t('auth.sendResetLink', 'Send Reset Link')}</span>
+                <span>{t('auth.resetWithCodeSubmit', 'Reset Password')}</span>
               )}
             </button>
           </form>
 
-          <p className="mt-6 text-center text-xs sm:text-sm text-[var(--af-auth-muted)]">
+          <p className="mt-4 text-center text-xs text-[var(--af-auth-muted)] leading-relaxed">
+            {t(
+              'auth.resetAdminHelp',
+              'Lost both your password and recovery codes? Ask your AgriFlux administrator to issue a 30-minute reset code.'
+            )}
+          </p>
+
+          <p className="mt-4 text-center text-xs sm:text-sm text-[var(--af-auth-muted)]">
             <Link
               to="/login"
               className="af-auth-link font-semibold hover:underline inline-flex items-center gap-1.5"

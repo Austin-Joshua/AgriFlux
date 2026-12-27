@@ -7,9 +7,58 @@ import User from '../../../Database/Models/User';
 import { isDBConnected } from '../config/db';
 import { env } from '../config/env';
 import { blockchain } from '../services/blockchain.service';
-import { revokeUserSockets } from '../middleware/auth';
+import {
+  AUTH_COOKIE_NAME,
+  extractAuthToken,
+  isRealAdmin,
+  revokeUserSockets,
+} from '../middleware/auth';
 
 const JWT_SECRET = env.JWT_SECRET;
+
+const cookieOptions = () => ({
+  httpOnly: true,
+  secure: env.NODE_ENV === 'production',
+  sameSite: (env.NODE_ENV === 'production' ? 'none' : 'lax') as 'none' | 'lax',
+  path: '/',
+});
+
+const setAuthCookie = (res: Response, token: string) => {
+  if (typeof res.cookie === 'function') {
+    res.cookie(AUTH_COOKIE_NAME, token, {
+      ...cookieOptions(),
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+  }
+};
+
+const RECOVERY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+const generateOneTimeCode = (): string => {
+  const bytes = crypto.randomBytes(8);
+  let raw = '';
+  for (let i = 0; i < 8; i++) {
+    raw += RECOVERY_ALPHABET[bytes[i] % RECOVERY_ALPHABET.length];
+  }
+  return `${raw.slice(0, 4)}-${raw.slice(4)}`;
+};
+
+const normalizeRecoveryCode = (code: string): string =>
+  String(code || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+
+const hashRecoveryCode = (normalizedCode: string): string =>
+  crypto.createHash('sha256').update(normalizedCode).digest('hex');
+
+const constantTimeHashEqual = (aHex: string, bHex: string): boolean => {
+  if (!aHex || !bHex || aHex.length !== bHex.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(aHex, 'hex'), Buffer.from(bHex, 'hex'));
+  } catch {
+    return false;
+  }
+};
 
 // ── Phone Normalization Helper ───────────────────────────────────────────────
 export const normalizePhone = (phoneStr: string): string => {
@@ -254,6 +303,7 @@ export const register = async (req: Request, res: Response) => {
       JWT_SECRET,
       { expiresIn: '7d' }
     );
+    setAuthCookie(res, token);
 
     res.status(201).json({
       success: true,
@@ -427,6 +477,7 @@ export const login = async (req: Request, res: Response) => {
       JWT_SECRET,
       { expiresIn: '7d' }
     );
+    setAuthCookie(res, token);
 
     res.json({
       success: true,
@@ -650,6 +701,7 @@ export const socialLogin = async (req: Request, res: Response) => {
       JWT_SECRET,
       { expiresIn: '7d' }
     );
+    setAuthCookie(res, token);
 
     res.status(isNewUser ? 201 : 200).json({
       success: true,
@@ -1114,14 +1166,222 @@ export const listUsers = async (req: Request, res: Response) => {
   }
 };
 
+/**
+ * POST /api/auth/recovery-codes/generate
+ * Generates 8 one-time offline recovery codes (zero-cost alternative to paid email/SMS reset).
+ * Only SHA-256 hashes are persisted; plaintext codes are returned once.
+ */
+export const generateRecoveryCodes = async (req: Request, res: Response) => {
+  try {
+    if (!isDBConnected && mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database unavailable. Recovery codes require persistent storage.',
+      });
+    }
+    const targetUser = await findAuthenticatedUser(req);
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'User profile not found.' });
+    }
+    if ((req as any).user?.isDemo === true || targetUser.isDemo === true) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: demo accounts cannot generate recovery codes.',
+      });
+    }
+
+    const codes = Array.from({ length: 8 }, () => generateOneTimeCode());
+    targetUser.recoveryCodeHashes = codes.map((c) => hashRecoveryCode(normalizeRecoveryCode(c)));
+    if (!targetUser.id) targetUser.id = String(targetUser._id);
+    await targetUser.save();
+
+    return res.status(200).json({
+      success: true,
+      count: codes.length,
+      codes,
+      message:
+        'Save these 8 recovery codes safely now. Each code works once and will not be shown again.',
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
+ * POST /api/auth/users/:userId/issue-reset-code
+ * Admin-assisted zero-cost password reset: issues a single-use 30-minute code for a user.
+ * Only its SHA-256 hash is stored; share out-of-band (phone/WhatsApp/in person).
+ */
+export const issueAdminResetCode = async (req: Request, res: Response) => {
+  try {
+    if (!isDBConnected && mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database unavailable. Reset code issuance requires persistent storage.',
+      });
+    }
+    const actor = (req as any).user;
+    if (!isRealAdmin(actor)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: real administrator access required.',
+      });
+    }
+
+    const { userId } = req.params;
+    const targetUser = await User.findOne({
+      $or: [{ id: userId }, ...(mongoose.isValidObjectId(userId) ? [{ _id: userId }] : [])],
+    });
+    if (!targetUser) {
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+    if (targetUser.isDemo) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: reset codes cannot be issued for demo accounts.',
+      });
+    }
+
+    const code = generateOneTimeCode();
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+    targetUser.adminResetCodeHash = hashRecoveryCode(normalizeRecoveryCode(code));
+    targetUser.adminResetCodeExpiresAt = expiresAt;
+    if (!targetUser.id) targetUser.id = String(targetUser._id);
+    await targetUser.save();
+
+    try {
+      await blockchain.addBlock('SECURITY_EVENT', {
+        event: 'ADMIN_RESET_CODE_ISSUED',
+        adminId: String(actor.id),
+        targetUserId: String(targetUser.id),
+        expiresAt: expiresAt.toISOString(),
+      });
+    } catch {
+      // non-fatal audit notice
+    }
+
+    return res.status(200).json({
+      success: true,
+      code,
+      expiresAt: expiresAt.toISOString(),
+      message:
+        'Single-use reset code created (valid for 30 minutes). Share it securely; it will not be shown again.',
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
+ * POST /api/auth/reset-with-code
+ * Redeems either a user's offline one-time recovery code OR an admin-issued 30-minute reset code.
+ * Zero email/SMS cost. Revokes all prior sessions on success.
+ */
+export const resetPasswordWithCode = async (req: Request, res: Response) => {
+  try {
+    if (!isDBConnected && mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database unavailable. Password reset requires persistent storage.',
+      });
+    }
+
+    const { identifier, code, newPassword } = req.body || {};
+    if (!identifier || !code || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email or phone number, recovery code, and new password are required.',
+      });
+    }
+    if (
+      typeof newPassword !== 'string' ||
+      newPassword.length < 8 ||
+      !/[A-Za-z]/.test(newPassword) ||
+      !/\d/.test(newPassword)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be at least 8 characters and include both letters and numbers.',
+      });
+    }
+
+    const rawId = String(identifier).trim();
+    const cleanEmail = rawId.toLowerCase();
+    const cleanPhone = normalizePhone(rawId);
+    const candidateHash = hashRecoveryCode(normalizeRecoveryCode(String(code)));
+
+    const user: any = await User.findOne({
+      $or: [
+        { email: cleanEmail },
+        ...(cleanPhone ? [{ phone: cleanPhone }] : []),
+        { phone: rawId },
+      ],
+    }).select('+recoveryCodeHashes +adminResetCodeHash +adminResetCodeExpiresAt');
+
+    if (!user || user.isDemo) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid or expired recovery code.',
+      });
+    }
+
+    let usedAdminCode = false;
+    let matchedIndex = -1;
+
+    if (
+      user.adminResetCodeHash &&
+      user.adminResetCodeExpiresAt &&
+      new Date(user.adminResetCodeExpiresAt).getTime() > Date.now() &&
+      constantTimeHashEqual(candidateHash, String(user.adminResetCodeHash))
+    ) {
+      usedAdminCode = true;
+    } else if (Array.isArray(user.recoveryCodeHashes)) {
+      matchedIndex = user.recoveryCodeHashes.findIndex((h: string) =>
+        constantTimeHashEqual(candidateHash, String(h))
+      );
+    }
+
+    if (!usedAdminCode && matchedIndex === -1) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid or expired recovery code.',
+      });
+    }
+
+    if (usedAdminCode) {
+      user.adminResetCodeHash = undefined;
+      user.adminResetCodeExpiresAt = undefined;
+    } else {
+      user.recoveryCodeHashes.splice(matchedIndex, 1);
+      user.markModified('recoveryCodeHashes');
+    }
+
+    user.password = await bcrypt.hash(newPassword, 12);
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+    if (!user.id) user.id = String(user._id);
+    await user.save();
+    revokeUserSockets(String(user._id));
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password reset successfully. Please sign in with your new password.',
+      remainingRecoveryCodes: Array.isArray(user.recoveryCodeHashes)
+        ? user.recoveryCodeHashes.length
+        : 0,
+    });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export const logout = async (req: Request, res: Response) => {
   try {
-    const authHeader = req.header('Authorization')?.replace('Bearer ', '');
+    const rawToken = extractAuthToken(req);
     if (
-      authHeader &&
+      rawToken &&
       (isDBConnected || mongoose.connection.readyState === 1 || User.db?.readyState === 1)
     ) {
-      const decoded = jwt.verify(authHeader, JWT_SECRET, { algorithms: ['HS256'] }) as any;
+      const decoded = jwt.verify(rawToken, JWT_SECRET, { algorithms: ['HS256'] }) as any;
       if (decoded?.id && mongoose.isValidObjectId(String(decoded.id))) {
         await User.updateOne({ _id: decoded.id }, { $inc: { tokenVersion: 1 } });
         revokeUserSockets(String(decoded.id));
@@ -1129,6 +1389,9 @@ export const logout = async (req: Request, res: Response) => {
     }
   } catch {
     // Still return success if token is already invalid/expired on client logout
+  }
+  if (typeof res.clearCookie === 'function') {
+    res.clearCookie(AUTH_COOKIE_NAME, cookieOptions());
   }
   return res.json({
     success: true,

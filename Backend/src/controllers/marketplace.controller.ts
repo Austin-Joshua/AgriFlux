@@ -5,6 +5,7 @@ import MarketplaceOrderRequest from '../../../Database/Models/MarketplaceOrderRe
 import Farm from '../../../Database/Models/Farm';
 import FarmExpense, { ExpenseCategory } from '../../../Database/Models/FarmExpense';
 import { isDBConnected } from '../config/db';
+import { isOwnerOrAdmin, isRealAdmin } from '../middleware/auth';
 
 const MARKETPLACE_CATEGORIES = [
   'seeds',
@@ -25,9 +26,6 @@ const ensureDB = (res: Response): boolean => {
   }
   return true;
 };
-
-const isOwnerOrAdmin = (ownerId: any, user: any): boolean =>
-  Boolean(user && (user.role === 'admin' || String(ownerId) === String(user.id)));
 
 const sanitizePublicListing = (doc: any) => ({
   _id: doc._id,
@@ -317,7 +315,7 @@ export const moderateMarketplaceListing = async (req: Request, res: Response) =>
   if (!ensureDB(res)) return;
   try {
     const user = (req as any).user;
-    if (!user || user.role !== 'admin') {
+    if (!isRealAdmin(user)) {
       return res.status(403).json({ success: false, message: 'Admin privileges required.' });
     }
     const id = String(req.params.id);
@@ -553,7 +551,7 @@ export const recordEnquiryExpense = async (req: Request, res: Response) => {
     }
     const enquiry: any = await MarketplaceOrderRequest.findById(id);
     if (!enquiry) return res.status(404).json({ success: false, message: 'Enquiry not found.' });
-    if (String(enquiry.buyerId) !== String(user.id) && user.role !== 'admin') {
+    if (String(enquiry.buyerId) !== String(user.id) && !isRealAdmin(user)) {
       return res.status(403).json({ success: false, message: 'Forbidden: buyer access required.' });
     }
     if (!['accepted', 'fulfilled'].includes(enquiry.status)) {

@@ -12,6 +12,9 @@ export interface IUser extends Document {
     emailVerified: boolean;
     phoneVerified: boolean;
     tokenVersion?: number;
+    recoveryCodeHashes?: string[];
+    adminResetCodeHash?: string;
+    adminResetCodeExpiresAt?: Date;
     isDemo?: boolean;
     googleId?: string;
     farmName?: string;
@@ -32,6 +35,9 @@ const UserSchema: Schema = new Schema({
     emailVerified:{ type: Boolean, default: false },
     phoneVerified:{ type: Boolean, default: false },
     tokenVersion: { type: Number, default: 0 },
+    recoveryCodeHashes: { type: [String], default: [], select: false },
+    adminResetCodeHash: { type: String, select: false },
+    adminResetCodeExpiresAt: { type: Date, select: false },
     isDemo:       { type: Boolean, default: false },
     googleId:     { type: String, sparse: true },
     farmName:     { type: String, maxlength: 150 },

@@ -6,6 +6,7 @@ import Farm from '../../../Database/Models/Farm';
 import Field from '../../../Database/Models/Field';
 import Device from '../../../Database/Models/Device';
 import { isDBConnected } from '../config/db';
+import { isOwnerOrAdmin, isRealAdmin } from '../middleware/auth';
 import { generateDeviceToken, hashDeviceToken } from '../services/iot-domain.service';
 
 interface IndiaStateData {
@@ -67,12 +68,6 @@ const ensureDB = (res: Response): boolean => {
     return false;
   }
   return true;
-};
-
-const isOwnerOrAdmin = (ownerId: any, user: any): boolean => {
-  if (!user) return false;
-  if (user.role === 'admin') return true;
-  return String(ownerId) === String(user.id);
 };
 
 const EARTH_RADIUS_METERS = 6378137;
@@ -273,7 +268,7 @@ export const listFarms = async (req: Request, res: Response) => {
   if (!ensureDB(res)) return;
   try {
     const user = (req as any).user;
-    const filter = user.role === 'admin' ? {} : { ownerId: user.id };
+    const filter = isRealAdmin(user) ? {} : { ownerId: user.id };
     const farms = await Farm.find(filter).sort({ createdAt: -1 }).lean();
     return res.json({ success: true, count: farms.length, data: farms });
   } catch (err: any) {
