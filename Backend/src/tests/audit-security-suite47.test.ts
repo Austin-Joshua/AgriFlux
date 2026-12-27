@@ -15,7 +15,7 @@ import express from 'express';
 import http from 'http';
 import jwt from 'jsonwebtoken';
 import User from '../../../Database/Models/User';
-import { env, validateProductionSecurity } from '../config/env';
+import { env, OWNER_ADMIN_EMAIL, validateProductionSecurity } from '../config/env';
 import { auth } from '../middleware/auth';
 import blockchainRoutes from '../routes/blockchain.routes';
 import iotRoutes from '../routes/iot.routes';
@@ -234,6 +234,20 @@ export async function runAuditSecuritySuite47Tests(): Promise<
       if (leakRe.test(fs.readFileSync(path.join(ctrlDir, f), 'utf8'))) leaky.push(f);
     }
     assert.deepStrictEqual(leaky, [], `Raw 500 err.message leaks remain in: ${leaky.join(', ')}`);
+
+    // Single-owner admin invariants: zero Demo Admin seeding or in-memory login hooks
+    assert.strictEqual(OWNER_ADMIN_EMAIL, 'austinjoshuamj@gmail.com');
+    const dbSrc = fs.readFileSync(path.resolve(__dirname, '../config/db.ts'), 'utf8');
+    assert.ok(!dbSrc.includes('admin@agriflux.com'), 'db.ts must never seed admin@agriflux.com');
+    assert.ok(!dbSrc.includes('includeDemoAdmin'), 'db.ts must not contain includeDemoAdmin');
+    const authCtrlSrc = fs.readFileSync(
+      path.resolve(__dirname, '../controllers/auth.controller.ts'),
+      'utf8'
+    );
+    assert.ok(
+      !authCtrlSrc.includes('Demo Admin (Austin Joshua)'),
+      'auth.controller must not include Demo Admin in demoUsersList'
+    );
 
     results.push({
       name: 'Sec47 4: trust proxy=2, farm isRealAdmin(), user/device-keyed limiters, env checks, report isDemo, finance bounds & 0 raw 500s',

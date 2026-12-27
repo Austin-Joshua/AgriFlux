@@ -30,6 +30,7 @@ import {
   LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { isOwnerAdminUser } from '../config';
 import logo from '../assets/logo-icon.png';
 
 interface SidebarProps {
@@ -340,7 +341,11 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, collapsed = false, onClose })
   const w = 'w-72 sm:w-80 lg:w-64 max-w-[85vw]';
 
   // Role-specific navigation items selection
-  const userRole = user?.role || 'farmer';
+  const userRole = isOwnerAdminUser(user)
+    ? 'admin'
+    : user?.role === 'agronomist'
+      ? 'agronomist'
+      : 'farmer';
   const isFarmer = userRole === 'farmer';
   const roleNavItems =
     userRole === 'admin'

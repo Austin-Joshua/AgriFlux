@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import SmartFarmReport from './SmartFarmReport';
 import { useAuth } from '../context/AuthContext';
+import { isOwnerAdminUser } from '../config';
 
 interface BottomTab {
   to: string;
@@ -40,7 +41,11 @@ const MobileBottomNav: React.FC = () => {
   const location = useLocation();
   const [reportOpen, setReportOpen] = useState(false);
 
-  const role = user?.role || 'farmer';
+  const role = isOwnerAdminUser(user)
+    ? 'admin'
+    : user?.role === 'agronomist'
+      ? 'agronomist'
+      : 'farmer';
 
   // Role-specific bottom items (2 left, 1 center FAB, 2 right = 5 items total for perfect bilateral symmetry)
   let leftItems: BottomTab[];

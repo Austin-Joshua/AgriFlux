@@ -19,7 +19,7 @@ import jwt from 'jsonwebtoken';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import User from '../../../Database/Models/User';
 import * as dbConfig from '../config/db';
-import { env } from '../config/env';
+import { env, OWNER_ADMIN_EMAIL } from '../config/env';
 import {
   auth,
   escapeRegExp,
@@ -140,17 +140,46 @@ export async function runFullAuditHardeningTests(): Promise<
     });
   }
 
-  // 3. Shared isOwnerOrAdmin / isRealAdmin reject demo admin accounts
+  // 3. Shared isOwnerOrAdmin / isRealAdmin reject demo admin and non-owner admin accounts
   try {
-    assert.strictEqual(isRealAdmin({ role: 'admin', isDemo: false }), true);
-    assert.strictEqual(isRealAdmin({ role: 'admin', isDemo: true }), false);
     assert.strictEqual(
-      isOwnerOrAdmin('owner-1', { id: 'admin-1', role: 'admin', isDemo: true }),
+      isRealAdmin({ role: 'admin', isDemo: false, email: OWNER_ADMIN_EMAIL }),
+      true
+    );
+    assert.strictEqual(
+      isRealAdmin({ role: 'admin', isDemo: false, email: 'other@example.com' }),
       false
     );
     assert.strictEqual(
-      isOwnerOrAdmin('owner-1', { id: 'admin-1', role: 'admin', isDemo: false }),
+      isRealAdmin({ role: 'admin', isDemo: true, email: OWNER_ADMIN_EMAIL }),
+      false
+    );
+    assert.strictEqual(
+      isOwnerOrAdmin('owner-1', {
+        id: 'admin-1',
+        role: 'admin',
+        isDemo: true,
+        email: OWNER_ADMIN_EMAIL,
+      }),
+      false
+    );
+    assert.strictEqual(
+      isOwnerOrAdmin('owner-1', {
+        id: 'admin-1',
+        role: 'admin',
+        isDemo: false,
+        email: OWNER_ADMIN_EMAIL,
+      }),
       true
+    );
+    assert.strictEqual(
+      isOwnerOrAdmin('owner-1', {
+        id: 'admin-2',
+        role: 'admin',
+        isDemo: false,
+        email: 'other@example.com',
+      }),
+      false
     );
     assert.strictEqual(
       isOwnerOrAdmin('owner-1', { id: 'owner-1', role: 'farmer', isDemo: false }),
@@ -367,7 +396,7 @@ export async function runFullAuditHardeningTests(): Promise<
       const rIssue = mockRes();
       await issueAdminResetCode(
         mockReq({
-          user: { id: 'real-admin', role: 'admin', isDemo: false },
+          user: { id: 'real-admin', role: 'admin', isDemo: false, email: OWNER_ADMIN_EMAIL },
           params: { userId: String(target._id) },
         }),
         rIssue

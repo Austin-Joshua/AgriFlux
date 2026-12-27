@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
-import { API_URL } from '../config';
+import { API_URL, OWNER_ADMIN_EMAIL } from '../config';
 
 type AdminTab = 'overview' | 'users' | 'blockchain' | 'actuators' | 'system' | 'activity';
 
@@ -640,18 +640,23 @@ const AdminDashboard: React.FC = () => {
                     </td>
                     <td className="py-2.5 px-2 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-2">
-                        <select
-                          value={u.role}
-                          disabled={updatingUserId === u.id}
-                          onChange={(e) =>
-                            void handleRoleChange(u.id, e.target.value as RealUserRow['role'])
-                          }
-                          className="af-input h-8 px-2 text-xs rounded-lg"
-                        >
-                          <option value="farmer">{t('auth.roleFarmer', 'Farmer')}</option>
-                          <option value="agronomist">{t('auth.roleAgronomist', 'Agronomist')}</option>
-                          <option value="admin">{t('auth.roleAdmin', 'Admin')}</option>
-                        </select>
+                        {u.email?.trim().toLowerCase() === OWNER_ADMIN_EMAIL ? (
+                          <span className="h-8 px-2.5 rounded-lg border border-[var(--af-border)] bg-[var(--af-gold-soft)] text-[11px] font-bold text-[var(--af-heading-primary)] inline-flex items-center">
+                            {t('auth.ownerAdmin', 'Owner Admin')}
+                          </span>
+                        ) : (
+                          <select
+                            value={u.role === 'admin' ? 'farmer' : u.role}
+                            disabled={updatingUserId === u.id}
+                            onChange={(e) =>
+                              void handleRoleChange(u.id, e.target.value as RealUserRow['role'])
+                            }
+                            className="af-input h-8 px-2 text-xs rounded-lg"
+                          >
+                            <option value="farmer">{t('auth.roleFarmer', 'Farmer')}</option>
+                            <option value="agronomist">{t('auth.roleAgronomist', 'Agronomist')}</option>
+                          </select>
+                        )}
                         <button
                           type="button"
                           disabled={issuingResetId === u.id}

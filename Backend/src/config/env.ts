@@ -89,6 +89,8 @@ const getEnv = (): EnvConfig => {
   };
 };
 
+export const OWNER_ADMIN_EMAIL = 'austinjoshuamj@gmail.com';
+
 export const env = getEnv();
 
 /**

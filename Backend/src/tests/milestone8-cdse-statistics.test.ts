@@ -510,7 +510,10 @@ export async function runMilestone8CdseStatisticsTests(): Promise<
       // Empty state must not leak static Thanjavur / T44NPM
       SatelliteProcessingService.queryObservations = async () =>
         origQuery.call(SatelliteProcessingService, {});
-      const mockReq: any = { user: { id: 'admin-test', role: 'admin' }, query: {} };
+      const mockReq: any = {
+        user: { id: 'admin-test', role: 'admin', email: 'austinjoshuamj@gmail.com', isDemo: false },
+        query: {},
+      };
       let statusCode = 0;
       let body: any = null;
       const mockRes: any = {

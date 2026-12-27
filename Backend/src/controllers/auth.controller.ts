@@ -5,11 +5,12 @@ import crypto from 'crypto';
 import mongoose from 'mongoose';
 import User from '../../../Database/Models/User';
 import { isDBConnected } from '../config/db';
-import { env } from '../config/env';
+import { env, OWNER_ADMIN_EMAIL } from '../config/env';
 import { blockchain } from '../services/blockchain.service';
 import {
   AUTH_COOKIE_NAME,
   extractAuthToken,
+  isOwnerAdminEmail,
   isRealAdmin,
   revokeUserSockets,
 } from '../middleware/auth';
@@ -118,20 +119,6 @@ const demoUsersList = [
     displayPhone: '+91 98765 43211',
     isDemo: true,
   },
-  ...(env.NODE_ENV !== 'production'
-    ? [
-        {
-          id: '33333333-3333-4333-a333-333333333333',
-          name: 'Demo Admin (Austin Joshua)',
-          role: 'admin',
-          password: 'admin123',
-          email: 'admin@agriflux.com',
-          phone: '9876543212',
-          displayPhone: '+91 98765 43212',
-          isDemo: true,
-        },
-      ]
-    : []),
 ];
 
 const inMemoryUsers = new Map<string, any>();
@@ -458,6 +445,19 @@ export const login = async (req: Request, res: Response) => {
       return res
         .status(400)
         .json({ success: false, message: 'Invalid email/mobile number or password.' });
+    }
+
+    // Permanently block demo admin and any non-owner admin account from logging in
+    if (
+      String(user.email || '')
+        .trim()
+        .toLowerCase() === 'admin@agriflux.com' ||
+      (user.role === 'admin' && (user.isDemo === true || !isOwnerAdminEmail(user.email)))
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Administrator access is restricted exclusively to the designated owner account.',
+      });
     }
 
     // Refuse default admin credentials in production even if a legacy DB record retains the hash
@@ -805,6 +805,21 @@ export const updateUserRole = async (req: Request, res: Response) => {
       return res.status(403).json({
         success: false,
         message: 'Forbidden: demo account roles cannot be modified.',
+      });
+    }
+
+    // Single-owner admin invariant: only OWNER_ADMIN_EMAIL may hold or keep the admin role
+    const targetIsOwner = isOwnerAdminEmail(targetUser.email);
+    if (role === 'admin' && !targetIsOwner) {
+      return res.status(403).json({
+        success: false,
+        message: `Forbidden: only ${OWNER_ADMIN_EMAIL} may hold the administrator role.`,
+      });
+    }
+    if (targetIsOwner && role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: the designated owner administrator account cannot be demoted.',
       });
     }
 

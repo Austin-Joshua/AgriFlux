@@ -572,7 +572,8 @@
     "recoveryCodeLabel": "Recovery or Admin Reset Code",
     "resettingPassword": "Updating Password...",
     "resetWithCodeSubmit": "Reset Password",
-    "resetAdminHelp": "Lost both your password and recovery codes? Ask your AgriFlux administrator to issue a 30-minute reset code."
+    "resetAdminHelp": "Lost both your password and recovery codes? Ask your AgriFlux administrator to issue a 30-minute reset code.",
+    "ownerAdmin": "Owner Admin"
   },
   "dashboard": {
     "title": "Farm Dashboard",

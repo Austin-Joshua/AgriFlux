@@ -2,6 +2,7 @@ import React from 'react';
 import { Navigate, useLocation, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
+import { isOwnerAdminUser } from '../config';
 
 /**
  * ProtectedRoute Component
@@ -37,10 +38,17 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles 
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  // Check role authorization
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
-    const target =
-      user.role === 'admin' ? '/admin' : user.role === 'agronomist' ? '/agronomist' : '/dashboard';
+  // Check role authorization (admin workspace strictly limited to designated owner account)
+  const isOwnerAdmin = isOwnerAdminUser(user);
+  const roleAllowed =
+    !allowedRoles ||
+    (allowedRoles.includes(user.role) && (user.role !== 'admin' || isOwnerAdmin));
+  if (!roleAllowed) {
+    const target = isOwnerAdmin
+      ? '/admin'
+      : user.role === 'agronomist'
+        ? '/agronomist'
+        : '/dashboard';
     const roleLabels: Record<string, string> = {
       farmer: t('auth.roleFarmer', 'Farmer'),
       agronomist: t('auth.roleAgronomist', 'Agronomist'),

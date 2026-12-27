@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { isOwnerAdminUser } from '../config';
 import logo from '../assets/logo-icon.png';
 import SmartFarmReport from './SmartFarmReport';
 import GlobalSearch from './GlobalSearch';
@@ -155,7 +156,12 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
   const currentLang = LANGUAGES.find((l) => l.code === i18n.language) || LANGUAGES[0];
   const unreadCount = notifications.filter((n) => n.unread).length;
 
-  const userRole: 'farmer' | 'agronomist' | 'admin' = user?.role || 'farmer';
+  const isOwnerAdmin = isOwnerAdminUser(user);
+  const userRole: 'farmer' | 'agronomist' | 'admin' = isOwnerAdmin
+    ? 'admin'
+    : user?.role === 'agronomist'
+      ? 'agronomist'
+      : 'farmer';
   const workspaceRoute =
     userRole === 'admin'
       ? '/admin'

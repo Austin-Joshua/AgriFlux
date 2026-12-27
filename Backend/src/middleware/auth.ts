@@ -3,9 +3,12 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import User from '../../../Database/Models/User';
 import { isDBConnected } from '../config/db';
-import { env } from '../config/env';
+import { env, OWNER_ADMIN_EMAIL } from '../config/env';
 
 const JWT_SECRET = env.JWT_SECRET;
+
+export const isOwnerAdminEmail = (email?: unknown): boolean =>
+  typeof email === 'string' && email.trim().toLowerCase() === OWNER_ADMIN_EMAIL;
 
 let socketRevoker: ((userId: string) => void) | null = null;
 
@@ -122,6 +125,14 @@ export const auth = async (req: Request, res: Response, next: NextFunction) => {
       return res.status(401).json({ message: 'Session has been revoked. Please sign in again.' });
     }
 
+    // Hard lock: only the single designated owner email may exercise admin privileges
+    if (decoded?.role === 'admin' && !isRealAdmin(decoded)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: administrator access is restricted to the designated owner account.',
+      });
+    }
+
     (req as any).user = decoded;
     // Demo accounts are strictly read-only except commanding owned simulated devices (checked in controller).
     const reqPath = (req.originalUrl || '').split('?')[0];
@@ -144,7 +155,7 @@ export const auth = async (req: Request, res: Response, next: NextFunction) => {
 export const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const isRealAdmin = (user: any): boolean =>
-  Boolean(user && user.role === 'admin' && user.isDemo !== true);
+  Boolean(user && user.role === 'admin' && user.isDemo !== true && isOwnerAdminEmail(user.email));
 
 export const isOwnerOrAdmin = (ownerId: any, user: any): boolean => {
   if (!user) return false;
@@ -162,6 +173,12 @@ export const requireRole =
         .json({ success: false, message: 'Access denied: authentication required.' });
     }
     const userRole = user.role;
+    if (userRole === 'admin' && !isRealAdmin(user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: administrator access is restricted to the designated owner account.',
+      });
+    }
     if (!userRole || !roles.includes(userRole)) {
       return res
         .status(403)

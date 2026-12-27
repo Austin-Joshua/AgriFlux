@@ -6,6 +6,7 @@ import 'react-toastify/dist/ReactToastify.css';
 
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { isOwnerAdminUser } from './config';
 import Layout from './components/Layout';
 import ProtectedRoute from './components/ProtectedRoute';
 import PageLoader from './components/PageLoader';
@@ -118,7 +119,7 @@ const HomeRedirect: React.FC = () => {
     return <Navigate to="/login" replace />;
   }
 
-  if (user.role === 'admin') {
+  if (isOwnerAdminUser(user)) {
     return <Navigate to="/admin" replace />;
   }
   if (user.role === 'agronomist') {

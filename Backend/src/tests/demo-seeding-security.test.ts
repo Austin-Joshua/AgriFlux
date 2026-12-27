@@ -163,7 +163,11 @@ export async function runDemoSeedingSecurityTests(): Promise<
     const resSecond = await seedDefaultAccounts({ force: true });
     assert.strictEqual(resSecond.status, 'completed');
     assert.strictEqual(resSecond.seeded, 0, 'No new accounts should be created on second run');
-    assert.strictEqual(resSecond.skipped, 3, 'All 3 existing accounts must be preserved');
+    assert.strictEqual(
+      resSecond.skipped,
+      2,
+      'Both existing demo accounts (farmer, agronomist) must be preserved with no demo admin'
+    );
 
     const farmerAfter = await User.findOne({ email: 'farmer@agriflux.com' });
     assert.strictEqual(

@@ -4,6 +4,7 @@ import axios from 'axios';
 import { Eye, EyeOff, User, Lock, AlertCircle, LogIn } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
+import { isOwnerAdminUser } from '../config';
 import { GoogleIcon } from '../components/SocialIcons';
 import SEO from '../components/SEO';
 import logo from '../assets/logo-icon.png';
@@ -40,7 +41,12 @@ const Login: React.FC = () => {
   const [demoLoading, setDemoLoading] = useState(false);
 
   const getSafeRedirect = useCallback(
-    (userRole: string): string => {
+    (loggedUser?: { role?: string; isDemo?: boolean; email?: string } | null): string => {
+      const effectiveRole = isOwnerAdminUser(loggedUser)
+        ? 'admin'
+        : loggedUser?.role === 'agronomist'
+          ? 'agronomist'
+          : 'farmer';
       const stateObj = location.state as { from?: { pathname?: string } } | null;
       const fromPath = stateObj?.from?.pathname;
       if (
@@ -50,10 +56,10 @@ const Login: React.FC = () => {
         fromPath !== '/login' &&
         fromPath !== '/'
       ) {
-        if (userRole === 'admin') {
+        if (effectiveRole === 'admin') {
           return fromPath.startsWith('/admin') ? fromPath : '/admin';
         }
-        if (userRole === 'agronomist') {
+        if (effectiveRole === 'agronomist') {
           return fromPath.startsWith('/agronomist') ? fromPath : '/agronomist';
         }
         if (fromPath.startsWith('/admin') || fromPath.startsWith('/agronomist')) {
@@ -61,9 +67,9 @@ const Login: React.FC = () => {
         }
         return fromPath;
       }
-      return userRole === 'admin'
+      return effectiveRole === 'admin'
         ? '/admin'
-        : userRole === 'agronomist'
+        : effectiveRole === 'agronomist'
           ? '/agronomist'
           : '/dashboard';
     },
@@ -87,8 +93,7 @@ const Login: React.FC = () => {
     setError('');
     try {
       const loggedInUser = await login(acc.identifier, acc.password);
-      const role = loggedInUser?.role || selectedRole;
-      navigate(getSafeRedirect(role));
+      navigate(getSafeRedirect(loggedInUser));
     } catch (err: unknown) {
       const msg =
         axios.isAxiosError(err) && err.response?.data?.message
@@ -110,8 +115,7 @@ const Login: React.FC = () => {
     setError('');
     try {
       const loggedInUser = await login(identifier.trim(), password);
-      const role = loggedInUser?.role || selectedRole;
-      navigate(getSafeRedirect(role));
+      navigate(getSafeRedirect(loggedInUser));
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         const status = err.response?.status;
@@ -141,12 +145,13 @@ const Login: React.FC = () => {
     setError('');
     try {
       const result = await loginWithProvider('google', selectedRole);
-      const role = result?.user?.role || selectedRole;
+      const loggedInUser = result?.user;
+      const isOwner = isOwnerAdminUser(loggedInUser);
       const needsOnboarding = Boolean(result?.requiresOnboarding);
-      if (needsOnboarding && role !== 'admin') {
+      if (needsOnboarding && !isOwner) {
         navigate('/onboarding');
       } else {
-        navigate(getSafeRedirect(role));
+        navigate(getSafeRedirect(loggedInUser));
       }
     } catch {
       setError('Google sign-in could not be completed. Please try again.');

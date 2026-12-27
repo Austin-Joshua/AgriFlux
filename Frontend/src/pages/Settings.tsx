@@ -27,7 +27,7 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { auth, googleProvider } from '../lib/firebase';
-import { API_URL } from '../config';
+import { API_URL, OWNER_ADMIN_EMAIL, isOwnerAdminUser } from '../config';
 import {
   getFriendlyApiError,
   isTransientGatewayError,
@@ -93,7 +93,7 @@ const Settings: React.FC = () => {
   const [devices, setDevices] = useState<FarmDeviceRow[]>([]);
   const [loadingDevices, setLoadingDevices] = useState(false);
 
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = isOwnerAdminUser(user);
   const isDemo = Boolean(user?.isDemo);
   const demoReadOnlyReason = t(
     'demo.writeDisabledReason',
@@ -1260,22 +1260,27 @@ const Settings: React.FC = () => {
                             </span>
                           </td>
                           <td className="py-2 px-2 text-right whitespace-nowrap">
-                            <select
-                              value={au.role}
-                              disabled={updatingRoleId === au.id || isDemo}
-                              title={isDemo ? demoReadOnlyReason : undefined}
-                              onChange={(e) =>
-                                void handleAdminRoleChange(
-                                  au.id,
-                                  e.target.value as 'farmer' | 'agronomist' | 'admin'
-                                )
-                              }
-                              className="af-input h-8 px-2 text-xs rounded-lg"
-                            >
-                              <option value="farmer">Farmer</option>
-                              <option value="agronomist">Agronomist</option>
-                              <option value="admin">Admin</option>
-                            </select>
+                            {au.email?.trim().toLowerCase() === OWNER_ADMIN_EMAIL ? (
+                              <span className="h-8 px-2.5 rounded-lg border border-[var(--af-border)] bg-[var(--af-gold-soft)] text-[11px] font-bold text-[var(--af-heading-primary)] inline-flex items-center">
+                                Owner Admin
+                              </span>
+                            ) : (
+                              <select
+                                value={au.role === 'admin' ? 'farmer' : au.role}
+                                disabled={updatingRoleId === au.id || isDemo}
+                                title={isDemo ? demoReadOnlyReason : undefined}
+                                onChange={(e) =>
+                                  void handleAdminRoleChange(
+                                    au.id,
+                                    e.target.value as 'farmer' | 'agronomist'
+                                  )
+                                }
+                                className="af-input h-8 px-2 text-xs rounded-lg"
+                              >
+                                <option value="farmer">Farmer</option>
+                                <option value="agronomist">Agronomist</option>
+                              </select>
+                            )}
                           </td>
                         </tr>
                       ))}
