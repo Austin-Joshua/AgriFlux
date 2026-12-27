@@ -9,3 +9,10 @@ export const setInMemoryToken = (token: string | null): void => {
 };
 
 export const getInMemoryToken = (): string | null => inMemoryToken;
+
+/**
+ * Returns an Authorization header only when an in-memory token exists;
+ * avoids sending empty `Bearer ` strings after httpOnly cookie reloads.
+ */
+export const getOptionalAuthHeaders = (): Record<string, string> =>
+  inMemoryToken ? { Authorization: `Bearer ${inMemoryToken}` } : {};

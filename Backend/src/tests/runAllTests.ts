@@ -52,6 +52,7 @@ import { runAuditSecurityFixesTests } from './audit-security-fixes.test';
 import { runFullAuditHardeningTests } from './full-audit-hardening.test';
 import { runFinalAuditHardeningTests } from './final-audit-hardening.test';
 import { runProxyMlHardeningTests } from './proxy-ml-hardening.test';
+import { runAuditSecuritySuite47Tests } from './audit-security-suite47.test';
 
 async function main() {
   console.log('================================================================');
@@ -240,6 +241,10 @@ async function main() {
     {
       name: 'Suite 46: Proxy & ML Hardening — Same-Origin Vercel /api Proxy, SameSite=Lax, 55s ML Timeout, Rate Limits & Magic Bytes',
       runner: runProxyMlHardeningTests,
+    },
+    {
+      name: 'Suite 47: Deep Security & Access Control — /blockchain/verify, farm isRealAdmin, trust proxy=2, deviceOnlyAuth & Safe 500s',
+      runner: runAuditSecuritySuite47Tests,
     },
   ];
 

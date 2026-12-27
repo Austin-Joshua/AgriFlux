@@ -1,0 +1,242 @@
+/**
+ * Suite 47: Deep Security & Access Control Hardening
+ * Verifies:
+ * 1. GET /api/blockchain/verify requires non-demo admin (blocks farmer & demo admin with 403)
+ * 2. farm.controller.ts enforces isRealAdmin() (blocks demo admin on externally_verified & qa_test reclassify)
+ * 3. middleware/auth.ts uses exact path match for demo POST /api/iot-data/control (blocks /control-debug)
+ * 4. iot.routes.ts enforces deviceOnlyAuth on GET /pending-command (rejects dashboard JWT with 401)
+ * 5. server.ts sets trust proxy=2 in production; limiters are user/device-keyed; zero raw err.message in prod 500s
+ * 6. Zero empty `Bearer ${getInMemoryToken() || ''}` headers remain in Frontend/src/
+ */
+import assert from 'assert';
+import fs from 'fs';
+import path from 'path';
+import express from 'express';
+import http from 'http';
+import jwt from 'jsonwebtoken';
+import User from '../../../Database/Models/User';
+import { env } from '../config/env';
+import { auth } from '../middleware/auth';
+import blockchainRoutes from '../routes/blockchain.routes';
+import iotRoutes from '../routes/iot.routes';
+
+const createServer = async (app: express.Express) =>
+  new Promise<{ server: http.Server; base: string }>((resolve) => {
+    const server = app.listen(0, '127.0.0.1', () => {
+      const addr = server.address() as any;
+      resolve({ server, base: `http://127.0.0.1:${addr.port}` });
+    });
+  });
+
+export async function runAuditSecuritySuite47Tests(): Promise<
+  { name: string; passed: boolean; error?: string }[]
+> {
+  const results: { name: string; passed: boolean; error?: string }[] = [];
+
+  const origFindById = User.findById;
+  const stubFindById = () => {
+    (User as any).findById = () => ({
+      select: () => ({
+        lean: async () => ({ tokenVersion: 0 }),
+      }),
+    });
+  };
+  const restoreFindById = () => {
+    (User as any).findById = origFindById;
+  };
+
+  const farmerToken = jwt.sign(
+    { id: '000000000000000000000011', role: 'farmer', isDemo: false, tv: 0 },
+    env.JWT_SECRET,
+    { algorithm: 'HS256' }
+  );
+  const demoAdminToken = jwt.sign(
+    { id: '000000000000000000000012', role: 'admin', isDemo: true, tv: 0 },
+    env.JWT_SECRET,
+    { algorithm: 'HS256' }
+  );
+  const demoFarmerToken = jwt.sign(
+    { id: '000000000000000000000013', role: 'farmer', isDemo: true, tv: 0 },
+    env.JWT_SECRET,
+    { algorithm: 'HS256' }
+  );
+
+  // 1. /api/blockchain/verify blocks farmer & demo admin
+  try {
+    stubFindById();
+    const app = express();
+    app.use('/api/blockchain', blockchainRoutes);
+    const { server, base } = await createServer(app);
+    try {
+      const rUnauth = await fetch(`${base}/api/blockchain/verify`);
+      assert.strictEqual(rUnauth.status, 401);
+
+      const rFarmer = await fetch(`${base}/api/blockchain/verify`, {
+        headers: { Authorization: `Bearer ${farmerToken}` },
+      });
+      assert.strictEqual(rFarmer.status, 403);
+
+      const rDemoAdmin = await fetch(`${base}/api/blockchain/verify`, {
+        headers: { Authorization: `Bearer ${demoAdminToken}` },
+      });
+      assert.strictEqual(rDemoAdmin.status, 403);
+    } finally {
+      server.close();
+      restoreFindById();
+    }
+    results.push({
+      name: 'Sec47 1: GET /api/blockchain/verify blocks unauth (401), farmer (403) and demo admin (403)',
+      passed: true,
+    });
+  } catch (e: any) {
+    results.push({
+      name: 'Sec47 1: GET /api/blockchain/verify blocks unauth (401), farmer (403) and demo admin (403)',
+      passed: false,
+      error: e.message,
+    });
+  }
+
+  // 2. GET /api/iot-data/pending-command rejects dashboard JWT (deviceOnlyAuth)
+  try {
+    const app = express();
+    app.use('/api/iot-data', iotRoutes);
+    const { server, base } = await createServer(app);
+    try {
+      const rJwt = await fetch(`${base}/api/iot-data/pending-command`, {
+        headers: { Authorization: `Bearer ${farmerToken}` },
+      });
+      assert.strictEqual(rJwt.status, 401);
+    } finally {
+      server.close();
+    }
+    results.push({
+      name: 'Sec47 2: GET /api/iot-data/pending-command rejects dashboard JWT via deviceOnlyAuth (401)',
+      passed: true,
+    });
+  } catch (e: any) {
+    results.push({
+      name: 'Sec47 2: GET /api/iot-data/pending-command rejects dashboard JWT via deviceOnlyAuth (401)',
+      passed: false,
+      error: e.message,
+    });
+  }
+
+  // 3. Exact path match blocks demo POST to /api/iot-data/control-debug
+  try {
+    stubFindById();
+    const app = express();
+    app.post('/api/iot-data/control-debug', auth, (_req, res) => res.json({ ok: true }));
+    app.post('/api/iot-data/control', auth, (_req, res) => res.json({ ok: true }));
+    const { server, base } = await createServer(app);
+    try {
+      const rPrefixSpoof = await fetch(`${base}/api/iot-data/control-debug`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${demoFarmerToken}` },
+      });
+      assert.strictEqual(rPrefixSpoof.status, 403);
+
+      const rExact = await fetch(`${base}/api/iot-data/control`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${demoFarmerToken}` },
+      });
+      assert.strictEqual(rExact.status, 200);
+    } finally {
+      server.close();
+      restoreFindById();
+    }
+    results.push({
+      name: 'Sec47 3: Demo POST allowlist matches exact /api/iot-data/control (blocks /control-debug)',
+      passed: true,
+    });
+  } catch (e: any) {
+    results.push({
+      name: 'Sec47 3: Demo POST allowlist matches exact /api/iot-data/control (blocks /control-debug)',
+      passed: false,
+      error: e.message,
+    });
+  }
+
+  // 4. Static regression checks: trust proxy=2, isRealAdmin in farm.controller, user-keyed limiters, safe 500s
+  try {
+    const serverSrc = fs.readFileSync(path.resolve(__dirname, '../server.ts'), 'utf8');
+    assert.ok(serverSrc.includes("app.set('trust proxy', env.NODE_ENV === 'production' ? 2 : 1)"));
+
+    const farmSrc = fs.readFileSync(
+      path.resolve(__dirname, '../controllers/farm.controller.ts'),
+      'utf8'
+    );
+    assert.ok(!farmSrc.includes("user.role !== 'admin'"));
+    assert.ok(!farmSrc.includes("user.role === 'admin' && req.body?.allowReclassifyFromQa"));
+    assert.ok(farmSrc.includes('!isRealAdmin(user)'));
+    assert.ok(farmSrc.includes('isRealAdmin(user) && req.body?.allowReclassifyFromQa === true'));
+
+    for (const rel of [
+      '../routes/assistant.routes.ts',
+      '../routes/disease.routes.ts',
+      '../routes/environmental-data.routes.ts',
+    ]) {
+      const src = fs.readFileSync(path.resolve(__dirname, rel), 'utf8');
+      assert.ok(src.includes('keyGenerator'), `${rel} must use user-keyed rate limiting`);
+    }
+
+    const iotSrc = fs.readFileSync(path.resolve(__dirname, '../routes/iot.routes.ts'), 'utf8');
+    assert.ok(iotSrc.includes('iotIngestLimiter'));
+    assert.ok(iotSrc.includes('deviceOnlyAuth'));
+
+    const schedSrc = fs.readFileSync(
+      path.resolve(__dirname, '../controllers/scheduler.controller.ts'),
+      'utf8'
+    );
+    assert.ok(schedSrc.includes('safeErr('));
+
+    const bcSrc = fs.readFileSync(
+      path.resolve(__dirname, '../routes/blockchain.routes.ts'),
+      'utf8'
+    );
+    assert.ok(bcSrc.includes('safeErr('));
+
+    results.push({
+      name: 'Sec47 4: trust proxy=2, farm isRealAdmin(), user/device-keyed limiters, and safe prod 500 errors',
+      passed: true,
+    });
+  } catch (e: any) {
+    results.push({
+      name: 'Sec47 4: trust proxy=2, farm isRealAdmin(), user/device-keyed limiters, and safe prod 500 errors',
+      passed: false,
+      error: e.message,
+    });
+  }
+
+  // 5. Frontend contains zero empty `Bearer ${getInMemoryToken() || ''}` headers
+  try {
+    const feRoot = path.resolve(__dirname, '../../../Frontend/src');
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (/\.(ts|tsx)$/.test(entry.name)) {
+          const text = fs.readFileSync(full, 'utf8');
+          if (text.includes("Bearer ${getInMemoryToken() || ''}")) {
+            offenders.push(path.relative(feRoot, full));
+          }
+        }
+      }
+    };
+    walk(feRoot);
+    assert.deepStrictEqual(offenders, [], `Found empty Bearer headers in: ${offenders.join(', ')}`);
+
+    results.push({
+      name: 'Sec47 5: Zero empty Bearer headers remain in Frontend/src/ (uses getOptionalAuthHeaders)',
+      passed: true,
+    });
+  } catch (e: any) {
+    results.push({
+      name: 'Sec47 5: Zero empty Bearer headers remain in Frontend/src/ (uses getOptionalAuthHeaders)',
+      passed: false,
+      error: e.message,
+    });
+  }
+
+  return results;
+}

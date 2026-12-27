@@ -101,8 +101,8 @@ const allowedOrigins = new Set<string>(
 
 const app = express();
 registerAllowedOrigins(allowedOrigins);
-// Enable proxy trust for reverse proxies (Vercel, Cloudflare, AWS, Nginx) so rate limiter inspects client IP
-app.set('trust proxy', 1);
+// Client -> Vercel Edge Proxy -> Render Proxy -> Express = 2 hops in production.
+app.set('trust proxy', env.NODE_ENV === 'production' ? 2 : 1);
 const isAllowedOrigin = (origin?: string): boolean => {
   if (!origin) return true;
   return allowedOrigins.has(origin);

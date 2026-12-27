@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import * as environmentalController from '../controllers/environmental-data.controller';
 import { auth, requireRole } from '../middleware/auth';
 import { env } from '../config/env';
@@ -17,6 +17,21 @@ const publicUpstreamLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+const cdseLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: env.NODE_ENV === 'production' ? 20 : 200,
+  keyGenerator: (req) => {
+    const uid = (req as any).user?.id;
+    return uid ? `user:${uid}` : ipKeyGenerator(req.ip || 'unknown');
+  },
+  message: {
+    success: false,
+    message: 'Too many satellite processing requests. Please wait a few minutes and try again.',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 /**
  * Public / Authenticated Read Endpoints
  * Delivers canonical variable registry, historical weather, Sentinel-2 NDVI,
@@ -28,8 +43,18 @@ router.get('/weather/live', publicUpstreamLimiter, environmentalController.getLi
 router.get('/market/prices', publicUpstreamLimiter, environmentalController.getMarketPrices);
 router.get('/satellite/ndvi', auth, environmentalController.getSatelliteNDVI);
 router.get('/satellite/stac/status', auth, environmentalController.getCopernicusStacStatus);
-router.post('/satellite/stac/search', auth, environmentalController.searchCopernicusScenes);
-router.post('/satellite/ndvi/process', auth, environmentalController.processFieldSatelliteNdvi);
+router.post(
+  '/satellite/stac/search',
+  auth,
+  cdseLimiter,
+  environmentalController.searchCopernicusScenes
+);
+router.post(
+  '/satellite/ndvi/process',
+  auth,
+  cdseLimiter,
+  environmentalController.processFieldSatelliteNdvi
+);
 router.get('/soil', environmentalController.getSoilProfile);
 router.get('/crop-statistics', environmentalController.getCropStatistics);
 

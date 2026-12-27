@@ -32,7 +32,7 @@ import { formatLocalizedDate } from '../utils/localeFormat';
 import SearchableSelect from '../components/farm/SearchableSelect';
 import FarmLocationMapPicker from '../components/farm/FarmLocationMapPicker';
 import FieldBoundaryMapEditor from '../components/farm/FieldBoundaryMapEditor';
-import { getInMemoryToken } from '../lib/authToken';
+import { getOptionalAuthHeaders } from '../lib/authToken';
 
 interface DeviceItem {
   _id?: string;
@@ -156,9 +156,7 @@ const FarmManagement: React.FC = () => {
 
   const districtOptions = useMemo(() => getDistrictsForState(farmState), [farmState]);
 
-  const authHeaders = () => ({
-    Authorization: `Bearer ${getInMemoryToken() || ''}`,
-  });
+  const authHeaders = () => getOptionalAuthHeaders();
 
   const loadFarms = useCallback(async () => {
     setLoading(true);

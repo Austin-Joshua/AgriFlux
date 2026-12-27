@@ -20,7 +20,7 @@ import { API_URL } from '../config';
 import { getFriendlyApiError } from '../utils/apiError';
 import SEO from '../components/SEO';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
-import { getInMemoryToken } from '../lib/authToken';
+import { getOptionalAuthHeaders } from '../lib/authToken';
 
 type ReportType =
   | 'comprehensive'
@@ -130,9 +130,7 @@ const Reports: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const authHeaders = () => ({
-    Authorization: `Bearer ${getInMemoryToken() || ''}`,
-  });
+  const authHeaders = () => getOptionalAuthHeaders();
 
   const loadHistory = useCallback(async () => {
     setLoadingHistory(true);

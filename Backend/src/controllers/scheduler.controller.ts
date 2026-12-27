@@ -4,7 +4,16 @@ import ScheduledJob from '../../../Database/Models/ScheduledJob';
 import Farm from '../../../Database/Models/Farm';
 import Field from '../../../Database/Models/Field';
 import { isDBConnected } from '../config/db';
+import { env } from '../config/env';
 import { isOwnerOrAdmin, isRealAdmin } from '../middleware/auth';
+
+const safeErr = (err: unknown, fallback: string): string => {
+  if (env.NODE_ENV === 'production') {
+    console.error('[scheduler.controller]', err instanceof Error ? err.message : err);
+    return fallback;
+  }
+  return err instanceof Error ? err.message : fallback;
+};
 import {
   createValidatedScheduledJobPayload,
   processDueJobsBatch,
@@ -33,8 +42,10 @@ export const listSchedules = async (req: Request, res: Response) => {
       .limit(200)
       .lean();
     return res.status(200).json({ success: true, count: jobs.length, data: jobs });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Failed to list schedules.') });
   }
 };
 
@@ -208,8 +219,10 @@ export const getSchedulerHealth = async (req: Request, res: Response) => {
   try {
     const snapshot = await schedulerWorker.getHealthSnapshot();
     return res.status(200).json({ success: true, data: snapshot });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Failed to fetch scheduler health.') });
   }
 };
 
@@ -222,7 +235,9 @@ export const runSchedulerNow = async (req: Request, res: Response) => {
   try {
     const summary = await processDueJobsBatch(`manual-admin-${user.id}`, { maxBatch: 20 });
     return res.status(200).json({ success: true, data: summary });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Failed to run scheduler batch.') });
   }
 };

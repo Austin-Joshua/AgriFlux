@@ -490,10 +490,10 @@ export const verifyField = async (req: Request, res: Response) => {
       });
     }
 
-    // Only admin/agronomist may mark a field as externally_verified
+    // Only non-demo admin/agronomist may mark a field as externally_verified
     if (
       requestedStatus === 'externally_verified' &&
-      user.role !== 'admin' &&
+      !isRealAdmin(user) &&
       user.role !== 'agronomist'
     ) {
       return res.status(403).json({
@@ -506,7 +506,7 @@ export const verifyField = async (req: Request, res: Response) => {
     if (
       field.verificationStatus === 'qa_test' &&
       (requestedStatus === 'farmer_confirmed' || requestedStatus === 'externally_verified') &&
-      !(user.role === 'admin' && req.body?.allowReclassifyFromQa === true)
+      !(isRealAdmin(user) && req.body?.allowReclassifyFromQa === true)
     ) {
       return res.status(409).json({
         success: false,

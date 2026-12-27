@@ -20,7 +20,7 @@ import SEO from '../components/SEO';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
 import { useAuth } from '../context/AuthContext';
 import CropSwitchingAdvisor from './CropSwitchingAdvisor';
-import { getInMemoryToken } from '../lib/authToken';
+import { getOptionalAuthHeaders } from '../lib/authToken';
 
 type IntelTab = 'overview' | 'risks' | 'crop-switching';
 
@@ -214,9 +214,7 @@ const PredictiveIntelligence: React.FC = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const authHeaders = () => ({
-    Authorization: `Bearer ${getInMemoryToken() || ''}`,
-  });
+  const authHeaders = () => getOptionalAuthHeaders();
 
   const loadData = useCallback(async (fieldId?: string) => {
     setLoading(true);

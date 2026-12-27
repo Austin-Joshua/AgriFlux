@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { API_URL } from '../config';
 import { getFriendlyApiError } from '../utils/apiError';
-import { getInMemoryToken } from '../lib/authToken';
+import { getOptionalAuthHeaders } from '../lib/authToken';
 
 interface AlertItem {
   _id: string;
@@ -84,9 +84,7 @@ const SmartAlerts: React.FC<SmartAlertsProps> = ({ onUnreadCountChange, compact 
   const [syncNote, setSyncNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const authHeaders = () => ({
-    Authorization: `Bearer ${getInMemoryToken() || ''}`,
-  });
+  const authHeaders = () => getOptionalAuthHeaders();
 
   const loadAlerts = useCallback(async () => {
     setLoading(true);

@@ -17,7 +17,7 @@ import { getFriendlyApiError } from '../utils/apiError';
 import SEO from '../components/SEO';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
 import { formatLocalizedDate, formatLocalizedNumber } from '../utils/localeFormat';
-import { getInMemoryToken } from '../lib/authToken';
+import { getOptionalAuthHeaders } from '../lib/authToken';
 
 interface GrowthStageEntry {
   stage: string;
@@ -163,9 +163,7 @@ const FarmOperations: React.FC = () => {
     notes: '',
   });
 
-  const authHeaders = () => ({
-    Authorization: `Bearer ${getInMemoryToken() || ''}`,
-  });
+  const authHeaders = () => getOptionalAuthHeaders();
 
   const loadData = useCallback(async (fieldId?: string) => {
     setLoading(true);

@@ -1,8 +1,17 @@
 import { Router, Request, Response } from 'express';
 import { blockchain, BlockType } from '../services/blockchain.service';
 import { auth, requireRole, isRealAdmin } from '../middleware/auth';
+import { env } from '../config/env';
 
 const router = Router();
+
+const safeErr = (err: unknown, fallback: string): string => {
+  if (env.NODE_ENV === 'production') {
+    console.error('[blockchain.routes]', err instanceof Error ? err.message : err);
+    return fallback;
+  }
+  return err instanceof Error ? err.message : fallback;
+};
 
 /**
  * GET /api/blockchain/chain
@@ -25,16 +34,22 @@ router.get('/chain', auth, requireRole('admin'), async (req: Request, res: Respo
       health,
       chain,
     });
-  } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Error fetching chain' });
+  } catch (error: unknown) {
+    res.status(500).json({ success: false, message: safeErr(error, 'Error fetching chain') });
   }
 });
 
 /**
  * GET /api/blockchain/verify
- * Validates the cryptographic integrity of every block across the ledger
+ * Validates the cryptographic integrity of every block across the ledger.
+ * Restricted to non-demo admins so internal ledger health/hashes are not exposed.
  */
-router.get('/verify', auth, async (_req: Request, res: Response) => {
+router.get('/verify', auth, requireRole('admin'), async (req: Request, res: Response) => {
+  if (!isRealAdmin((req as any).user)) {
+    return res
+      .status(403)
+      .json({ success: false, message: 'Forbidden: demo accounts cannot verify audit chain.' });
+  }
   try {
     await blockchain.initialize();
     const validation = blockchain.isChainValid();
@@ -49,8 +64,8 @@ router.get('/verify', auth, async (_req: Request, res: Response) => {
       health,
       verifiedAt: new Date().toISOString(),
     });
-  } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Error verifying chain' });
+  } catch (error: unknown) {
+    res.status(500).json({ success: false, message: safeErr(error, 'Error verifying chain') });
   }
 });
 
@@ -90,8 +105,8 @@ router.post('/log', auth, requireRole('admin'), async (req: Request, res: Respon
       message: 'Event cryptographically sealed in AgriFlux Blockchain Ledger.',
       block: newBlock,
     });
-  } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message || 'Failed to seal block' });
+  } catch (error: unknown) {
+    res.status(500).json({ success: false, message: safeErr(error, 'Failed to seal block') });
   }
 });
 
@@ -132,8 +147,10 @@ router.get(
         success: true,
         certificate: cert,
       });
-    } catch (error: any) {
-      res.status(500).json({ success: false, message: error.message });
+    } catch (error: unknown) {
+      res
+        .status(500)
+        .json({ success: false, message: safeErr(error, 'Failed to generate certificate.') });
     }
   }
 );

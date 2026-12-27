@@ -18,7 +18,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { API_URL } from '../config';
 import SEO from '../components/SEO';
 import FieldSelector, { SelectedFieldContext } from '../components/FieldSelector';
-import { getInMemoryToken } from '../lib/authToken';
+import { getOptionalAuthHeaders } from '../lib/authToken';
 
 interface DiseaseAdvisory {
   diseaseClass: string;
@@ -109,9 +109,7 @@ const DiseaseDiagnosis: React.FC = () => {
   const [historyFilter, setHistoryFilter] = useState<'all' | 'farmer_assessment' | 'qa_test'>('all');
   const [selectedAdvisory, setSelectedAdvisory] = useState<DiseaseAdvisory | null>(null);
 
-  const authHeaders = () => ({
-    Authorization: `Bearer ${getInMemoryToken() || ''}`,
-  });
+  const authHeaders = () => getOptionalAuthHeaders();
 
   const loadStatusAndHistory = useCallback(async () => {
     setChecking(true);

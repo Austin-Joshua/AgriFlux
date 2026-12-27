@@ -1,11 +1,26 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import * as iotController from '../controllers/iot.controller';
 import { auth, requireRole } from '../middleware/auth';
 import { env } from '../config/env';
 import { verifyDeviceCredential } from '../services/iot-domain.service';
 
 const router = Router();
+
+const iotIngestLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: env.NODE_ENV === 'production' ? 120 : 1000,
+  keyGenerator: (req) => {
+    const devId = (req as any).device?.deviceId || req.headers['x-device-id'];
+    return typeof devId === 'string' && devId.trim()
+      ? `dev:${devId.trim()}`
+      : ipKeyGenerator(req.ip || 'unknown');
+  },
+  message: { success: false, message: 'Too many telemetry submissions. Slow down and retry.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
 /**
  * IoT Device Auth Middleware (Per-Device Credentials + Documented Legacy Transition)
@@ -75,11 +90,44 @@ const iotDeviceAuth = async (req: Request, res: Response, next: NextFunction) =>
 };
 
 /**
+ * Strict device-only auth middleware: rejects dashboard JWT sessions so user logins
+ * cannot reach device-polling endpoints like GET /pending-command.
+ */
+const deviceOnlyAuth = async (req: Request, res: Response, next: NextFunction) => {
+  const apiKey = req.headers['x-iot-api-key'];
+  const headerDeviceId = req.headers['x-device-id'];
+  const deviceId = typeof headerDeviceId === 'string' ? headerDeviceId : '';
+
+  if (typeof apiKey === 'string' && apiKey.length > 0 && deviceId) {
+    try {
+      const result = await verifyDeviceCredential(deviceId, apiKey);
+      if (result.authenticated && result.device) {
+        (req as any).device = result.device;
+        return next();
+      }
+      if (
+        result.reason &&
+        (result.reason.includes('revoked') || result.reason.includes('Invalid device'))
+      ) {
+        return res.status(401).json({ success: false, message: result.reason });
+      }
+    } catch {
+      return res.status(401).json({ success: false, message: 'Device authentication failed.' });
+    }
+  }
+
+  return res.status(401).json({
+    success: false,
+    message: 'Unauthorized: per-device credential (x-device-id + x-iot-api-key) required.',
+  });
+};
+
+/**
  * POST /api/iot-data
  * Receives real-time sensor data from ESP32 nodes.
  * Requires per-device credential (hardware) or JWT Bearer (test/dashboard).
  */
-router.post('/', iotDeviceAuth, iotController.postIoTData);
+router.post('/', iotDeviceAuth, iotIngestLimiter, iotController.postIoTData);
 
 /**
  * POST /api/iot-data/control
@@ -98,7 +146,7 @@ router.post('/actuator-ack', iotDeviceAuth, iotController.acknowledgeActuator);
  * GET /api/iot-data/pending-command
  * Polled by the ESP32 to receive pump commands (per-device credential only).
  */
-router.get('/pending-command', iotDeviceAuth, iotController.getPendingCommand);
+router.get('/pending-command', deviceOnlyAuth, iotController.getPendingCommand);
 
 /**
  * GET /api/iot-data/actuator-state

@@ -124,10 +124,11 @@ export const auth = async (req: Request, res: Response, next: NextFunction) => {
 
     (req as any).user = decoded;
     // Demo accounts are strictly read-only except commanding owned simulated devices (checked in controller).
+    const reqPath = (req.originalUrl || '').split('?')[0];
     if (
       decoded?.isDemo === true &&
       ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
-      !(req.method === 'POST' && req.originalUrl.startsWith('/api/iot-data/control'))
+      !(req.method === 'POST' && reqPath === '/api/iot-data/control')
     ) {
       return res.status(403).json({
         success: false,

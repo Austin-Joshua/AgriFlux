@@ -11,7 +11,7 @@ import {
   formatLocalizedDate,
   formatLocalizedNumber,
 } from '../utils/localeFormat';
-import { getInMemoryToken } from '../lib/authToken';
+import { getOptionalAuthHeaders } from '../lib/authToken';
 
 interface FinanceData {
   summary: {
@@ -95,9 +95,7 @@ const Finance: React.FC = () => {
     status: 'actual',
   });
 
-  const authHeaders = () => ({
-    Authorization: `Bearer ${getInMemoryToken() || ''}`,
-  });
+  const authHeaders = () => getOptionalAuthHeaders();
 
   const loadData = useCallback(async () => {
     setLoading(true);

@@ -34,7 +34,7 @@ import {
   retryOnGatewayBlip,
 } from '../utils/apiError';
 import SEO from '../components/SEO';
-import { getInMemoryToken } from '../lib/authToken';
+import { getOptionalAuthHeaders } from '../lib/authToken';
 
 const LANGUAGES = [
   { code: 'en', label: 'English', native: 'English' },
@@ -114,7 +114,7 @@ const Settings: React.FC = () => {
         `${API_URL}/auth/recovery-codes/generate`,
         {},
         {
-          headers: { Authorization: `Bearer ${getInMemoryToken() || ''}` },
+          headers: getOptionalAuthHeaders(),
           timeout: 15000,
         }
       );
@@ -139,7 +139,7 @@ const Settings: React.FC = () => {
     setLoadingAdminUsers(true);
     try {
       const res = await axios.get(`${API_URL}/auth/users`, {
-        headers: { Authorization: `Bearer ${getInMemoryToken() || ''}` },
+        headers: getOptionalAuthHeaders(),
         timeout: 10000,
       });
       if (Array.isArray(res.data?.users)) {
@@ -166,7 +166,7 @@ const Settings: React.FC = () => {
         `${API_URL}/auth/users/${targetId}/role`,
         { role: nextRole },
         {
-          headers: { Authorization: `Bearer ${getInMemoryToken() || ''}` },
+          headers: getOptionalAuthHeaders(),
           timeout: 10000,
         }
       );
@@ -219,9 +219,7 @@ const Settings: React.FC = () => {
   const [pwError, setPwError] = useState<string | null>(null);
   const [pwSuccess, setPwSuccess] = useState<string | null>(null);
 
-  const authHeaders = () => ({
-    Authorization: `Bearer ${getInMemoryToken() || ''}`,
-  });
+  const authHeaders = () => getOptionalAuthHeaders();
 
   const fetchAccountData = useCallback(async () => {
     setLoadingProfile(true);
