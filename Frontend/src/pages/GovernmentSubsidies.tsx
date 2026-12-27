@@ -419,7 +419,7 @@ const GovernmentSubsidies: React.FC = () => {
                   <a
                     href={scheme.url}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="af-btn-primary h-9 px-3 rounded-xl text-xs font-semibold flex-1 inline-flex items-center justify-center gap-1.5"
                   >
                     {t('subsidiesPage.officialPortal', 'Official Portal')} <ExternalLink size={12} />
@@ -527,7 +527,7 @@ const GovernmentSubsidies: React.FC = () => {
               <a
                 href={selectedScheme.url}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="af-btn-primary h-9 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
               >
                 {t('subsidiesPage.openOfficial', 'Open Official Source')} <ExternalLink size={13} />

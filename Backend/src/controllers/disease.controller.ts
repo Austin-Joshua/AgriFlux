@@ -3,6 +3,7 @@ import axios from 'axios';
 import mongoose from 'mongoose';
 import DiseaseAssessment from '../../../Database/Models/DiseaseAssessment';
 import { isDBConnected } from '../config/db';
+import { isRealAdmin } from '../middleware/auth';
 import { env } from '../config/env';
 import { canUserAccessField } from '../services/iot-domain.service';
 import {
@@ -271,7 +272,7 @@ export const getDiseaseHistory = async (req: Request, res: Response) => {
     if (!isDBConnected && mongoose.connection.readyState !== 1) {
       return res.status(200).json({ success: true, source: 'unavailable', count: 0, data: [] });
     }
-    const filter: Record<string, any> = user.role === 'admin' ? {} : { userId: String(user.id) };
+    const filter: Record<string, any> = isRealAdmin(user) ? {} : { userId: String(user.id) };
     const scope = String(req.query?.classification || 'all').toLowerCase();
     if (scope === 'real' || scope === 'farmer_assessment') {
       filter.classification = { $ne: 'qa_test' };

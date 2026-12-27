@@ -1,6 +1,5 @@
 import { initializeApp, getApps } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, Auth } from 'firebase/auth';
-import { getAnalytics, isSupported } from 'firebase/analytics';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -26,14 +25,5 @@ try {
 
 export const auth = app ? getAuth(app) : (null as unknown as Auth);
 export const googleProvider = new GoogleAuthProvider();
-
-// Only initialize analytics in-browser (not SSR / tests)
-if (app) {
-  isSupported()
-    .then((supported) => {
-      if (supported) getAnalytics(app);
-    })
-    .catch(() => {});
-}
 
 export default app;

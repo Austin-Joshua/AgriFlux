@@ -5,6 +5,7 @@ import FarmExpense from '../../../Database/Models/FarmExpense';
 import InventoryItem from '../../../Database/Models/InventoryItem';
 import HarvestRevenue from '../../../Database/Models/HarvestRevenue';
 import { isDBConnected } from '../config/db';
+import { isOwnerOrAdmin } from '../middleware/auth';
 
 const ensureDB = (res: Response): boolean => {
   if (!isDBConnected && mongoose.connection.readyState !== 1) {
@@ -13,9 +14,6 @@ const ensureDB = (res: Response): boolean => {
   }
   return true;
 };
-
-const isOwnerOrAdmin = (ownerId: any, user: any): boolean =>
-  Boolean(user && (user.role === 'admin' || String(ownerId) === String(user.id)));
 
 export const getFinanceSummary = async (req: Request, res: Response) => {
   if (!ensureDB(res)) return;

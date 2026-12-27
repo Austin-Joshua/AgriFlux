@@ -4,6 +4,10 @@ import axios from 'axios';
 import { invalidateFieldSelectorCache } from '../components/FieldSelector';
 import { API_URL } from '../config';
 import { sendLogoutRequest } from './logoutRequest';
+import { toast } from 'react-toastify';
+
+// Send httpOnly auth cookie cross-origin (Vercel -> Render) alongside Bearer header during migration.
+axios.defaults.withCredentials = true;
 import { auth, googleProvider } from '../lib/firebase';
 import { signInWithPopup, getAdditionalUserInfo, signOut } from 'firebase/auth';
 
@@ -250,6 +254,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const response = await axios.post(`${API_URL}/auth/register`, data, { timeout: 25000 });
       handleAuthResponse(response.data);
+      toast.info(
+        'Account created! Visit Settings → Security to save 8 free offline recovery codes.'
+      );
     } catch (error) {
       if (axios.isAxiosError(error)) {
         console.error('Registration error:', error.response?.data?.message || error.message);

@@ -4,6 +4,7 @@ import ScheduledJob from '../../../Database/Models/ScheduledJob';
 import Farm from '../../../Database/Models/Farm';
 import Field from '../../../Database/Models/Field';
 import { isDBConnected } from '../config/db';
+import { isOwnerOrAdmin, isRealAdmin } from '../middleware/auth';
 import {
   createValidatedScheduledJobPayload,
   processDueJobsBatch,
@@ -17,9 +18,6 @@ const ensureDB = (res: Response): boolean => {
   }
   return true;
 };
-
-const isOwnerOrAdmin = (ownerId: any, user: any): boolean =>
-  Boolean(user && (user.role === 'admin' || String(ownerId) === String(user.id)));
 
 export const listSchedules = async (req: Request, res: Response) => {
   if (!ensureDB(res)) return;
@@ -204,7 +202,7 @@ export const cancelSchedule = async (req: Request, res: Response) => {
 
 export const getSchedulerHealth = async (req: Request, res: Response) => {
   const user = (req as any).user;
-  if (!user || user.role !== 'admin') {
+  if (!isRealAdmin(user)) {
     return res.status(403).json({ success: false, message: 'Admin privileges required.' });
   }
   try {
@@ -217,7 +215,7 @@ export const getSchedulerHealth = async (req: Request, res: Response) => {
 
 export const runSchedulerNow = async (req: Request, res: Response) => {
   const user = (req as any).user;
-  if (!user || user.role !== 'admin') {
+  if (!isRealAdmin(user)) {
     return res.status(403).json({ success: false, message: 'Admin privileges required.' });
   }
   if (!ensureDB(res)) return;

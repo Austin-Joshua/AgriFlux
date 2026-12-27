@@ -78,13 +78,16 @@ interface LoginAttemptRecord {
   lockUntil: number;
 }
 const loginAttemptsMap = new Map<string, LoginAttemptRecord>();
+const resetCodeAttemptsMap = new Map<string, LoginAttemptRecord>();
 
-// Periodic sweeper for stale login attempts (prevents memory exhaustion CWE-400)
+// Periodic sweeper for stale login & reset attempts (prevents memory exhaustion CWE-400)
 const cleanupStaleAuthMaps = () => {
   const now = Date.now();
-  for (const [key, record] of loginAttemptsMap.entries()) {
-    if (record.lockUntil < now && now - record.lockUntil > 15 * 60 * 1000) {
-      loginAttemptsMap.delete(key);
+  for (const map of [loginAttemptsMap, resetCodeAttemptsMap]) {
+    for (const [key, record] of map.entries()) {
+      if (record.lockUntil < now && now - record.lockUntil > 15 * 60 * 1000) {
+        map.delete(key);
+      }
     }
   }
 };
@@ -1308,6 +1311,25 @@ export const resetPasswordWithCode = async (req: Request, res: Response) => {
     const rawId = String(identifier).trim();
     const cleanEmail = rawId.toLowerCase();
     const cleanPhone = normalizePhone(rawId);
+    const resetAccountKey = cleanEmail || cleanPhone || rawId;
+
+    const resetAttempt = resetCodeAttemptsMap.get(resetAccountKey);
+    if (resetAttempt && resetAttempt.lockUntil > Date.now()) {
+      const waitMinutes = Math.ceil((resetAttempt.lockUntil - Date.now()) / (60 * 1000));
+      return res.status(429).json({
+        success: false,
+        message: `Too many invalid recovery code attempts. Please try again in ${waitMinutes} minute(s).`,
+      });
+    }
+
+    const recordFailedResetAttempt = () => {
+      const current = (resetAttempt?.count || 0) + 1;
+      resetCodeAttemptsMap.set(resetAccountKey, {
+        count: current,
+        lockUntil: current >= 5 ? Date.now() + 15 * 60 * 1000 : 0,
+      });
+    };
+
     const candidateHash = hashRecoveryCode(normalizeRecoveryCode(String(code)));
 
     const user: any = await User.findOne({
@@ -1319,6 +1341,7 @@ export const resetPasswordWithCode = async (req: Request, res: Response) => {
     }).select('+recoveryCodeHashes +adminResetCodeHash +adminResetCodeExpiresAt');
 
     if (!user || user.isDemo) {
+      recordFailedResetAttempt();
       return res.status(400).json({
         success: false,
         message: 'Invalid or expired recovery code.',
@@ -1342,11 +1365,14 @@ export const resetPasswordWithCode = async (req: Request, res: Response) => {
     }
 
     if (!usedAdminCode && matchedIndex === -1) {
+      recordFailedResetAttempt();
       return res.status(400).json({
         success: false,
         message: 'Invalid or expired recovery code.',
       });
     }
+
+    resetCodeAttemptsMap.delete(resetAccountKey);
 
     if (usedAdminCode) {
       user.adminResetCodeHash = undefined;

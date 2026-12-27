@@ -277,7 +277,7 @@ const KnowledgeCentre: React.FC = () => {
               <a
                 href={readerGuide.url}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="af-btn-primary h-9 px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
               >
                 {t('subsidiesPage.openOfficial', 'Open Official Portal')} <ExternalLink size={13} />
@@ -498,7 +498,7 @@ const KnowledgeCentre: React.FC = () => {
                     <a
                       href={featuredGuide.url}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 text-xs font-semibold af-link hover:underline"
                     >
                       {t('knowledgePage.officialSource', 'Official Source')} <ExternalLink size={12} />
@@ -580,7 +580,7 @@ const KnowledgeCentre: React.FC = () => {
                     <a
                       href={g.url}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-[11px] font-semibold af-link hover:underline"
                     >
                       {t('knowledgePage.source', 'Source')} <ExternalLink size={11} />
