@@ -5,6 +5,7 @@ import assert from 'assert';
 import fs from 'fs';
 import path from 'path';
 import { hasValidImageMagicBytes } from '../controllers/disease.controller';
+import { env } from '../config/env';
 
 export async function runProxyMlHardeningTests(): Promise<
   { name: string; passed: boolean; error?: string }[]
@@ -46,6 +47,10 @@ export async function runProxyMlHardeningTests(): Promise<
       'utf8'
     );
     assert.ok(diseaseCtrl.includes('55000'), 'ML default timeout must be >= 55000ms');
+    assert.ok(
+      env.ML_SERVICE_TIMEOUT_MS >= 55000,
+      `env.ML_SERVICE_TIMEOUT_MS default must be >= 55000ms (got ${env.ML_SERVICE_TIMEOUT_MS})`
+    );
 
     const assistantRoutes = fs.readFileSync(
       path.resolve(__dirname, '../routes/assistant.routes.ts'),

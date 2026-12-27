@@ -13,6 +13,7 @@ import {
   isRealAdmin,
   revokeUserSockets,
 } from '../middleware/auth';
+import { safeErr } from '../utils/errors';
 
 const JWT_SECRET = env.JWT_SECRET;
 
@@ -330,7 +331,9 @@ export const register = async (req: Request, res: Response) => {
         message: 'An account with this mobile number or email already exists.',
       });
     }
-    res.status(500).json({ success: false, message: error.message });
+    res
+      .status(500)
+      .json({ success: false, message: safeErr(error, 'Internal server error.', 'auth') });
   }
 };
 
@@ -499,7 +502,9 @@ export const login = async (req: Request, res: Response) => {
       },
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res
+      .status(500)
+      .json({ success: false, message: safeErr(error, 'Internal server error.', 'auth') });
   }
 };
 
@@ -732,7 +737,9 @@ export const socialLogin = async (req: Request, res: Response) => {
         message: 'An account with this email or mobile number already exists.',
       });
     }
-    res.status(500).json({ success: false, message: error.message });
+    res
+      .status(500)
+      .json({ success: false, message: safeErr(error, 'Internal server error.', 'auth') });
   }
 };
 
@@ -752,7 +759,9 @@ export const forgotPassword = async (req: Request, res: Response) => {
         'Password reset email delivery is not configured on this server. Please contact an administrator for assistance.',
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(error, 'Internal server error.', 'auth') });
   }
 };
 
@@ -815,7 +824,9 @@ export const updateUserRole = async (req: Request, res: Response) => {
       },
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(error, 'Internal server error.', 'auth') });
   }
 };
 
@@ -863,7 +874,9 @@ export const getMe = async (req: Request, res: Response) => {
     }
     return res.status(200).json({ success: true, user: sanitizeUserProfile(targetUser) });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(error, 'Internal server error.', 'auth') });
   }
 };
 
@@ -1050,7 +1063,9 @@ export const updateProfile = async (req: Request, res: Response) => {
         message: 'An account with this phone number already exists.',
       });
     }
-    return res.status(500).json({ success: false, message: error.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(error, 'Internal server error.', 'auth') });
   }
 };
 
@@ -1120,7 +1135,9 @@ export const changePassword = async (req: Request, res: Response) => {
       message: 'Password updated successfully. Other sessions have been signed out.',
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(error, 'Internal server error.', 'auth') });
   }
 };
 
@@ -1165,7 +1182,11 @@ export const listUsers = async (req: Request, res: Response) => {
       users,
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message, users: [] });
+    return res.status(500).json({
+      success: false,
+      message: safeErr(error, 'Internal server error.', 'auth'),
+      users: [],
+    });
   }
 };
 
@@ -1206,7 +1227,9 @@ export const generateRecoveryCodes = async (req: Request, res: Response) => {
         'Save these 8 recovery codes safely now. Each code works once and will not be shown again.',
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(error, 'Internal server error.', 'auth') });
   }
 };
 
@@ -1271,7 +1294,9 @@ export const issueAdminResetCode = async (req: Request, res: Response) => {
         'Single-use reset code created (valid for 30 minutes). Share it securely; it will not be shown again.',
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(error, 'Internal server error.', 'auth') });
   }
 };
 
@@ -1396,7 +1421,9 @@ export const resetPasswordWithCode = async (req: Request, res: Response) => {
         : 0,
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(error, 'Internal server error.', 'auth') });
   }
 };
 

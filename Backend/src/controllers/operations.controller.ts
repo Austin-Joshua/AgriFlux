@@ -6,6 +6,7 @@ import Field from '../../../Database/Models/Field';
 import { isDBConnected } from '../config/db';
 import { isOwnerOrAdmin, isRealAdmin } from '../middleware/auth';
 import { canUserAccessField } from '../services/iot-domain.service';
+import { safeErr } from '../utils/errors';
 
 const ALLOWED_CATEGORIES = new Set([
   'land_preparation',
@@ -75,7 +76,9 @@ export const listCycles = async (req: Request, res: Response) => {
     const rows = await CultivationCycle.find(filter).sort({ createdAt: -1 }).limit(100).lean();
     return res.status(200).json({ success: true, count: rows.length, data: rows });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'operations') });
   }
 };
 
@@ -281,7 +284,9 @@ export const listActivities = async (req: Request, res: Response) => {
     const rows = await FarmActivity.find(filter).sort({ activityDate: -1 }).limit(200).lean();
     return res.status(200).json({ success: true, count: rows.length, data: rows });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'operations') });
   }
 };
 
@@ -460,7 +465,9 @@ export const deleteActivity = async (req: Request, res: Response) => {
     await act.deleteOne();
     return res.status(200).json({ success: true, message: 'Activity deleted.' });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'operations') });
   }
 };
 
@@ -515,6 +522,8 @@ export const getOperationsOverview = async (req: Request, res: Response) => {
       },
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'operations') });
   }
 };

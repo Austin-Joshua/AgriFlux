@@ -8,6 +8,7 @@ import Device from '../../../Database/Models/Device';
 import { isDBConnected } from '../config/db';
 import { isOwnerOrAdmin, isRealAdmin } from '../middleware/auth';
 import { generateDeviceToken, hashDeviceToken } from '../services/iot-domain.service';
+import { safeErr } from '../utils/errors';
 
 interface IndiaStateData {
   name: string;
@@ -272,7 +273,9 @@ export const listFarms = async (req: Request, res: Response) => {
     const farms = await Farm.find(filter).sort({ createdAt: -1 }).lean();
     return res.json({ success: true, count: farms.length, data: farms });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'farm') });
   }
 };
 
@@ -291,7 +294,9 @@ export const getFarmDetails = async (req: Request, res: Response) => {
     }
     return res.json({ success: true, data: farm });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'farm') });
   }
 };
 
@@ -560,7 +565,9 @@ export const listFields = async (req: Request, res: Response) => {
     const fields = await Field.find({ farmId }).sort({ createdAt: -1 }).lean();
     return res.json({ success: true, count: fields.length, data: fields });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'farm') });
   }
 };
 
@@ -579,7 +586,9 @@ export const getFieldDetails = async (req: Request, res: Response) => {
     }
     return res.json({ success: true, data: field });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'farm') });
   }
 };
 
@@ -679,7 +688,9 @@ export const listDevices = async (req: Request, res: Response) => {
       .lean();
     return res.json({ success: true, count: devices.length, data: devices });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'farm') });
   }
 };
 
@@ -695,7 +706,9 @@ export const getDeviceStatus = async (req: Request, res: Response) => {
     }
     return res.json({ success: true, data: device });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'farm') });
   }
 };
 
@@ -718,7 +731,9 @@ export const revokeDevice = async (req: Request, res: Response) => {
       data: device,
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'farm') });
   }
 };
 
@@ -750,6 +765,8 @@ export const rotateDeviceToken = async (req: Request, res: Response) => {
       tokenRotatedAt: device.tokenRotatedAt,
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'farm') });
   }
 };

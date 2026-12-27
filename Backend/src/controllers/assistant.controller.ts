@@ -6,13 +6,16 @@ import {
   getUserConversation,
   listUserConversations,
 } from '../services/assistant.service';
+import { safeErr } from '../utils/errors';
 
 export const getStatus = async (_req: Request, res: Response) => {
   try {
     const status = await getAssistantProviderStatus();
     return res.status(200).json({ success: true, ...status });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'assistant') });
   }
 };
 
@@ -58,7 +61,9 @@ export const getConversations = async (req: Request, res: Response) => {
     const list = await listUserConversations(user.id);
     return res.status(200).json({ success: true, count: list.length, data: list });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'assistant') });
   }
 };
 

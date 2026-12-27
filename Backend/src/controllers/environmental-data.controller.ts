@@ -16,6 +16,7 @@ import { SoilDataService } from '../services/soil-data.service';
 import { CropStatisticsService } from '../services/crop-statistics.service';
 import { queryMarketPrices } from '../services/market.service';
 import { ENVIRONMENTAL_VARIABLE_REGISTRY } from '../config/environmental-registry';
+import { safeErr } from '../utils/errors';
 
 /**
  * GET /api/environmental/registry
@@ -65,7 +66,7 @@ export const getHistoricalWeather = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to retrieve historical weather observations.',
-      error: error.message,
+      error: safeErr(error, 'Internal server error.', 'environmental-data'),
     });
   }
 };
@@ -134,7 +135,7 @@ export const getMarketPrices = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to retrieve market prices.',
-      error: error.message,
+      error: safeErr(error, 'Internal server error.', 'environmental-data'),
     });
   }
 };
@@ -254,7 +255,7 @@ export const getSoilProfile = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to retrieve soil profile.',
-      error: error.message,
+      error: safeErr(error, 'Internal server error.', 'environmental-data'),
     });
   }
 };
@@ -317,7 +318,7 @@ export const getCropStatistics = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to retrieve crop production statistics.',
-      error: error.message,
+      error: safeErr(error, 'Internal server error.', 'environmental-data'),
     });
   }
 };
@@ -371,7 +372,7 @@ export const ingestCropStatistics = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to ingest crop statistics report.',
-      error: error.message,
+      error: safeErr(error, 'Internal server error.', 'environmental-data'),
     });
   }
 };
@@ -416,7 +417,7 @@ export const triggerWeatherIngestion = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to ingest weather CSV.',
-      error: error.message,
+      error: safeErr(error, 'Internal server error.', 'environmental-data'),
     });
   }
 };
@@ -447,7 +448,7 @@ export const ingestSatelliteData = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to process Sentinel-2 observation.',
-      error: error.message,
+      error: safeErr(error, 'Internal server error.', 'environmental-data'),
     });
   }
 };

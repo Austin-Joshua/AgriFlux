@@ -11,6 +11,7 @@ import {
   DIAGNOSIS_DISCLAIMER,
   getDiseaseAdvisory,
 } from '../services/disease-advisory.service';
+import { safeErr } from '../utils/errors';
 
 const ALLOWED_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -279,7 +280,7 @@ export const predictDisease = async (req: Request, res: Response) => {
   } catch (err: any) {
     return res.status(500).json({
       success: false,
-      message: err.message || 'Internal error running disease inference proxy.',
+      message: safeErr(err, 'Internal error running disease inference proxy.', 'disease'),
     });
   }
 };
@@ -326,6 +327,8 @@ export const getDiseaseHistory = async (req: Request, res: Response) => {
       data: rows,
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'disease') });
   }
 };

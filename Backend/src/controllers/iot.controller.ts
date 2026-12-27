@@ -9,6 +9,7 @@ import Field from '../../../Database/Models/Field';
 import { isDBConnected } from '../config/db';
 import { canUserAccessField } from '../services/iot-domain.service';
 import { evaluateTelemetryQuality } from '../types/telemetry';
+import { safeErr } from '../utils/errors';
 
 const COMMAND_EXPIRY_MS = Math.max(
   5000,
@@ -1271,7 +1272,7 @@ export const getCommandHistory = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: 'Error fetching actuator command history',
-      error: error.message,
+      error: safeErr(error, 'Internal server error.', 'iot'),
     });
   }
 };

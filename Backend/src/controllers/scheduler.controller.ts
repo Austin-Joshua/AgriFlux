@@ -4,16 +4,8 @@ import ScheduledJob from '../../../Database/Models/ScheduledJob';
 import Farm from '../../../Database/Models/Farm';
 import Field from '../../../Database/Models/Field';
 import { isDBConnected } from '../config/db';
-import { env } from '../config/env';
 import { isOwnerOrAdmin, isRealAdmin } from '../middleware/auth';
-
-const safeErr = (err: unknown, fallback: string): string => {
-  if (env.NODE_ENV === 'production') {
-    console.error('[scheduler.controller]', err instanceof Error ? err.message : err);
-    return fallback;
-  }
-  return err instanceof Error ? err.message : fallback;
-};
+import { safeErr } from '../utils/errors';
 import {
   createValidatedScheduledJobPayload,
   processDueJobsBatch,

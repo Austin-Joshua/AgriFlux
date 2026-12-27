@@ -1,17 +1,9 @@
 import { Router, Request, Response } from 'express';
 import { blockchain, BlockType } from '../services/blockchain.service';
 import { auth, requireRole, isRealAdmin } from '../middleware/auth';
-import { env } from '../config/env';
+import { safeErr } from '../utils/errors';
 
 const router = Router();
-
-const safeErr = (err: unknown, fallback: string): string => {
-  if (env.NODE_ENV === 'production') {
-    console.error('[blockchain.routes]', err instanceof Error ? err.message : err);
-    return fallback;
-  }
-  return err instanceof Error ? err.message : fallback;
-};
 
 /**
  * GET /api/blockchain/chain

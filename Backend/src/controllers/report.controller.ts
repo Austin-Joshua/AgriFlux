@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import Report, { AdvisoryReportType } from '../../../Database/Models/Report';
 import { isDBConnected } from '../config/db';
 import { isRealAdmin } from '../middleware/auth';
+import { safeErr } from '../utils/errors';
 import { canUserAccessField } from '../services/iot-domain.service';
 import {
   BuiltAdvisoryReport,
@@ -38,7 +39,10 @@ const validateReportInput = async (user: any, body: any) => {
   const fieldId =
     body?.fieldId && String(body.fieldId).trim() ? String(body.fieldId).trim() : undefined;
   if (fieldId) {
-    const allowed = await canUserAccessField({ id: String(user.id), role: user.role }, fieldId);
+    const allowed = await canUserAccessField(
+      { id: String(user.id), role: user.role, isDemo: Boolean(user.isDemo) },
+      fieldId
+    );
     if (!allowed) {
       return { errorStatus: 403, error: 'Forbidden: you do not have access to this field.' };
     }
@@ -70,7 +74,9 @@ export const previewReport = async (req: Request, res: Response) => {
     });
     return res.status(200).json({ success: true, data: report });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'report') });
   }
 };
 
@@ -127,7 +133,9 @@ export const generateAndSaveReport = async (req: Request, res: Response) => {
       data: built,
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'report') });
   }
 };
 
@@ -139,7 +147,9 @@ export const listReportHistory = async (req: Request, res: Response) => {
     const rows = await Report.find({ userId: ownerOid }).sort({ createdAt: -1 }).limit(30).lean();
     return res.status(200).json({ success: true, count: rows.length, data: rows });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'report') });
   }
 };
 
@@ -158,7 +168,9 @@ export const getReportById = async (req: Request, res: Response) => {
     }
     return res.status(200).json({ success: true, data: row });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'report') });
   }
 };
 
@@ -201,6 +213,8 @@ export const downloadReportPdf = async (req: Request, res: Response) => {
     res.setHeader('Content-Length', String(buffer.length));
     return res.status(200).send(buffer);
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'report') });
   }
 };

@@ -8,6 +8,7 @@ import {
   getPredictiveIntelligenceOverview,
   persistRiskEvaluationSnapshot,
 } from '../services/predictive-intelligence.service';
+import { safeErr } from '../utils/errors';
 
 const ensureDB = (res: Response): boolean => {
   if (!isDBConnected && mongoose.connection.readyState !== 1) {
@@ -34,7 +35,9 @@ export const getIntelligenceOverview = async (req: Request, res: Response) => {
     const data = await getPredictiveIntelligenceOverview(String(user.id), fieldId);
     return res.status(200).json({ success: true, data });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'intelligence') });
   }
 };
 
@@ -53,7 +56,9 @@ export const getPredictionHistory = async (req: Request, res: Response) => {
       .lean();
     return res.status(200).json({ success: true, count: records.length, data: records });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'intelligence') });
   }
 };
 
@@ -71,6 +76,8 @@ export const evaluateAndPersistRisks = async (req: Request, res: Response) => {
     const result = await persistRiskEvaluationSnapshot(String(user.id), fieldId);
     return res.status(201).json({ success: true, ...result });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'intelligence') });
   }
 };

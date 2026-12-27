@@ -6,6 +6,7 @@ import InventoryItem from '../../../Database/Models/InventoryItem';
 import HarvestRevenue from '../../../Database/Models/HarvestRevenue';
 import { isDBConnected } from '../config/db';
 import { isOwnerOrAdmin } from '../middleware/auth';
+import { safeErr } from '../utils/errors';
 
 const ensureDB = (res: Response): boolean => {
   if (!isDBConnected && mongoose.connection.readyState !== 1) {
@@ -53,8 +54,11 @@ export const getFinanceSummary = async (req: Request, res: Response) => {
         inventory,
       },
     });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+  } catch (err: unknown) {
+    return res.status(500).json({
+      success: false,
+      message: safeErr(err, 'Failed to load finance summary.', 'finance'),
+    });
   }
 };
 
@@ -93,15 +97,26 @@ export const createExpense = async (req: Request, res: Response) => {
     if (!isOwnerOrAdmin(farm.ownerId, user)) {
       return res.status(403).json({ success: false, message: 'Forbidden: farm access denied.' });
     }
+    const parsedQty =
+      quantity !== undefined && quantity !== null && quantity !== '' ? Number(quantity) : null;
+    if (parsedQty !== null && (!Number.isFinite(parsedQty) || parsedQty < 0)) {
+      return res
+        .status(400)
+        .json({ success: false, message: 'Quantity must be a non-negative finite number.' });
+    }
+    const txDate = transactionDate ? new Date(transactionDate) : new Date();
+    if (Number.isNaN(txDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid transactionDate.' });
+    }
     const doc = await FarmExpense.create({
       ownerId: farm.ownerId,
       farmId: farm._id,
       category: category || 'other',
       description: String(description).trim(),
       amount: numAmount,
-      transactionDate: transactionDate ? new Date(transactionDate) : new Date(),
+      transactionDate: txDate,
       supplier: supplier ? String(supplier).trim() : undefined,
-      quantity: quantity !== undefined && quantity !== '' ? Number(quantity) : null,
+      quantity: parsedQty,
       unit: unit ? String(unit).trim() : null,
       notes: notes ? String(notes).trim() : undefined,
       provenance: 'farmer_entered',
@@ -137,6 +152,10 @@ export const createRevenue = async (req: Request, res: Response) => {
     if (!isOwnerOrAdmin(farm.ownerId, user)) {
       return res.status(403).json({ success: false, message: 'Forbidden: farm access denied.' });
     }
+    const parsedSaleDate = saleDate ? new Date(saleDate) : new Date();
+    if (Number.isNaN(parsedSaleDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid saleDate.' });
+    }
     const doc = await HarvestRevenue.create({
       ownerId: farm.ownerId,
       farmId: farm._id,
@@ -146,7 +165,7 @@ export const createRevenue = async (req: Request, res: Response) => {
       pricePerUnit: price,
       totalAmount: Math.round(qty * price * 100) / 100,
       buyer: buyer ? String(buyer).trim() : undefined,
-      saleDate: saleDate ? new Date(saleDate) : new Date(),
+      saleDate: parsedSaleDate,
       status: status === 'estimated' ? 'estimated' : 'actual',
       notes: notes ? String(notes).trim() : undefined,
       provenance: 'farmer_entered',
@@ -169,13 +188,23 @@ export const createInventoryItem = async (req: Request, res: Response) => {
     if (!Number.isFinite(qty) || qty < 0) {
       return res.status(400).json({ success: false, message: 'Quantity must be non-negative.' });
     }
+    const parsedThreshold =
+      lowStockThreshold !== undefined && lowStockThreshold !== null && lowStockThreshold !== ''
+        ? Number(lowStockThreshold)
+        : 0;
+    if (!Number.isFinite(parsedThreshold) || parsedThreshold < 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'lowStockThreshold must be a non-negative finite number.',
+      });
+    }
     const doc = await InventoryItem.create({
       ownerId: new mongoose.Types.ObjectId(String(user.id)),
       name: String(name).trim(),
       category: category || 'input',
       quantity: qty,
       unit: String(unit).trim(),
-      lowStockThreshold: Math.max(0, Number(lowStockThreshold ?? 0)),
+      lowStockThreshold: parsedThreshold,
       movements:
         qty > 0
           ? [

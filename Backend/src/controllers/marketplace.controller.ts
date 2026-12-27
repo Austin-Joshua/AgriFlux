@@ -6,6 +6,7 @@ import Farm from '../../../Database/Models/Farm';
 import FarmExpense, { ExpenseCategory } from '../../../Database/Models/FarmExpense';
 import { isDBConnected } from '../config/db';
 import { escapeRegExp, isOwnerOrAdmin, isRealAdmin } from '../middleware/auth';
+import { safeErr } from '../utils/errors';
 
 const MARKETPLACE_CATEGORIES = [
   'seeds',
@@ -125,7 +126,9 @@ export const listMarketplaceListings = async (req: Request, res: Response) => {
       },
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'marketplace') });
   }
 };
 
@@ -146,7 +149,9 @@ export const getMarketplaceListingById = async (req: Request, res: Response) => 
     }
     return res.status(200).json({ success: true, data: sanitizePublicListing(doc) });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'marketplace') });
   }
 };
 
@@ -161,7 +166,9 @@ export const getMyMarketplaceListings = async (req: Request, res: Response) => {
       .lean();
     return res.status(200).json({ success: true, data: items.map(sanitizePublicListing) });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'marketplace') });
   }
 };
 
@@ -415,7 +422,9 @@ export const listEnquiries = async (req: Request, res: Response) => {
       .lean();
     return res.status(200).json({ success: true, data: docs });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'marketplace') });
   }
 };
 

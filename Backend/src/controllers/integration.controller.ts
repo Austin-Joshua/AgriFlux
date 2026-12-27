@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import User from '../../../Database/Models/User';
 import Report from '../../../Database/Models/Report';
 import { env } from '../config/env';
+import { safeErr } from '../utils/errors';
 
 /**
  * Constant-time string comparison to prevent side-channel timing attacks
@@ -75,7 +76,9 @@ export const getFarmerStats = async (req: Request, res: Response) => {
 
     res.status(200).json({ success: true, data: stats });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res
+      .status(500)
+      .json({ success: false, message: safeErr(error, 'Internal server error.', 'integration') });
   }
 };
 
@@ -94,6 +97,8 @@ export const getIntegrationStatus = async (_req: Request, res: Response) => {
       isReady: isConfigured || env.NODE_ENV !== 'production',
     });
   } catch (error: any) {
-    res.status(500).json({ success: false, message: error.message });
+    res
+      .status(500)
+      .json({ success: false, message: safeErr(error, 'Internal server error.', 'integration') });
   }
 };

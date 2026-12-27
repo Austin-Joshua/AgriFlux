@@ -5,6 +5,7 @@ import Consultation from '../../../Database/Models/Consultation';
 import { isDBConnected } from '../config/db';
 import { env } from '../config/env';
 import { getExpertKeys } from '../services/iot-domain.service';
+import { safeErr } from '../utils/errors';
 
 interface MockUser {
   id: string;
@@ -79,7 +80,11 @@ export const listLiveExperts = async (_req: Request, res: Response) => {
       data: experts,
     });
   } catch (error: any) {
-    return res.status(500).json({ success: false, message: error.message, data: [] });
+    return res.status(500).json({
+      success: false,
+      message: safeErr(error, 'Internal server error.', 'consultation'),
+      data: [],
+    });
   }
 };
 
@@ -195,7 +200,7 @@ export const bookConsultation = async (req: Request, res: Response) => {
       data: newConsultation,
     });
   } catch (error: any) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: safeErr(error, 'Internal server error.', 'consultation') });
   }
 };
 
@@ -227,7 +232,7 @@ export const getUserConsultations = async (req: Request, res: Response) => {
       .limit(safeLimit);
     res.json({ success: true, data: consultations });
   } catch (error: any) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: safeErr(error, 'Internal server error.', 'consultation') });
   }
 };
 
@@ -262,7 +267,7 @@ export const getAllConsultations = async (req: Request, res: Response) => {
     }
     res.json({ success: true, data: consultations });
   } catch (error: any) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: safeErr(error, 'Internal server error.', 'consultation') });
   }
 };
 
@@ -373,6 +378,6 @@ export const updateConsultationStatus = async (req: Request, res: Response) => {
       data: consultation,
     });
   } catch (error: any) {
-    res.status(500).json({ message: error.message });
+    res.status(500).json({ message: safeErr(error, 'Internal server error.', 'consultation') });
   }
 };

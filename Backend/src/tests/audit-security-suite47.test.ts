@@ -15,7 +15,7 @@ import express from 'express';
 import http from 'http';
 import jwt from 'jsonwebtoken';
 import User from '../../../Database/Models/User';
-import { env } from '../config/env';
+import { env, validateProductionSecurity } from '../config/env';
 import { auth } from '../middleware/auth';
 import blockchainRoutes from '../routes/blockchain.routes';
 import iotRoutes from '../routes/iot.routes';
@@ -195,13 +195,53 @@ export async function runAuditSecuritySuite47Tests(): Promise<
     );
     assert.ok(bcSrc.includes('safeErr('));
 
+    const reportSrc = fs.readFileSync(
+      path.resolve(__dirname, '../controllers/report.controller.ts'),
+      'utf8'
+    );
+    assert.ok(
+      reportSrc.includes('isDemo: Boolean(user.isDemo)'),
+      'report.controller must forward isDemo to canUserAccessField'
+    );
+
+    const financeSrc = fs.readFileSync(
+      path.resolve(__dirname, '../controllers/finance.controller.ts'),
+      'utf8'
+    );
+    assert.ok(financeSrc.includes('Number.isFinite(parsedQty)'));
+    assert.ok(financeSrc.includes('Number.isFinite(parsedThreshold)'));
+    assert.ok(financeSrc.includes('Invalid transactionDate.'));
+    assert.ok(financeSrc.includes('Invalid saleDate.'));
+
+    // Verify validateProductionSecurity rejects short AUDIT_SIGNING_KEY and non-HTTPS FRONTEND_URL
+    const badAudit = validateProductionSecurity({
+      NODE_ENV: 'production',
+      JWT_SECRET: 'a_very_secure_and_cryptographically_strong_random_secret_2026',
+      MONGODB_URI: 'mongodb+srv://user:pass@cluster.mongodb.net/agriflux',
+      AUDIT_SIGNING_KEY: 'too_short',
+      FRONTEND_URL: 'http://agriflux.example.com',
+    });
+    assert.strictEqual(badAudit.valid, false);
+    assert.ok(badAudit.errors.some((e) => e.includes('AUDIT_SIGNING_KEY')));
+    assert.ok(badAudit.errors.some((e) => e.includes('FRONTEND_URL')));
+
+    // Verify zero raw err.message / error.message in HTTP 500 JSON responses across all controllers
+    const ctrlDir = path.resolve(__dirname, '../controllers');
+    const leakRe =
+      /res\s*\.\s*status\s*\(\s*500\s*\)\s*\.\s*json\s*\(\s*\{[^}]*?(err|error)\??\.message/g;
+    const leaky: string[] = [];
+    for (const f of fs.readdirSync(ctrlDir).filter((x) => x.endsWith('.ts'))) {
+      if (leakRe.test(fs.readFileSync(path.join(ctrlDir, f), 'utf8'))) leaky.push(f);
+    }
+    assert.deepStrictEqual(leaky, [], `Raw 500 err.message leaks remain in: ${leaky.join(', ')}`);
+
     results.push({
-      name: 'Sec47 4: trust proxy=2, farm isRealAdmin(), user/device-keyed limiters, and safe prod 500 errors',
+      name: 'Sec47 4: trust proxy=2, farm isRealAdmin(), user/device-keyed limiters, env checks, report isDemo, finance bounds & 0 raw 500s',
       passed: true,
     });
   } catch (e: any) {
     results.push({
-      name: 'Sec47 4: trust proxy=2, farm isRealAdmin(), user/device-keyed limiters, and safe prod 500 errors',
+      name: 'Sec47 4: trust proxy=2, farm isRealAdmin(), user/device-keyed limiters, env checks, report isDemo, finance bounds & 0 raw 500s',
       passed: false,
       error: e.message,
     });

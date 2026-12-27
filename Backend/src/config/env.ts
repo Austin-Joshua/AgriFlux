@@ -81,7 +81,7 @@ const getEnv = (): EnvConfig => {
     ML_INTERNAL_API_KEY: process.env.ML_INTERNAL_API_KEY || '',
     ML_SERVICE_TIMEOUT_MS: Math.max(
       3000,
-      parseInt(process.env.ML_SERVICE_TIMEOUT_MS || '20000', 10) || 20000
+      parseInt(process.env.ML_SERVICE_TIMEOUT_MS || '55000', 10) || 55000
     ),
     COPERNICUS_STAC_URL: (
       process.env.COPERNICUS_STAC_URL || 'https://stac.opensearch.dataspace.copernicus.eu/v1'
@@ -144,6 +144,26 @@ export const validateProductionSecurity = (
       errors.push(
         'ML_INTERNAL_API_KEY must be set when ML_SERVICE_URL points to a remote host in production.'
       );
+    }
+
+    const rawAuditKey =
+      targetEnv?.AUDIT_SIGNING_KEY !== undefined
+        ? targetEnv.AUDIT_SIGNING_KEY
+        : process.env.AUDIT_SIGNING_KEY || current.AUDIT_SIGNING_KEY;
+    if (rawAuditKey && rawAuditKey.length < 32) {
+      errors.push(
+        'AUDIT_SIGNING_KEY is too short (< 32 characters) for production HMAC-SHA256 signing.'
+      );
+    }
+
+    const rawFrontendUrl =
+      targetEnv?.FRONTEND_URL !== undefined ? targetEnv.FRONTEND_URL : process.env.FRONTEND_URL;
+    if (
+      rawFrontendUrl &&
+      !rawFrontendUrl.startsWith('https://') &&
+      !rawFrontendUrl.includes('localhost')
+    ) {
+      errors.push('FRONTEND_URL must use https:// in production.');
     }
   }
 

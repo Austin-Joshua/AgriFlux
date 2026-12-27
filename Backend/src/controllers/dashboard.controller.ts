@@ -7,6 +7,7 @@ import {
   getOwnerDashboardOverview,
   syncOwnerSmartAlerts,
 } from '../services/dashboard-alerts.service';
+import { safeErr } from '../utils/errors';
 
 const ensureDB = (res: Response): boolean => {
   if (!isDBConnected && mongoose.connection.readyState !== 1) {
@@ -30,7 +31,7 @@ export const getDashboardOverview = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to load dashboard overview.',
-      error: err.message,
+      error: safeErr(err, 'Internal server error.', 'dashboard'),
     });
   }
 };
@@ -60,7 +61,7 @@ export const listAlerts = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to retrieve alerts.',
-      error: err.message,
+      error: safeErr(err, 'Internal server error.', 'dashboard'),
     });
   }
 };
@@ -82,7 +83,7 @@ export const syncAlerts = async (req: Request, res: Response) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to synchronize alerts.',
-      error: err.message,
+      error: safeErr(err, 'Internal server error.', 'dashboard'),
     });
   }
 };
@@ -105,7 +106,9 @@ export const markAlertRead = async (req: Request, res: Response) => {
     await alert.save();
     return res.status(200).json({ success: true, data: alert });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'dashboard') });
   }
 };
 
@@ -123,7 +126,9 @@ export const markAllAlertsRead = async (req: Request, res: Response) => {
       updatedCount: result.modifiedCount,
     });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'dashboard') });
   }
 };
 
@@ -147,6 +152,8 @@ export const dismissAlert = async (req: Request, res: Response) => {
     await alert.save();
     return res.status(200).json({ success: true, data: alert });
   } catch (err: any) {
-    return res.status(500).json({ success: false, message: err.message });
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(err, 'Internal server error.', 'dashboard') });
   }
 };

@@ -1,5 +1,8 @@
 name: AgriFlux CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [ main ]
@@ -40,8 +43,19 @@ jobs:
       - run: cd Backend && npm run build
       - run: cd Backend && npm test
 
+  ml-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r Backend/ml/requirements-inference-onnx.txt pytest httpx
+      - run: cd Backend/ml && pytest tests/test_predict_auth_ordering.py tests/test_fetch_model_release.py
+
   docker-build:
-    needs: [frontend-build, backend-build]
+    needs: [frontend-build, backend-build, ml-tests]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:

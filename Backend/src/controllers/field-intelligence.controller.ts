@@ -7,6 +7,7 @@ import {
   canUserAccessField,
   getAssignedFarmerIdsForAgronomist,
 } from '../services/iot-domain.service';
+import { safeErr } from '../utils/errors';
 
 /** A client-supplied field or device id must belong to the caller before its data is read. */
 const canReadRequestedScope = async (
@@ -58,7 +59,7 @@ export const getFieldContext = async (req: Request, res: Response) => {
     console.error('❌ [FIELD INTELLIGENCE CONTEXT ERROR]', error.message);
     return res.status(500).json({
       success: false,
-      message: error.message || 'Error fetching unified field context',
+      message: safeErr(error, 'Error fetching unified field context', 'field-intelligence'),
     });
   }
 };
@@ -228,7 +229,7 @@ export const getFieldTimeline = async (req: Request, res: Response) => {
   } catch (error: any) {
     return res.status(500).json({
       success: false,
-      message: error.message || 'Error fetching field timeline',
+      message: safeErr(error, 'Error fetching field timeline', 'field-intelligence'),
     });
   }
 };
@@ -305,7 +306,7 @@ export const getPendingReviews = async (req: Request, res: Response) => {
   } catch (error: any) {
     return res.status(500).json({
       success: false,
-      message: error.message || 'Error fetching pending reviews',
+      message: safeErr(error, 'Error fetching pending reviews', 'field-intelligence'),
     });
   }
 };
@@ -329,7 +330,7 @@ export const getHistory = async (req: Request, res: Response) => {
   } catch (error: any) {
     return res.status(500).json({
       success: false,
-      message: error.message || 'Error fetching recommendation history',
+      message: safeErr(error, 'Error fetching recommendation history', 'field-intelligence'),
     });
   }
 };
