@@ -84,10 +84,9 @@ const AIAssistantChat: React.FC = () => {
   useEffect(() => {
     if (!open) return;
     const token = getInMemoryToken();
-    if (!token) return;
     axios
       .get(`${API_URL}/assistant/status`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
         timeout: 4000,
       })
       .then((res) => setProviderState(res.data))
@@ -134,20 +133,6 @@ const AIAssistantChat: React.FC = () => {
     setLoading(true);
 
     const token = getInMemoryToken();
-    if (!token) {
-      setLoading(false);
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          text: 'Please sign in to access your field data and the AI assistant.',
-          status: 'error',
-          retryText: userMsg,
-        },
-      ]);
-      return;
-    }
-
     try {
       const res = await axios.post(
         `${API_URL}/assistant/chat`,
@@ -158,7 +143,7 @@ const AIAssistantChat: React.FC = () => {
           ...(selectedFieldId ? { fieldId: selectedFieldId } : {}),
         },
         {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
           timeout: 30000,
         }
       );

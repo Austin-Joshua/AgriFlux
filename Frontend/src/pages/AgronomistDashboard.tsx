@@ -187,10 +187,10 @@ const AgronomistDashboard: React.FC = () => {
   }, [token, t]);
 
   useEffect(() => {
-    if (token) {
+    if (user) {
       fetchReviews();
     }
-  }, [token, fetchReviews]);
+  }, [user, fetchReviews]);
 
   const handleReviewDecision = async (
     recommendationId: string,
@@ -222,7 +222,7 @@ const AgronomistDashboard: React.FC = () => {
   };
 
   const fetchConsultations = useCallback(async () => {
-    if (!token) {
+    if (!user) {
       setConsultations([]);
       return;
     }
@@ -230,7 +230,7 @@ const AgronomistDashboard: React.FC = () => {
     setConsultationsError(null);
     try {
       const res = await axios.get(`${API_URL}/consultations/all`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (res.data?.success && Array.isArray(res.data.data)) {
         setConsultations(res.data.data);
@@ -248,10 +248,10 @@ const AgronomistDashboard: React.FC = () => {
     } finally {
       setLoadingConsultations(false);
     }
-  }, [token, t]);
+  }, [user, token, t]);
 
   const handleUpdateStatus = async (id: string, newStatus: 'confirmed' | 'cancelled') => {
-    if (!token) {
+    if (!user) {
       toast.error(t('common.error', 'Please sign in again to update consultation status.'));
       return;
     }
@@ -259,7 +259,7 @@ const AgronomistDashboard: React.FC = () => {
       const res = await axios.patch(
         `${API_URL}/consultations/${id}/status`,
         { status: newStatus },
-        { headers: { Authorization: `Bearer ${token}` } }
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} }
       );
       if (!res.data?.success) {
         throw new Error(res.data?.message || 'Server did not confirm the status update.');
@@ -282,10 +282,10 @@ const AgronomistDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    if (token) {
+    if (user) {
       fetchConsultations();
     }
-  }, [token, fetchConsultations]);
+  }, [user, fetchConsultations]);
 
   const realSoilRows: SoilReportRow[] = reviews
     .filter((r) => typeof r.supportingObservations?.soilPh?.value === 'number')

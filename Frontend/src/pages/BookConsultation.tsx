@@ -55,13 +55,13 @@ const BookConsultation: React.FC = () => {
   const [myBookings, setMyBookings] = useState<BookingRow[]>([]);
 
   const loadData = React.useCallback(async () => {
-    if (!token) {
+    if (!user) {
       setLoadingExperts(false);
       return;
     }
     setLoadingExperts(true);
     setExpertsError(null);
-    const headers = { Authorization: `Bearer ${token}` };
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
     try {
       const [expRes, bookRes] = await Promise.allSettled([
         axios.get(`${API_URL}/consultations/experts`, { headers, timeout: 8000 }),
@@ -85,7 +85,7 @@ const BookConsultation: React.FC = () => {
     } finally {
       setLoadingExperts(false);
     }
-  }, [token, t]);
+  }, [user, token, t]);
 
   useEffect(() => {
     void loadData();
@@ -115,7 +115,7 @@ const BookConsultation: React.FC = () => {
           userId: user?.id,
         },
         {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
           timeout: 10000,
         }
       );

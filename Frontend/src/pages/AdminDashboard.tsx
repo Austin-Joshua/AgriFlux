@@ -150,7 +150,6 @@ const AdminDashboard: React.FC = () => {
   }, [fetchAll]);
 
   const handleRoleChange = async (userId: string, nextRole: 'farmer' | 'agronomist' | 'admin') => {
-    if (!token) return;
     setUpdatingUserId(userId);
     try {
       const res = await axios.patch(

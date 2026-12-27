@@ -101,6 +101,10 @@ export async function runProxyMlHardeningTests(): Promise<
     assert.ok(
       authCtx.includes("const hasSessionHint = Boolean(localStorage.getItem('agriflux-user'))")
     );
+    assert.ok(
+      authCtx.includes('isAuthenticated: !!user,'),
+      'isAuthenticated must rely on server-verified user so httpOnly cookie reloads stay signed in'
+    );
 
     results.push({
       name: 'ProxyML 3: Same-origin Vercel /api proxy, SameSite=Lax cookie, and silent anonymous /auth/me guard',

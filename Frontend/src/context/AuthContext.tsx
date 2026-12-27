@@ -218,7 +218,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // ── Onboarding Completion (Persisted via PATCH /auth/profile) ─────────────
   const completeOnboarding = async (farmName: string, location: string) => {
-    if (!user || !token) {
+    if (!user) {
       throw new Error('Authentication session missing. Please sign in again.');
     }
     setIsLoading(true);
@@ -226,7 +226,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const response = await axios.patch(
         `${API_URL}/auth/profile`,
         { farmName: farmName.trim(), location: location.trim() },
-        { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 }
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          timeout: 15000,
+        }
       );
       if (!response.data?.success || !response.data?.user) {
         throw new Error(response.data?.message || 'Could not save farm details. Please try again.');
@@ -313,7 +316,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         completeOnboarding,
         updateUserLocal,
         isLoading,
-        isAuthenticated: !!user && !!token,
+        isAuthenticated: !!user,
         requiresOnboarding,
       }}
     >

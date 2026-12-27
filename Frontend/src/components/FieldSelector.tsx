@@ -80,11 +80,7 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
     let active = true;
     const load = async () => {
       const token = getInMemoryToken();
-      if (!token) {
-        if (active) setLoading(false);
-        return;
-      }
-      const cacheKey = token.slice(-24);
+      const cacheKey = token ? token.slice(-24) : 'cookie-session';
       const cached = fieldCacheByToken.get(cacheKey);
       if (cached && cached.expiresAt > Date.now()) {
         if (active) {
@@ -95,7 +91,7 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
         }
         return;
       }
-      const headers = { Authorization: `Bearer ${token}` };
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
       try {
         let pending = inflightFieldLoadByToken.get(cacheKey);
         if (!pending) {

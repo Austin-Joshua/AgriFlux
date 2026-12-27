@@ -61,15 +61,9 @@ const CropHealthMonitoring: React.FC = () => {
     setLoading(true);
     setError(null);
     const token = getInMemoryToken();
-    if (!token) {
-      setRecords([]);
-      setError('Please sign in to view satellite NDVI observations for your fields.');
-      setLoading(false);
-      return;
-    }
     try {
       const res = await axios.get(`${API_URL}/environmental/satellite/ndvi`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
         timeout: 8000,
       });
       setRecords(Array.isArray(res.data?.data) ? res.data.data : []);
@@ -98,10 +92,6 @@ const CropHealthMonitoring: React.FC = () => {
       return;
     }
     const token = getInMemoryToken();
-    if (!token) {
-      setStacError('Please sign in to search Copernicus STAC scenes for your field.');
-      return;
-    }
     setStacLoading(true);
     setStacError(null);
     setStacScenes([]);
@@ -118,7 +108,7 @@ const CropHealthMonitoring: React.FC = () => {
           maxCloudCover: maxCloud,
           limit: 10,
         },
-        { headers: { Authorization: `Bearer ${token}` }, timeout: 20000 }
+        { headers: token ? { Authorization: `Bearer ${token}` } : {}, timeout: 20000 }
       );
       setStacScenes(Array.isArray(res.data?.scenes) ? res.data.scenes : []);
       setAssetStatus(res.data?.assetDownloadStatus || null);
@@ -136,10 +126,6 @@ const CropHealthMonitoring: React.FC = () => {
       return;
     }
     const token = getInMemoryToken();
-    if (!token) {
-      setStacError('Please sign in to process satellite NDVI.');
-      return;
-    }
     setProcessingNdvi(true);
     setStacError(null);
     setNdviNotice(null);
@@ -154,7 +140,7 @@ const CropHealthMonitoring: React.FC = () => {
           toDate: end.toISOString().slice(0, 10),
           maxCloudCoverage: maxCloud,
         },
-        { headers: { Authorization: `Bearer ${token}` }, timeout: 45000 }
+        { headers: token ? { Authorization: `Bearer ${token}` } : {}, timeout: 45000 }
       );
       if (res.data?.persistedCount > 0) {
         setNdviNotice(`Processed and saved ${res.data.persistedCount} Sentinel-2 NDVI observation(s).`);

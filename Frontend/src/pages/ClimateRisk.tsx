@@ -74,7 +74,7 @@ const ClimateRisk: React.FC = () => {
       setWeather(wRes.data);
 
       const token = getInMemoryToken();
-      if (token && wRes.data?.current) {
+      if (wRes.data?.current) {
         const totalRain7d = (wRes.data.dailyForecast || []).reduce(
           (acc: number, d: LiveForecastDay) => acc + (d.precipitationMm || 0),
           0
@@ -87,7 +87,7 @@ const ClimateRisk: React.FC = () => {
             rainfall: totalRain7d,
             windSpeed: wRes.data.current.windSpeedKmh,
           },
-          { headers: { Authorization: `Bearer ${token}` }, timeout: 8000 }
+          { headers: token ? { Authorization: `Bearer ${token}` } : {}, timeout: 8000 }
         );
         setRisk(rRes.data);
       } else {
