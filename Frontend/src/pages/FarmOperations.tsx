@@ -386,8 +386,8 @@ const FarmOperations: React.FC = () => {
             )}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <FieldSelector onChange={setSelectedCtx} />
+        <div className="flex flex-nowrap items-center gap-2 w-full lg:w-auto shrink-0">
+          <FieldSelector onChange={setSelectedCtx} className="flex-1 min-w-0" />
           <button
             type="button"
             disabled={loading}
