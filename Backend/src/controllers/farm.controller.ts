@@ -261,7 +261,13 @@ export const createFarm = async (req: Request, res: Response) => {
     return res.status(201).json({ success: true, data: farm });
   } catch (err: any) {
     const code = err.code === 11000 ? 409 : 400;
-    return res.status(code).json({ success: false, message: err.message });
+    return res.status(code).json({
+      success: false,
+      message:
+        code === 409
+          ? 'A record with those unique details already exists.'
+          : safeErr(err, 'Invalid request data.', 'farm'),
+    });
   }
 };
 
@@ -370,7 +376,13 @@ export const createField = async (req: Request, res: Response) => {
     return res.status(201).json({ success: true, data: field });
   } catch (err: any) {
     const code = err.code === 11000 ? 409 : 400;
-    return res.status(code).json({ success: false, message: err.message });
+    return res.status(code).json({
+      success: false,
+      message:
+        code === 409
+          ? 'A record with those unique details already exists.'
+          : safeErr(err, 'Invalid request data.', 'farm'),
+    });
   }
 };
 
@@ -421,7 +433,13 @@ export const updateFarm = async (req: Request, res: Response) => {
     return res.json({ success: true, data: farm });
   } catch (err: any) {
     const code = err.code === 11000 ? 409 : 400;
-    return res.status(code).json({ success: false, message: err.message });
+    return res.status(code).json({
+      success: false,
+      message:
+        code === 409
+          ? 'A record with those unique details already exists.'
+          : safeErr(err, 'Invalid request data.', 'farm'),
+    });
   }
 };
 
@@ -440,7 +458,16 @@ export const updateField = async (req: Request, res: Response) => {
     }
     const { name, areaHectares, boundary, cropType, cropStage, season, metadata } = req.body || {};
     if (name !== undefined) field.name = String(name).trim();
-    if (areaHectares !== undefined) field.areaHectares = Number(areaHectares);
+    if (areaHectares !== undefined) {
+      const parsedArea = Number(areaHectares);
+      if (!Number.isFinite(parsedArea) || parsedArea < 0.01) {
+        return res.status(400).json({
+          success: false,
+          message: 'areaHectares must be a valid number of at least 0.01.',
+        });
+      }
+      field.areaHectares = parsedArea;
+    }
     if (cropType !== undefined) field.cropType = String(cropType).trim();
     if (cropStage !== undefined) field.cropStage = String(cropStage).trim();
     if (season !== undefined) field.season = String(season).trim();
@@ -467,7 +494,13 @@ export const updateField = async (req: Request, res: Response) => {
     return res.json({ success: true, data: field });
   } catch (err: any) {
     const code = err.code === 11000 ? 409 : 400;
-    return res.status(code).json({ success: false, message: err.message });
+    return res.status(code).json({
+      success: false,
+      message:
+        code === 409
+          ? 'A record with those unique details already exists.'
+          : safeErr(err, 'Invalid request data.', 'farm'),
+    });
   }
 };
 
@@ -668,7 +701,13 @@ export const registerDevice = async (req: Request, res: Response) => {
     });
   } catch (err: any) {
     const code = err.code === 11000 ? 409 : 400;
-    return res.status(code).json({ success: false, message: err.message });
+    return res.status(code).json({
+      success: false,
+      message:
+        code === 409
+          ? 'A record with those unique details already exists.'
+          : safeErr(err, 'Invalid request data.', 'farm'),
+    });
   }
 };
 

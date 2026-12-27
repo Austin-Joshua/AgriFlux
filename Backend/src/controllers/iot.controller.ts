@@ -1159,8 +1159,23 @@ export const getPendingCommand = async (req: Request, res: Response) => {
  */
 export const getActuatorState = async (req: Request, res: Response) => {
   try {
-    const fieldId = req.query?.fieldId ? String(req.query.fieldId) : undefined;
-    const deviceId = req.query?.deviceId ? String(req.query.deviceId) : undefined;
+    if (
+      (req.query?.fieldId !== undefined && typeof req.query.fieldId !== 'string') ||
+      (req.query?.deviceId !== undefined && typeof req.query.deviceId !== 'string')
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid query parameters: fieldId and deviceId must be strings.',
+      });
+    }
+    const fieldId =
+      typeof req.query?.fieldId === 'string' && req.query.fieldId.trim()
+        ? req.query.fieldId.trim()
+        : undefined;
+    const deviceId =
+      typeof req.query?.deviceId === 'string' && req.query.deviceId.trim()
+        ? req.query.deviceId.trim()
+        : undefined;
     const authCheck = await authorizeIoTRead((req as any).user, fieldId, deviceId);
     if (!authCheck.ok) {
       return res.status(authCheck.statusCode).json({ success: false, message: authCheck.message });
@@ -1172,14 +1187,15 @@ export const getActuatorState = async (req: Request, res: Response) => {
       ActuatorCommandModel.db?.readyState === 1;
     if (dbReady && (fieldId || deviceId)) {
       const cmdFilter: Record<string, any> = {};
-      if (fieldId) cmdFilter.fieldId = fieldId;
-      if (deviceId) cmdFilter.deviceId = deviceId;
+      if (fieldId) cmdFilter.fieldId = { $eq: fieldId };
+      if (deviceId) cmdFilter.deviceId = { $eq: deviceId };
       const latestCmd: any = await ActuatorCommandModel.findOne(cmdFilter)
         .sort({ issuedAt: -1 })
         .lean();
       const readingFilter: Record<string, any> = {};
-      if (fieldId) readingFilter.$or = [{ fieldId }, { deviceId: fieldId }];
-      else if (deviceId) readingFilter.deviceId = deviceId;
+      if (fieldId)
+        readingFilter.$or = [{ fieldId: { $eq: fieldId } }, { deviceId: { $eq: fieldId } }];
+      else if (deviceId) readingFilter.deviceId = { $eq: deviceId };
       const latestRec: any = await IoTReading.findOne(readingFilter).sort({ createdAt: -1 }).lean();
       const lastSeenAt = latestRec
         ? new Date(latestRec.createdAt || latestRec.rawTimestamp).toISOString()
