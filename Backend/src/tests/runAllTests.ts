@@ -51,6 +51,7 @@ import { runPhase4UsabilityTests } from './phase4-usability.test';
 import { runAuditSecurityFixesTests } from './audit-security-fixes.test';
 import { runFullAuditHardeningTests } from './full-audit-hardening.test';
 import { runFinalAuditHardeningTests } from './final-audit-hardening.test';
+import { runProxyMlHardeningTests } from './proxy-ml-hardening.test';
 
 async function main() {
   console.log('================================================================');
@@ -235,6 +236,10 @@ async function main() {
     {
       name: 'Suite 45: Final Audit Hardening — CSRF Origin Guard, Reset Lockout, Unified Simulator & CSP Cleanliness',
       runner: runFinalAuditHardeningTests,
+    },
+    {
+      name: 'Suite 46: Proxy & ML Hardening — Same-Origin Vercel /api Proxy, SameSite=Lax, 55s ML Timeout, Rate Limits & Magic Bytes',
+      runner: runProxyMlHardeningTests,
     },
   ];
 

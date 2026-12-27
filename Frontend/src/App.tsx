@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
 import { ToastContainer } from 'react-toastify';
@@ -49,11 +49,52 @@ const BookConsultation = lazy(() => import('./pages/BookConsultation'));
 const Schedules = lazy(() => import('./pages/Schedules'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
-// Helper: Wrap protected lazy routes
+// Idle-time chunk prefetcher so navigating between pages feels instant (zero 1s spinner flash).
+const prefetchCoreRoutes = () => {
+  const loaders = [
+    () => import('./pages/Dashboard'),
+    () => import('./pages/FarmManagement'),
+    () => import('./pages/FarmOperations'),
+    () => import('./pages/Finance'),
+    () => import('./pages/IrrigationIntelligence'),
+    () => import('./pages/SoilAdvisor'),
+    () => import('./pages/CropHealthMonitoring'),
+    () => import('./pages/DiseaseDiagnosis'),
+    () => import('./pages/LiveMarket'),
+    () => import('./pages/PredictiveIntelligence'),
+    () => import('./pages/Reports'),
+    () => import('./pages/KnowledgeCentre'),
+    () => import('./pages/GovernmentSubsidies'),
+    () => import('./pages/EquipmentRental'),
+    () => import('./pages/BookConsultation'),
+    () => import('./pages/Schedules'),
+    () => import('./pages/Settings'),
+    () => import('./pages/AgronomistDashboard'),
+    () => import('./pages/AdminDashboard'),
+  ];
+  loaders.forEach((load, i) => {
+    setTimeout(() => {
+      void load().catch(() => {});
+    }, i * 120);
+  });
+};
+
+const RoutePrefetcher: React.FC = () => {
+  const { isAuthenticated } = useAuth();
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const timer = setTimeout(prefetchCoreRoutes, 400);
+    return () => clearTimeout(timer);
+  }, [isAuthenticated]);
+  return null;
+};
+
+// Helper: Wrap protected lazy routes (minimal fallback so prefetched switches show no flash)
 const P = () => (
   <ProtectedRoute>
     <Layout>
-      <Suspense fallback={<PageLoader />}>
+      <RoutePrefetcher />
+      <Suspense fallback={<div className="min-h-[120px]" aria-busy="true" />}>
         <Outlet />
       </Suspense>
     </Layout>

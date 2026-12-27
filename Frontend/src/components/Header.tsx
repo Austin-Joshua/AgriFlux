@@ -405,8 +405,8 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
               )}
             </div>
 
-            {/* Language Selector */}
-            <div ref={langRef} className="relative flex-shrink-0">
+            {/* Language Selector (hidden on mobile — managed in Settings) */}
+            <div ref={langRef} className="relative hidden md:block flex-shrink-0">
               <button
                 id="language-selector"
                 type="button"
@@ -461,12 +461,12 @@ const Header: React.FC<HeaderProps> = ({ onMenuClick }) => {
               )}
             </div>
 
-            {/* Theme Toggle */}
+            {/* Theme Toggle (hidden on mobile — managed in Settings) */}
             <button
               id="theme-toggle"
               type="button"
               onClick={toggleTheme}
-              className="af-control-btn h-9 w-9 rounded-full flex items-center justify-center flex-shrink-0"
+              className="af-control-btn h-9 w-9 rounded-full hidden md:flex items-center justify-center flex-shrink-0"
               aria-label={t('header.toggleTheme', 'Toggle theme')}
               title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
             >

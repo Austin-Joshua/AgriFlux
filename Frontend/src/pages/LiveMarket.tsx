@@ -580,36 +580,36 @@ const LiveMarket: React.FC = () => {
         </div>
       </div>
 
-      {/* B. Compact KPI Row (4 jewel-accented cards) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="af-jewel-blue p-5 space-y-1.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="af-jewel-title">{t('liveMarketPage.kpiCommodities', 'Commodities Tracked')}</span>
-            <Store size={17} className="text-[#e9c66e]" />
+      {/* B. Compact KPI Row (2x2 on mobile) */}
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="af-jewel-blue p-3 sm:p-5 space-y-1 sm:space-y-1.5 min-w-0">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs gap-1">
+            <span className="af-jewel-title truncate">{t('liveMarketPage.kpiCommodities', 'Commodities Tracked')}</span>
+            <Store size={15} className="text-[#e9c66e] shrink-0" />
           </div>
-          <p className="af-jewel-value text-3xl af-mono leading-none">
+          <p className="af-jewel-value text-xl sm:text-3xl af-mono leading-none">
             {filteredRecords.length > 0 ? uniqueCommodities : '—'}
           </p>
           <p className="af-jewel-desc text-[11px]">{t('liveMarketPage.kpiRecords', 'Across {{count}} verified record(s)', { count: filteredRecords.length })}</p>
         </div>
 
-        <div className="af-jewel-forest p-5 space-y-1.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="af-jewel-title">{t('liveMarketPage.kpiMarkets', 'Markets Covered')}</span>
-            <Database size={17} className="text-[#e9c66e]" />
+        <div className="af-jewel-forest p-3 sm:p-5 space-y-1 sm:space-y-1.5 min-w-0">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs gap-1">
+            <span className="af-jewel-title truncate">{t('liveMarketPage.kpiMarkets', 'Markets Covered')}</span>
+            <Database size={15} className="text-[#e9c66e] shrink-0" />
           </div>
-          <p className="af-jewel-value text-3xl af-mono leading-none">
+          <p className="af-jewel-value text-xl sm:text-3xl af-mono leading-none">
             {filteredRecords.length > 0 ? uniqueMarkets : '—'}
           </p>
           <p className="af-jewel-desc text-[11px]">{t('liveMarketPage.kpiStates', '{{count}} state(s) in current view', { count: options.states.length })}</p>
         </div>
 
-        <div className="af-jewel-plum p-5 space-y-1.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="af-jewel-title">{t('liveMarketPage.kpiModal', 'Latest Modal Price')}</span>
-            <TrendingUp size={17} className="text-[#e9c66e]" />
+        <div className="af-jewel-plum p-3 sm:p-5 space-y-1 sm:space-y-1.5 min-w-0">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs gap-1">
+            <span className="af-jewel-title truncate">{t('liveMarketPage.kpiModal', 'Latest Modal Price')}</span>
+            <TrendingUp size={15} className="text-[#e9c66e] shrink-0" />
           </div>
-          <p className="af-jewel-value text-3xl af-mono leading-none">
+          <p className="af-jewel-value text-xl sm:text-3xl af-mono leading-none truncate">
             {latestModalLead ? formatInr(latestModalLead.modalPrice) : '—'}
           </p>
           <p className="af-jewel-desc text-[11px] truncate">
@@ -619,12 +619,12 @@ const LiveMarket: React.FC = () => {
           </p>
         </div>
 
-        <div className="af-jewel-burgundy p-5 space-y-1.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="af-jewel-title">{t('liveMarketPage.kpiArrival', 'Arrival Quantity')}</span>
-            <Package size={17} className="text-[#e9c66e]" />
+        <div className="af-jewel-burgundy p-3 sm:p-5 space-y-1 sm:space-y-1.5 min-w-0">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs gap-1">
+            <span className="af-jewel-title truncate">{t('liveMarketPage.kpiArrival', 'Arrival Quantity')}</span>
+            <Package size={15} className="text-[#e9c66e] shrink-0" />
           </div>
-          <p className="af-jewel-value text-3xl af-mono leading-none">
+          <p className="af-jewel-value text-xl sm:text-3xl af-mono leading-none truncate">
             {totalArrivalQty !== null ? totalArrivalQty.toLocaleString('en-IN') : 'N/A'}
           </p>
           <p className="text-[11px] text-[var(--af-text-muted)]">

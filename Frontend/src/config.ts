@@ -1,6 +1,6 @@
-export const API_URL =
-  import.meta.env.VITE_API_URL ||
-  (typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-    ? '/api'
-    : 'https://agriflux-backend.onrender.com/api');
+// On Vercel deployments, always route /api through the same-origin proxy rewrite in vercel.json
+// so the httpOnly auth cookie is first-party (SameSite=Lax) in Safari, Firefox, Brave, and Chrome.
+const isVercelHost =
+  typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app');
+
+export const API_URL = isVercelHost ? '/api' : import.meta.env.VITE_API_URL || '/api';

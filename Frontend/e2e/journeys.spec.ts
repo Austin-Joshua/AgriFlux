@@ -114,6 +114,10 @@ test('Farmer demo journey across all farmer routes', async ({ page }) => {
   await page.click('#login-try-demo');
   await page.waitForURL(/\/dashboard/, { timeout: 30_000 });
   await expect(page.locator('#demo-mode-banner')).toBeVisible();
+  // Verify first-party httpOnly cookie preserves session across full page reload (no localStorage JWT)
+  await page.reload();
+  await page.waitForURL(/\/dashboard/, { timeout: 30_000 });
+  await expect(page.locator('#demo-mode-banner')).toBeVisible();
 
   for (const route of FARMER_ROUTES) {
     await page.goto(route);

@@ -69,11 +69,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // ── Session Expiry Unused Helper Removed (server verifies httpOnly cookie) ─
 
-  // Restore session via httpOnly cookie (/auth/me); purge any legacy localStorage JWT.
+  // Restore session via httpOnly cookie (/auth/me) only if a prior session marker exists,
+  // preventing anonymous visitors from seeing a noisy 401 console error on /login.
   useEffect(() => {
     let active = true;
     localStorage.removeItem('agriflux-token');
     sessionStorage.removeItem('agriflux-token');
+
+    const hasSessionHint = Boolean(localStorage.getItem('agriflux-user'));
+    if (!hasSessionHint) {
+      setUser(null);
+      setToken(null);
+      setInMemoryToken(null);
+      setIsLoading(false);
+      return () => {
+        active = false;
+      };
+    }
 
     const restoreSession = async () => {
       try {

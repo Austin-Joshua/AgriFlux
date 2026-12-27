@@ -22,6 +22,10 @@ export async function runMilestone5DiseaseHardeningTests(): Promise<
 > {
   const results: { name: string; passed: boolean; error?: string }[] = [];
 
+  const validJpegBase64 = Buffer.from([
+    0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01,
+  ]).toString('base64');
+
   const createMockRes = () => {
     const res: any = {
       statusCode: 200,
@@ -118,7 +122,7 @@ export async function runMilestone5DiseaseHardeningTests(): Promise<
     const req: any = {
       user: { id: 'farmer-a', role: 'farmer' },
       body: {
-        imageBase64: Buffer.from('fakeimg').toString('base64'),
+        imageBase64: validJpegBase64,
         mimeType: 'image/jpeg',
         fieldId: 'field-of-farmer-b',
       },
@@ -166,7 +170,7 @@ export async function runMilestone5DiseaseHardeningTests(): Promise<
     const req: any = {
       user: { id: 'farmer-a', role: 'farmer' },
       body: {
-        imageBase64: Buffer.from('fakeimg').toString('base64'),
+        imageBase64: validJpegBase64,
         mimeType: 'image/jpeg',
         fieldId: 'field-a',
       },
@@ -216,7 +220,7 @@ export async function runMilestone5DiseaseHardeningTests(): Promise<
     const req: any = {
       user: { id: 'farmer-a', role: 'farmer' },
       body: {
-        imageBase64: Buffer.from('fakeimg').toString('base64'),
+        imageBase64: validJpegBase64,
         mimeType: 'image/jpeg',
       },
     };
@@ -260,7 +264,7 @@ export async function runMilestone5DiseaseHardeningTests(): Promise<
     const req: any = {
       user: { id: 'farmer-a', role: 'farmer' },
       body: {
-        imageBase64: Buffer.from('fakeimg').toString('base64'),
+        imageBase64: validJpegBase64,
         mimeType: 'image/jpeg',
       },
     };

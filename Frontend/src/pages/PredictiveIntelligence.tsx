@@ -410,8 +410,8 @@ const PredictiveIntelligence: React.FC = () => {
         ) : (
           data && (
             <div className="space-y-4">
-              {/* B. 4 Real-Data Dark Jewel-Tone KPI Cards (Farmer-friendly vs Admin technical) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+              {/* B. 4 Real-Data Dark Jewel-Tone KPI Cards (2x2 on mobile) */}
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
                 {isAdmin ? (
                   <>
                     <div className="af-jewel-blue p-4 space-y-1.5">

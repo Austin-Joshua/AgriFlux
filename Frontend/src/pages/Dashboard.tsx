@@ -640,7 +640,7 @@ const Dashboard: React.FC = () => {
       )}
 
       {/* Exactly 4 Featured Dark Jewel-Tone KPI Cards (Real Authenticated Data Only) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
         {kpis.map((k) => {
           const Icon = k.icon;
           return (
@@ -649,14 +649,14 @@ const Dashboard: React.FC = () => {
               id={k.id}
               type="button"
               onClick={() => navigate(k.route)}
-              className={`${k.jewel} px-4 py-4 text-left flex flex-col justify-between gap-2.5 group`}
+              className={`${k.jewel} p-3 sm:px-4 sm:py-4 text-left flex flex-col justify-between gap-1.5 sm:gap-2.5 group min-w-0`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="w-8 h-8 rounded-xl bg-white/10 border border-[#e9c66e]/30 flex items-center justify-center shrink-0 text-[#e9c66e]">
                     <Icon size={16} />
                   </span>
-                  <span className="af-jewel-title text-xs leading-snug">{k.title}</span>
+                  <span className="af-jewel-title text-[11px] sm:text-xs leading-tight line-clamp-2">{k.title}</span>
                 </div>
                 <ArrowRight
                   size={14}
@@ -665,7 +665,7 @@ const Dashboard: React.FC = () => {
               </div>
 
               <div className="flex items-baseline gap-2">
-                <span className="af-jewel-value af-mono text-[26px] leading-none">{k.value}</span>
+                <span className="af-jewel-value af-mono text-xl sm:text-[26px] leading-none truncate">{k.value}</span>
                 <span className="text-[11px] font-medium text-[#cdd3df]">{k.unit}</span>
               </div>
 
@@ -673,7 +673,7 @@ const Dashboard: React.FC = () => {
                 {k.description}
               </p>
 
-              <p className="af-jewel-meta af-mono text-[10px] pt-2 border-t truncate">
+              <p className="af-jewel-meta af-mono text-[10px] pt-2 border-t truncate hidden sm:block">
                 {k.context}
               </p>
             </button>

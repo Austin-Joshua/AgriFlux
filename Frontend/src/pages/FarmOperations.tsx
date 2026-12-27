@@ -469,21 +469,27 @@ const FarmOperations: React.FC = () => {
         <>
           {tab === 'overview' && (
             <div className="space-y-4">
-              {/* Strictly 4 Dark Jewel-Tone KPI Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+              {/* Strictly 4 Dark Jewel-Tone KPI Cards (2x2 on mobile) */}
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
                 {kpis.map((k) => {
                   const Icon = k.icon;
                   return (
                     <div
                       key={k.id}
-                      className={`${k.jewel} p-4 flex flex-col justify-between gap-2`}
+                      className={`${k.jewel} p-3 sm:p-4 flex flex-col justify-between gap-1.5 sm:gap-2 min-w-0`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="af-jewel-title text-xs">{k.label}</span>
-                        <Icon size={16} className="text-[#e9c66e] opacity-90 shrink-0" />
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="af-jewel-title text-[11px] sm:text-xs truncate">
+                          {k.label}
+                        </span>
+                        <Icon size={15} className="text-[#e9c66e] opacity-90 shrink-0" />
                       </div>
-                      <p className="af-jewel-value af-mono text-2xl leading-none">{k.value}</p>
-                      <p className="af-jewel-desc text-[11.5px] leading-snug">{k.note}</p>
+                      <p className="af-jewel-value af-mono text-xl sm:text-2xl leading-none">
+                        {k.value}
+                      </p>
+                      <p className="af-jewel-desc text-[10.5px] sm:text-[11.5px] leading-snug line-clamp-2">
+                        {k.note}
+                      </p>
                     </div>
                   );
                 })}

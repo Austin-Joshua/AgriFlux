@@ -181,11 +181,16 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
   if (allOptions.length === 0) {
     return (
       <div
-        className={`flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800/50 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 ${className}`}
+        className={`flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-1.5 sm:gap-3 text-center sm:text-left text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-800/50 px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 w-full ${className}`}
       >
-        <MapPin size={14} className="text-primary-500 shrink-0" />
-        <span>{t('fieldSelector.empty', 'No fields registered yet.')}</span>
-        <Link to="/farms" className="text-primary-600 font-bold hover:underline">
+        <div className="flex items-center justify-center gap-1.5 min-w-0">
+          <MapPin size={14} className="text-primary-500 shrink-0" />
+          <span className="leading-snug">{t('fieldSelector.empty', 'No fields registered yet.')}</span>
+        </div>
+        <Link
+          to="/farms"
+          className="text-primary-600 dark:text-emerald-400 font-bold hover:underline whitespace-nowrap shrink-0 leading-snug"
+        >
           {t('fieldSelector.addCta', 'Add Farm & Field')}
         </Link>
       </div>
