@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import Device from '../../../Database/Models/Device';
 import Field from '../../../Database/Models/Field';
 import Consultation from '../../../Database/Models/Consultation';
+import User from '../../../Database/Models/User';
 import IoTReading from '../../../Database/Models/IoTReading';
 import IoTAggregate, { AggregateGranularity } from '../../../Database/Models/IoTAggregate';
 import { isDBConnected } from '../config/db';
@@ -100,6 +101,20 @@ export async function verifyDeviceCredential(
 }
 
 /**
+ * Every identifier a consultation may use for this expert. Login tokens carry the Mongo _id,
+ * while the expert directory (and therefore bookings) uses the public `id`.
+ */
+export async function getExpertKeys(user: { id?: string; email?: string }): Promise<string[]> {
+  const keys = [String(user.id || ''), user.email || ''];
+  if (user.id && mongoose.isValidObjectId(user.id)) {
+    const account: any = await User.findById(user.id).select('id email').lean();
+    if (account?.id) keys.push(String(account.id));
+    if (account?.email) keys.push(String(account.email));
+  }
+  return Array.from(new Set(keys.filter(Boolean)));
+}
+
+/**
  * Checks whether an authenticated user may access a given field room or record.
  */
 export async function canUserAccessField(
@@ -134,7 +149,7 @@ export async function canUserAccessField(
   }
 
   if (user.role === 'agronomist') {
-    const expertKeys = [String(user.id), user.email].filter((k): k is string => Boolean(k));
+    const expertKeys = await getExpertKeys(user);
     const assigned = await Consultation.findOne({
       userId: { $in: [ownerStr, (field as any).ownerId] },
       expertId: { $in: expertKeys },

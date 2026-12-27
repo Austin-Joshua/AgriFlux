@@ -86,6 +86,8 @@ export interface ActuatorCommand {
     durationSeconds?: number;
   };
   failureReason?: string;
+  fieldId?: string;
+  userId?: string;
 }
 
 let activeActuatorCommand: ActuatorCommand | null = null;
@@ -132,6 +134,8 @@ export const issueActuatorCommand = async (
 
   const dbReady =
     isDBConnected || mongoose.connection.readyState === 1 || Device.db?.readyState === 1;
+  // True once we have verified the target is physical hardware (not a simulator).
+  let targetsPhysicalDevice = false;
   const rawDeviceId = input.deviceId ? String(input.deviceId).trim() : '';
   const rawFieldId = input.fieldId ? String(input.fieldId).trim() : '';
 
@@ -207,6 +211,8 @@ export const issueActuatorCommand = async (
         },
       };
     }
+
+    targetsPhysicalDevice = deviceDoc.isSimulated !== true;
   }
 
   const targetPumpStatus = Boolean(input.pumpStatus);
@@ -225,6 +231,8 @@ export const issueActuatorCommand = async (
         const filter: any = {};
         if (targetFieldId) filter.$or = [{ fieldId: targetFieldId }, { deviceId: targetFieldId }];
         else filter.deviceId = targetDeviceId;
+        // Simulated readings must never unlock a physical pump.
+        if (targetsPhysicalDevice) filter.isSimulated = { $ne: true };
         relevantReading = await IoTReading.findOne(filter).sort({ createdAt: -1 });
       } catch {
         relevantReading = null;
@@ -233,10 +241,15 @@ export const issueActuatorCommand = async (
     if (!relevantReading) {
       relevantReading = inMemoryHistory.find(
         (r: any) =>
-          (targetFieldId && (r.fieldId === targetFieldId || r.deviceId === targetFieldId)) ||
-          (targetDeviceId && r.deviceId === targetDeviceId)
+          !(targetsPhysicalDevice && r.isSimulated) &&
+          ((targetFieldId && (r.fieldId === targetFieldId || r.deviceId === targetFieldId)) ||
+            (targetDeviceId && r.deviceId === targetDeviceId))
       );
-      if (!relevantReading && (!targetFieldId || targetFieldId === 'field-01')) {
+      if (
+        !relevantReading &&
+        !targetsPhysicalDevice &&
+        (!targetFieldId || targetFieldId === 'field-01')
+      ) {
         relevantReading = latestIoTData;
       }
     }
@@ -290,6 +303,8 @@ export const issueActuatorCommand = async (
     issuedAt,
     issuedBy,
     status: 'accepted',
+    fieldId: targetFieldId,
+    userId: input.user?.id,
   };
 
   activeActuatorCommand = command;
@@ -379,7 +394,8 @@ export const issueActuatorCommand = async (
 const emitScopedTelemetry = (event: string, payload: Record<string, any>) => {
   const io = getIO();
   if (!io) return;
-  let emitter = io.to('role:admin').to('role:agronomist');
+  // Agronomists only receive data through field rooms they joined after a consultation check.
+  let emitter = io.to('role:admin');
   if (payload.deviceId) emitter = emitter.to(`device:${payload.deviceId}`);
   if (payload.fieldId) emitter = emitter.to(`field:${payload.fieldId}`);
   if (payload.userId) emitter = emitter.to(`user:${payload.userId}`);
@@ -447,33 +463,81 @@ export const postIoTData = async (req: Request, res: Response) => {
       });
     }
 
-    const targetDeviceId = String(deviceId || (req as any).device?.deviceId || 'esp32-node-01');
-    let targetFieldId = fieldId ? String(fieldId).trim() : undefined;
-    let targetFarmId = farmId ? String(farmId).trim() : undefined;
+    // A device credential is authoritative: the payload cannot speak for another node or parcel.
     const authDevice = (req as any).device;
-    let deviceOwnerId: string | undefined;
+    const authUser = (req as any).user;
+    if (authDevice && deviceId && String(deviceId) !== String(authDevice.deviceId)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: device credential does not match the payload deviceId.',
+      });
+    }
 
-    // Resolve linked field/farm/owner from authenticated device or Device collection when omitted
-    if (authDevice && String(authDevice.deviceId) === targetDeviceId) {
-      if (!targetFieldId && authDevice.fieldId) targetFieldId = String(authDevice.fieldId);
-      if (!targetFarmId && authDevice.farmId) targetFarmId = String(authDevice.farmId);
+    const targetDeviceId = String(authDevice?.deviceId || deviceId || 'esp32-node-01');
+    let targetFieldId = !authDevice && fieldId ? String(fieldId).trim() : undefined;
+    let targetFarmId = !authDevice && farmId ? String(farmId).trim() : undefined;
+    let deviceOwnerId: string | undefined;
+    let targetSimulated = Boolean(isSimulated);
+    const dbReady =
+      isDBConnected || mongoose.connection.readyState === 1 || Device.db?.readyState === 1;
+
+    if (authDevice) {
+      if (authDevice.fieldId) targetFieldId = String(authDevice.fieldId);
+      if (authDevice.farmId) targetFarmId = String(authDevice.farmId);
       if (authDevice.ownerId) deviceOwnerId = String(authDevice.ownerId);
     }
+
+    // Identity binding: reject cross-user spoofing before touching the device registry
     if (
-      (!targetFieldId || !targetFarmId) &&
-      (isDBConnected || mongoose.connection.readyState === 1 || Device.db?.readyState === 1)
+      authUser?.role === 'farmer' &&
+      !authDevice &&
+      userId &&
+      String(userId) !== String(authUser.id)
     ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: Cannot submit IoT telemetry for an unauthorized user ID.',
+      });
+    }
+
+    // Hand-posted readings (dashboard login, no device credential) are only for your own
+    // simulators. Otherwise any account could fake "fresh" data and unlock someone's pump.
+    const handPosted = Boolean(authUser) && !authDevice && authUser.role !== 'admin';
+    if (handPosted && !dbReady && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({
+        success: false,
+        message: 'Device registry unavailable; reading cannot be verified.',
+      });
+    }
+
+    if (!authDevice && dbReady) {
+      let devRecord: any = null;
       try {
-        const devRecord: any = await Device.findOne({ deviceId: targetDeviceId })
-          .select('fieldId farmId ownerId')
+        devRecord = await Device.findOne({ deviceId: targetDeviceId })
+          .select('fieldId farmId ownerId isSimulated')
           .lean();
-        if (devRecord) {
-          if (!targetFieldId && devRecord.fieldId) targetFieldId = String(devRecord.fieldId);
-          if (!targetFarmId && devRecord.farmId) targetFarmId = String(devRecord.farmId);
-          if (devRecord.ownerId) deviceOwnerId = String(devRecord.ownerId);
-        }
       } catch {
-        /* keep explicit values only */
+        devRecord = null;
+      }
+      if (handPosted) {
+        const allowed =
+          devRecord &&
+          String(devRecord.ownerId) === String(authUser.id) &&
+          devRecord.isSimulated === true &&
+          (!targetFieldId || targetFieldId === String(devRecord.fieldId));
+        if (!allowed) {
+          return res.status(403).json({
+            success: false,
+            message:
+              'Forbidden: sensor readings for a physical device must be sent by that device.',
+          });
+        }
+        targetSimulated = true;
+      }
+      if (devRecord) {
+        if (!targetFieldId && devRecord.fieldId) targetFieldId = String(devRecord.fieldId);
+        if (!targetFarmId && devRecord.farmId) targetFarmId = String(devRecord.farmId);
+        if (devRecord.ownerId) deviceOwnerId = String(devRecord.ownerId);
       }
     }
     if (
@@ -485,20 +549,9 @@ export const postIoTData = async (req: Request, res: Response) => {
       targetFieldId = 'field-01';
     }
     const targetPumpStatus = Boolean(pumpStatus);
-    const targetSimulated = Boolean(isSimulated);
-
-    // Identity binding: if JWT authenticated, bind userId and reject cross-user farm spoofing
-    const authUser = (req as any).user;
-    let targetUserId = userId ? String(userId) : deviceOwnerId;
-    if (authUser) {
-      if (authUser.role === 'farmer' && targetUserId && targetUserId !== authUser.id) {
-        return res.status(403).json({
-          success: false,
-          message: 'Forbidden: Cannot submit IoT telemetry for an unauthorized user ID.',
-        });
-      }
-      targetUserId = authUser.id || targetUserId;
-    }
+    const targetUserId: string | undefined = authDevice
+      ? deviceOwnerId
+      : authUser?.id || (userId ? String(userId) : deviceOwnerId);
 
     let sensorStatus: 'healthy' | 'warning' | 'critical' | 'sensor_fault' = 'healthy';
     if (numMoisture < 25) {
@@ -849,6 +902,7 @@ export const acknowledgeActuator = async (req: Request, res: Response) => {
         targetPumpStatus: persistedDoc.targetPumpStatus,
         issuedAt: new Date(persistedDoc.issuedAt).toISOString(),
         issuedBy: persistedDoc.requestedBy,
+        fieldId: persistedDoc.fieldId,
         status:
           persistedDoc.status === 'ACKNOWLEDGED'
             ? 'acknowledged'
@@ -865,6 +919,41 @@ export const acknowledgeActuator = async (req: Request, res: Response) => {
         success: false,
         message: `Command ID ${commandId} not found or expired.`,
       });
+    }
+
+    // A command superseded by a newer one (e.g. STOP after ON) can no longer be confirmed
+    if (persistedDoc?.status === 'EXPIRED' && targetCommand.status === 'accepted') {
+      targetCommand.status = 'timed_out';
+    }
+
+    // Who may confirm: the targeted device itself. A dashboard login may only confirm
+    // for its own simulator (or as admin); it can never vouch for physical hardware.
+    const authDevice = (req as any).device;
+    const authUser = (req as any).user;
+    if (authDevice && String(authDevice.deviceId) !== targetCommand.deviceId) {
+      return res.status(403).json({
+        success: false,
+        message: "Forbidden: this device cannot acknowledge another device's command.",
+      });
+    }
+    if (!authDevice && authUser && (authUser.role !== 'admin' || authUser.isDemo)) {
+      let ownsSimulator = false;
+      if (isDBConnected || mongoose.connection.readyState === 1 || Device.db?.readyState === 1) {
+        const dev: any = await Device.findOne({ deviceId: targetCommand.deviceId })
+          .select('ownerId isSimulated')
+          .lean();
+        ownsSimulator = Boolean(
+          dev && dev.isSimulated === true && String(dev.ownerId) === String(authUser.id)
+        );
+      } else {
+        ownsSimulator = process.env.NODE_ENV !== 'production';
+      }
+      if (!ownsSimulator) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: only the field device can confirm this pump command.',
+        });
+      }
     }
 
     // Reject acknowledgements for expired commands
@@ -956,13 +1045,32 @@ export const acknowledgeActuator = async (req: Request, res: Response) => {
       }
     }
 
-    // Update confirmed telemetry pump state if confirmed
-    if (finalStatus === 'acknowledged') {
-      latestIoTData = {
-        ...latestIoTData,
-        pumpStatus: targetCommand.targetPumpStatus,
-        timestamp: ackTime,
-      };
+    // Scope the confirmation to the commanded device, never to whichever node reported last
+    const lastReading = getInMemoryIoTReading(undefined, targetCommand.deviceId);
+    const confirmedPumpStatus =
+      finalStatus === 'acknowledged'
+        ? targetCommand.targetPumpStatus
+        : Boolean(lastReading?.pumpStatus);
+
+    // Deliberately keep the reading's timestamp: a pump ACK is not a fresh soil measurement
+    if (finalStatus === 'acknowledged' && latestIoTData.deviceId === targetCommand.deviceId) {
+      latestIoTData = { ...latestIoTData, pumpStatus: confirmedPumpStatus };
+    }
+
+    let ackFieldId = targetCommand.fieldId;
+    let ackUserId = targetCommand.userId;
+    if (isDBConnected || mongoose.connection.readyState === 1) {
+      try {
+        const dev: any = await Device.findOne({ deviceId: targetCommand.deviceId })
+          .select('fieldId ownerId')
+          .lean();
+        if (dev) {
+          ackFieldId = ackFieldId || String(dev.fieldId);
+          ackUserId = String(dev.ownerId);
+        }
+      } catch {
+        /* fall back to the values captured when the command was issued */
+      }
     }
 
     console.log(
@@ -973,10 +1081,10 @@ export const acknowledgeActuator = async (req: Request, res: Response) => {
     emitScopedTelemetry('iot-actuator-ack', {
       commandId,
       deviceId: targetCommand.deviceId,
-      fieldId: latestIoTData.fieldId,
-      userId: latestIoTData.userId,
+      fieldId: ackFieldId,
+      userId: ackUserId,
       status: finalStatus,
-      pumpStatus: latestIoTData.pumpStatus,
+      pumpStatus: confirmedPumpStatus,
       acknowledgedAt: ackTime,
     });
 
@@ -984,13 +1092,57 @@ export const acknowledgeActuator = async (req: Request, res: Response) => {
       success: true,
       message: `Actuator confirmation received: ${finalStatus}`,
       command: targetCommand,
-      currentPumpStatus: latestIoTData.pumpStatus,
+      currentPumpStatus: confirmedPumpStatus,
     });
   } catch (error: any) {
     return res.status(500).json({
       success: false,
       message: 'Failed to process actuator acknowledgement',
     });
+  }
+};
+
+/**
+ * GET /api/iot-data/pending-command
+ * Device-credential only. Hardware behind a farm router cannot be reached from the cloud,
+ * so the node polls for its newest unexpired command, executes it, then ACKs.
+ */
+export const getPendingCommand = async (req: Request, res: Response) => {
+  try {
+    const device = (req as any).device;
+    if (!device) {
+      return res.status(401).json({ success: false, message: 'Device credential required.' });
+    }
+
+    const open: any[] = await ActuatorCommandModel.find({
+      deviceId: device.deviceId,
+      status: 'SENT',
+      expiresAt: { $gt: new Date() },
+    })
+      .sort({ issuedAt: -1, _id: -1 })
+      .limit(20);
+
+    const [newest, ...superseded] = open;
+    for (const old of superseded) {
+      old.status = 'EXPIRED';
+      old.failureReason = 'Superseded by a newer command.';
+      old.auditTrail.push({ status: 'EXPIRED', at: new Date(), note: old.failureReason });
+      await old.save();
+    }
+
+    return res.status(200).json({
+      success: true,
+      command: newest
+        ? {
+            commandId: newest.commandId,
+            action: newest.action,
+            targetPumpStatus: newest.targetPumpStatus,
+          }
+        : null,
+    });
+  } catch (error: any) {
+    console.error('❌ [IoT PENDING COMMAND ERROR]', error.message);
+    return res.status(500).json({ success: false, message: 'Unable to read pending command.' });
   }
 };
 
