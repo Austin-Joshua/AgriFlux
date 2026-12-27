@@ -3,6 +3,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import axios from 'axios';
 import { invalidateFieldSelectorCache } from '../components/FieldSelector';
 import { API_URL } from '../config';
+import { sendLogoutRequest } from './logoutRequest';
 import { auth, googleProvider } from '../lib/firebase';
 import { signInWithPopup, getAdditionalUserInfo, signOut } from 'firebase/auth';
 
@@ -261,7 +262,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // ── Logout ────────────────────────────────────────────────────────────────
   const logout = () => {
-    // 1. Synchronously reset user state and purge storage immediately to prevent redirect race conditions
+    // 1. Capture active token BEFORE clearing storage and global axios Authorization header
+    const activeToken =
+      token ||
+      localStorage.getItem('agriflux-token') ||
+      sessionStorage.getItem('agriflux-token') ||
+      null;
+
+    // 2. Synchronously reset user state and purge storage immediately to prevent redirect race conditions
     invalidateFieldSelectorCache();
     setUser(null);
     setToken(null);
@@ -272,11 +280,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     sessionStorage.removeItem('agriflux-token');
     sessionStorage.removeItem('agriflux-user');
     sessionStorage.removeItem('agriflux-login-time');
-    delete axios.defaults.headers.common['Authorization'];
 
-    // 2. Perform remote session revocation in the background without blocking client transition
+    // 3. Delete global header and send captured token explicitly for server-side tokenVersion revocation
     try {
-      axios.post(`${API_URL}/auth/logout`).catch(() => {});
+      sendLogoutRequest(API_URL, activeToken).catch(() => {});
     } catch {
       // safe fallback
     }

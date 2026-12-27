@@ -665,7 +665,8 @@
     "radarRain": "वर्षा",
     "radarTemp": "तापमान",
     "predictButton": "उपज का अनुमान लगाएं",
-    "predictionComplete": "उपज अनुमान अपडेट हो गया।"
+    "predictionComplete": "उपज अनुमान अपडेट हो गया।",
+    "predictionError": "उपज अनुमान सेवा तक पहुँच नहीं हो सकी। कृपया पुनः प्रयास करें।"
   },
   "irrigation": {
     "title": "स्मार्ट सिंचाई इंटेलिजेंस",

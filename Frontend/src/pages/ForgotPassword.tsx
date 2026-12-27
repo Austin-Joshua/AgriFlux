@@ -19,7 +19,7 @@ const ForgotPassword: React.FC = () => {
     setError('');
     setIsLoading(true);
     try {
-      await axios.post(`${API_URL}/auth/forgot-password`, { email }, { timeout: 3500 });
+      await axios.post(`${API_URL}/auth/forgot-password`, { email }, { timeout: 25000 });
       setSent(true);
     } catch (err) {
       const errorMsg =

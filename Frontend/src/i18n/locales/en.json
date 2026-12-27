@@ -665,7 +665,8 @@
     "radarRain": "Rain",
     "radarTemp": "Temp",
     "predictButton": "Predict Yield",
-    "predictionComplete": "Yield projection updated."
+    "predictionComplete": "Yield projection updated.",
+    "predictionError": "Could not reach the yield estimate service. Please try again."
   },
   "irrigation": {
     "title": "Smart Irrigation Intelligence",

@@ -8,27 +8,22 @@ const router = Router();
  * GET /api/blockchain/chain
  * Returns full cryptographic chain and audit summary
  */
-router.get(
-  '/chain',
-  auth,
-  requireRole('admin', 'agronomist'),
-  async (_req: Request, res: Response) => {
-    try {
-      await blockchain.initialize();
-      const summary = blockchain.getChainSummary();
-      const health = blockchain.getHealthStatus();
-      const chain = blockchain.getChain();
-      res.json({
-        success: true,
-        summary,
-        health,
-        chain,
-      });
-    } catch (error: any) {
-      res.status(500).json({ success: false, message: error.message || 'Error fetching chain' });
-    }
+router.get('/chain', auth, requireRole('admin'), async (_req: Request, res: Response) => {
+  try {
+    await blockchain.initialize();
+    const summary = blockchain.getChainSummary();
+    const health = blockchain.getHealthStatus();
+    const chain = blockchain.getChain();
+    res.json({
+      success: true,
+      summary,
+      health,
+      chain,
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message || 'Error fetching chain' });
   }
-);
+});
 
 /**
  * GET /api/blockchain/verify

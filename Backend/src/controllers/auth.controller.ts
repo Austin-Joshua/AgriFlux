@@ -7,6 +7,7 @@ import User from '../../../Database/Models/User';
 import { isDBConnected } from '../config/db';
 import { env } from '../config/env';
 import { blockchain } from '../services/blockchain.service';
+import { revokeUserSockets } from '../middleware/auth';
 
 const JWT_SECRET = env.JWT_SECRET;
 
@@ -113,10 +114,10 @@ export const register = async (req: Request, res: Response) => {
       });
     }
 
-    if (password.length < 6) {
+    if (password.length < 8) {
       return res.status(400).json({
         success: false,
-        message: 'Password must be at least 6 characters in length.',
+        message: 'Password must be at least 8 characters in length.',
       });
     }
 
@@ -160,7 +161,7 @@ export const register = async (req: Request, res: Response) => {
         role: assignedRole,
         email: cleanEmail || '',
         phoneVerified: false,
-        emailVerified: Boolean(cleanEmail),
+        emailVerified: false,
         isDemo: true,
       };
 
@@ -171,9 +172,6 @@ export const register = async (req: Request, res: Response) => {
         await blockchain.addBlock('USER_CREDIBILITY', {
           event: 'USER_REGISTRATION_VERIFIED',
           userId: mockUser.id,
-          phoneHash: cleanPhone
-            ? crypto.createHash('sha256').update(cleanPhone).digest('hex')
-            : 'EMAIL_ANCHORED',
           name: mockUser.name,
           role: mockUser.role,
           securityLevel: cleanPhone ? 'PHONE_REGISTERED' : 'EMAIL_REGISTERED',
@@ -230,7 +228,7 @@ export const register = async (req: Request, res: Response) => {
       role: assignedRole,
       email: cleanEmail,
       phoneVerified: false,
-      emailVerified: Boolean(cleanEmail),
+      emailVerified: false,
     });
 
     // Seal user credibility in blockchain ledger
@@ -238,9 +236,6 @@ export const register = async (req: Request, res: Response) => {
       await blockchain.addBlock('USER_CREDIBILITY', {
         event: 'USER_REGISTRATION_VERIFIED',
         userId: newUser.id,
-        phoneHash: cleanPhone
-          ? crypto.createHash('sha256').update(cleanPhone).digest('hex')
-          : 'EMAIL_ANCHORED',
         role: newUser.role,
         securityLevel: cleanPhone ? 'PHONE_REGISTERED' : 'EMAIL_REGISTERED',
       });
@@ -249,7 +244,13 @@ export const register = async (req: Request, res: Response) => {
     }
 
     const token = jwt.sign(
-      { id: newUser._id, role: newUser.role, phone: newUser.phone, email: newUser.email },
+      {
+        id: newUser._id,
+        role: newUser.role,
+        phone: newUser.phone,
+        email: newUser.email,
+        tv: newUser.tokenVersion ?? 0,
+      },
       JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -298,7 +299,8 @@ export const login = async (req: Request, res: Response) => {
     const rawId = identifier.trim();
     const cleanPhone = normalizePhone(rawId);
     const cleanEmail = rawId.toLowerCase();
-    const clientKey = `${cleanEmail || cleanPhone}`;
+    const clientIp = req.ip || req.socket?.remoteAddress || 'unknown';
+    const clientKey = `${cleanEmail || cleanPhone}::${clientIp}`;
 
     // ── Brute-Force Defense: Check Lockout ───────────────────────────────────
     const attemptRecord = loginAttemptsMap.get(clientKey);
@@ -420,6 +422,7 @@ export const login = async (req: Request, res: Response) => {
         phone: user.phone,
         email: user.email,
         isDemo: Boolean(user.isDemo),
+        tv: user.tokenVersion ?? 0,
       },
       JWT_SECRET,
       { expiresIn: '7d' }
@@ -585,7 +588,13 @@ export const socialLogin = async (req: Request, res: Response) => {
     let isNewUser = false;
 
     if (user) {
-      // 🎯 ACCOUNT MERGING: Link Google identity to verified owner's account
+      // Account Takeover Defense: if the existing local account was never email-verified,
+      // discard its unverified password and revoke any prior sessions when Google verifies the email.
+      const wasUnverified = !user.emailVerified;
+      if (wasUnverified) {
+        user.password = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
+        user.tokenVersion = (user.tokenVersion ?? 0) + 1;
+      }
       console.log(`🔗 [ACCOUNT MERGED] Unified Google login for verified email: ${user.email}`);
       user.emailVerified = true;
       user.googleId = googleUid;
@@ -594,6 +603,9 @@ export const socialLogin = async (req: Request, res: Response) => {
       if (location && !user.location) user.location = location;
       if (!user.id) user.id = String(user._id);
       await user.save();
+      if (wasUnverified) {
+        revokeUserSockets(String(user._id));
+      }
     } else {
       // Create new user record
       isNewUser = true;
@@ -633,6 +645,7 @@ export const socialLogin = async (req: Request, res: Response) => {
         email: user.email,
         phone: user.phone,
         isDemo: Boolean(user.isDemo),
+        tv: user.tokenVersion ?? 0,
       },
       JWT_SECRET,
       { expiresIn: '7d' }
@@ -1043,11 +1056,13 @@ export const changePassword = async (req: Request, res: Response) => {
       targetUser.id = String(targetUser._id);
     }
     targetUser.password = await bcrypt.hash(newPassword, 12);
+    targetUser.tokenVersion = (targetUser.tokenVersion ?? 0) + 1;
     await targetUser.save();
+    revokeUserSockets(String(targetUser._id));
 
     return res.status(200).json({
       success: true,
-      message: 'Password updated successfully.',
+      message: 'Password updated successfully. Other sessions have been signed out.',
     });
   } catch (error: any) {
     return res.status(500).json({ success: false, message: error.message });
@@ -1099,9 +1114,24 @@ export const listUsers = async (req: Request, res: Response) => {
   }
 };
 
-export const logout = async (_req: Request, res: Response) => {
+export const logout = async (req: Request, res: Response) => {
+  try {
+    const authHeader = req.header('Authorization')?.replace('Bearer ', '');
+    if (
+      authHeader &&
+      (isDBConnected || mongoose.connection.readyState === 1 || User.db?.readyState === 1)
+    ) {
+      const decoded = jwt.verify(authHeader, JWT_SECRET, { algorithms: ['HS256'] }) as any;
+      if (decoded?.id && mongoose.isValidObjectId(String(decoded.id))) {
+        await User.updateOne({ _id: decoded.id }, { $inc: { tokenVersion: 1 } });
+        revokeUserSockets(String(decoded.id));
+      }
+    }
+  } catch {
+    // Still return success if token is already invalid/expired on client logout
+  }
   return res.json({
     success: true,
-    message: 'Successfully logged out. Client credentials invalidated.',
+    message: 'Successfully logged out. Session revoked.',
   });
 };

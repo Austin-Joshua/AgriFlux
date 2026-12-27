@@ -534,7 +534,6 @@ export class BlockchainService {
   private seedInitialInMemoryBlocks(): void {
     this._appendBlockMemory('USER_CREDIBILITY', {
       event: 'USER_REGISTRATION_SEEDED',
-      phoneHash: crypto.createHash('sha256').update('+91 98765 43210').digest('hex'),
       accountType: 'farmer',
       identityStatus: 'CREDIBLE_VERIFIED',
     });
