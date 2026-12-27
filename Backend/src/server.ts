@@ -34,6 +34,7 @@ import equipmentRoutes from './routes/equipment.routes';
 import schedulerRoutes from './routes/scheduler.routes';
 import { schedulerWorker } from './services/scheduler.worker';
 import { blockchain } from './services/blockchain.service';
+import { isTokenVersionValid, registerSocketRevoker } from './middleware/auth';
 import { canUserAccessField, verifyDeviceCredential } from './services/iot-domain.service';
 import { WeatherIngestionService } from './services/weather-ingestion.service';
 import { CropStatisticsService } from './services/crop-statistics.service';
@@ -139,6 +140,10 @@ setIO(io);
  *  - Valid user JWT (HS256) in auth.token or Authorization Bearer header
  *  - Valid hardware device API key (auth.apiKey or x-iot-api-key header) using constant-time compare
  */
+registerSocketRevoker((userId: string) => {
+  io.in(`user:${userId}`).disconnectSockets(true);
+});
+
 io.use(async (socket, next) => {
   const token =
     (socket.handshake.auth?.token as string) ||
@@ -147,6 +152,9 @@ io.use(async (socket, next) => {
   if (token) {
     try {
       const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
+      if (!(await isTokenVersionValid(decoded))) {
+        return next(new Error('Unauthorized: session has been revoked. Please sign in again.'));
+      }
       (socket as any).user = decoded;
       (socket as any).authType = 'user';
       return next();
@@ -241,6 +249,15 @@ io.on('connection', (socket) => {
         success: false,
         message: 'Unauthorized: actuator control requires valid farmer/admin token.',
       });
+      return;
+    }
+
+    if (!(await isTokenVersionValid(socketUser))) {
+      socket.emit('iot-control-error', {
+        success: false,
+        message: 'Session has been revoked. Please sign in again.',
+      });
+      socket.disconnect(true);
       return;
     }
 

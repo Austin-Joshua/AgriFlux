@@ -1,10 +1,43 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
+import User from '../../../Database/Models/User';
+import { isDBConnected } from '../config/db';
 import { env } from '../config/env';
 
 const JWT_SECRET = env.JWT_SECRET;
 
-export const auth = (req: Request, res: Response, next: NextFunction) => {
+let socketRevoker: ((userId: string) => void) | null = null;
+
+export const registerSocketRevoker = (fn: (userId: string) => void) => {
+  socketRevoker = fn;
+};
+
+export const revokeUserSockets = (userId: string) => {
+  if (socketRevoker && userId) {
+    socketRevoker(userId);
+  }
+};
+
+/**
+ * Verifies the JWT's tokenVersion (`tv`) against MongoDB when a persistent DB is active.
+ * Shared by REST auth middleware and Socket.IO handshake / iot-control guards.
+ */
+export const isTokenVersionValid = async (decoded: any): Promise<boolean> => {
+  if (
+    decoded?.id &&
+    typeof decoded.tv === 'number' &&
+    (isDBConnected || mongoose.connection.readyState === 1 || User.db?.readyState === 1) &&
+    mongoose.isValidObjectId(String(decoded.id))
+  ) {
+    const account: any = await User.findById(decoded.id).select('tokenVersion').lean();
+    if (!account) return false;
+    return (account.tokenVersion ?? 0) === decoded.tv;
+  }
+  return true;
+};
+
+export const auth = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const token = req.header('Authorization')?.replace('Bearer ', '');
 
@@ -13,6 +46,11 @@ export const auth = (req: Request, res: Response, next: NextFunction) => {
     }
 
     const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as any;
+
+    if (!(await isTokenVersionValid(decoded))) {
+      return res.status(401).json({ message: 'Session has been revoked. Please sign in again.' });
+    }
+
     (req as any).user = decoded;
     // Demo accounts are strictly read-only except commanding owned simulated devices (checked in controller).
     if (

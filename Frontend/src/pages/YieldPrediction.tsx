@@ -28,46 +28,6 @@ const CROPS = [
   'Groundnut',
 ];
 
-const predictYield = (inputs: Record<string, number | string>) => {
-  const baseYields: Record<string, number> = {
-    Rice: 4500,
-    Wheat: 3800,
-    Corn: 5000,
-    Sugarcane: 70000,
-    Cotton: 1500,
-    Soybean: 2800,
-    Millet: 1800,
-    Barley: 3200,
-    Sorghum: 2200,
-    Groundnut: 2000,
-  };
-  const crop = inputs.cropType as string;
-  const base = baseYields[crop] || 3000;
-  const n = Number(inputs.nitrogen);
-  const p = Number(inputs.phosphorus);
-  const k = Number(inputs.potassium);
-  const rain = Number(inputs.rainfall);
-  const temp = Number(inputs.temperature);
-  const fert = Number(inputs.fertilizerUsed);
-  const hum = Number(inputs.humidity);
-
-  const nutrientScore = Math.min((n / 100 + p / 50 + k / 60) / 3, 1.3);
-  const weatherScore = rain > 600 && rain < 1200 ? 1.2 : rain < 300 ? 0.7 : 1.0;
-  const tempScore = temp >= 20 && temp <= 30 ? 1.1 : temp < 15 || temp > 38 ? 0.7 : 1.0;
-  const fertScore = fert > 200 ? 1.15 : fert < 50 ? 0.85 : 1.0;
-  const humidityScore = hum > 85 ? 0.88 : hum < 40 ? 0.92 : 1.0;
-
-  const predicted = Math.round(
-    base * nutrientScore * weatherScore * tempScore * fertScore * humidityScore
-  );
-  const historical = Number(inputs.historicalYield) || base;
-  const improvement = (((predicted - historical) / historical) * 100).toFixed(1);
-  const risk =
-    predicted < historical * 0.85 ? 'High' : predicted < historical * 0.95 ? 'Medium' : 'Low';
-
-  return { predicted, improvement, risk };
-};
-
 const YieldPrediction: React.FC = () => {
   const { t } = useTranslation();
   const { isDark } = useTheme();
@@ -136,11 +96,10 @@ const YieldPrediction: React.FC = () => {
   const handlePredict = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setLoading(true);
-    const localCalc = predictYield(form);
     try {
       const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
       const res = await axios.post(
-        `${API_URL}/ai/yield-predict`,
+        `${API_URL}/ai/predict-yield`,
         {
           cropType: form.cropType,
           nitrogen: Number(form.nitrogen),
@@ -152,24 +111,37 @@ const YieldPrediction: React.FC = () => {
           fertilizerUsed: Number(form.fertilizerUsed),
           historicalYield: Number(form.historicalYield),
         },
-        { headers, timeout: 8000 }
+        { headers, timeout: 15000 }
       );
-      if (res.data?.predictedYield) {
-        setResult({
-          predicted: Math.round(res.data.predictedYield),
-          improvement: String(res.data.improvement ?? localCalc.improvement),
-          risk: res.data.risk || localCalc.risk,
-          suggestions:
-            Array.isArray(res.data.suggestions) && res.data.suggestions.length > 0
-              ? res.data.suggestions
-              : defaultSuggestions(),
-        });
-      } else {
-        setResult({ ...localCalc, suggestions: defaultSuggestions() });
+      const predictedVal = Number(res.data?.predictedYield ?? res.data?.predicted);
+      if (!Number.isFinite(predictedVal) || predictedVal <= 0) {
+        throw new Error('Server did not return a valid yield estimate.');
       }
+      const historical = Number(form.historicalYield) || predictedVal;
+      const computedImprovement = (((predictedVal - historical) / historical) * 100).toFixed(1);
+      setResult({
+        predicted: Math.round(predictedVal),
+        improvement: String(res.data?.improvement ?? computedImprovement),
+        risk:
+          res.data?.risk ||
+          (predictedVal < historical * 0.85
+            ? 'High'
+            : predictedVal < historical * 0.95
+              ? 'Medium'
+              : 'Low'),
+        suggestions:
+          Array.isArray(res.data?.suggestions) && res.data.suggestions.length > 0
+            ? res.data.suggestions
+            : defaultSuggestions(),
+      });
       toast.success(t('yield.predictionComplete', 'Yield projection updated.'));
-    } catch {
-      setResult({ ...localCalc, suggestions: defaultSuggestions() });
+    } catch (err) {
+      setResult(null);
+      const msg =
+        axios.isAxiosError(err) && err.response?.data?.message
+          ? String(err.response.data.message)
+          : t('yield.predictionError', 'Could not reach the yield estimate service. Please try again.');
+      toast.error(msg);
     } finally {
       setLoading(false);
     }

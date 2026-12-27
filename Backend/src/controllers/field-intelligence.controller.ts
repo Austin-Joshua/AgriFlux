@@ -3,7 +3,10 @@ import mongoose from 'mongoose';
 import { FieldIntelligenceService } from '../services/field-intelligence.service';
 import Device from '../../../Database/Models/Device';
 import { isDBConnected } from '../config/db';
-import { canUserAccessField } from '../services/iot-domain.service';
+import {
+  canUserAccessField,
+  getAssignedFarmerIdsForAgronomist,
+} from '../services/iot-domain.service';
 
 /** A client-supplied field or device id must belong to the caller before its data is read. */
 const canReadRequestedScope = async (
@@ -190,7 +193,8 @@ export const getFieldTimeline = async (req: Request, res: Response) => {
   try {
     const user = (req as any).user;
     const userId = user?.id || 'demo-farmer';
-    const isSpecialist = user?.role === 'agronomist' || user?.role === 'admin';
+    const isAdmin = user?.role === 'admin' && !user?.isDemo;
+    const isAgronomist = user?.role === 'agronomist';
     const fieldIdParam = req.params.fieldId;
     const fieldIdQuery = req.query.fieldId;
     const fieldId =
@@ -201,11 +205,20 @@ export const getFieldTimeline = async (req: Request, res: Response) => {
           : undefined;
     const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 25));
 
+    if (fieldId && !(await canReadRequestedScope(user, fieldId))) {
+      return res.status(403).json({ success: false, message: 'Forbidden: not your field.' });
+    }
+
+    const allowedFarmerIds = isAgronomist
+      ? await getAssignedFarmerIdsForAgronomist(user)
+      : undefined;
+
     const timeline = await FieldIntelligenceService.getFieldTimeline(
       userId,
       fieldId,
       limit,
-      isSpecialist
+      isAdmin,
+      allowedFarmerIds
     );
 
     return res.status(200).json({
@@ -246,13 +259,17 @@ export const recordAgronomistReview = async (req: Request, res: Response) => {
       });
     }
 
+    const allowedFarmerIds =
+      user.role === 'agronomist' ? await getAssignedFarmerIdsForAgronomist(user) : undefined;
+
     const updated = await FieldIntelligenceService.recordAgronomistReview(
       user.id,
       reviewerId,
       reviewerName,
       recommendationId,
       status,
-      notes
+      notes,
+      allowedFarmerIds
     );
 
     return res.status(200).json({
@@ -275,8 +292,11 @@ export const recordAgronomistReview = async (req: Request, res: Response) => {
  */
 export const getPendingReviews = async (req: Request, res: Response) => {
   try {
+    const user = (req as any).user || {};
     const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 20));
-    const reviews = await FieldIntelligenceService.getPendingReviews(limit);
+    const allowedFarmerIds =
+      user.role === 'agronomist' ? await getAssignedFarmerIdsForAgronomist(user) : undefined;
+    const reviews = await FieldIntelligenceService.getPendingReviews(limit, allowedFarmerIds);
 
     return res.status(200).json({
       success: true,

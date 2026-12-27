@@ -48,6 +48,7 @@ import { runPhase1BrokenFlowsTests } from './phase1-broken-flows.test';
 import { runPhase2TruthTests } from './phase2-truth.test';
 import { runPhase3LoginDemoCorsTests } from './phase3-login-demo-cors.test';
 import { runPhase4UsabilityTests } from './phase4-usability.test';
+import { runAuditSecurityFixesTests } from './audit-security-fixes.test';
 
 async function main() {
   console.log('================================================================');
@@ -220,6 +221,10 @@ async function main() {
     {
       name: 'Suite 42: Phase 4 — Farmer Usability (i18n Parity, 360px Touch Targets, Menu Hygiene)',
       runner: runPhase4UsabilityTests,
+    },
+    {
+      name: 'Suite 43: Dec 27 Audit — Account Takeover, Token Revocation, Agronomist Scope & Yield Formula',
+      runner: runAuditSecurityFixesTests,
     },
   ];
 

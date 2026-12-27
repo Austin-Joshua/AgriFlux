@@ -1646,10 +1646,16 @@ export class FieldIntelligenceService {
     userId: string,
     fieldId?: string,
     limit = 25,
-    isSpecialist = false
+    isSpecialist = false,
+    allowedFarmerIds?: string[]
   ) {
+    if (allowedFarmerIds !== undefined && allowedFarmerIds.length === 0) {
+      return [];
+    }
     const query: Record<string, any> = {};
-    if (!isSpecialist) {
+    if (allowedFarmerIds !== undefined) {
+      query.userId = { $in: allowedFarmerIds };
+    } else if (!isSpecialist) {
       query.userId = userId;
     }
     if (fieldId) query.fieldId = fieldId;
@@ -1665,7 +1671,13 @@ export class FieldIntelligenceService {
 
     if (recs.length === 0) {
       recs = Object.values(memoryRecommendations)
-        .filter((r) => (isSpecialist || r.userId === userId) && (!fieldId || r.fieldId === fieldId))
+        .filter((r) => {
+          const ownerAllowed =
+            allowedFarmerIds !== undefined
+              ? allowedFarmerIds.includes(String(r.userId))
+              : isSpecialist || r.userId === userId;
+          return ownerAllowed && (!fieldId || r.fieldId === fieldId);
+        })
         .slice(0, limit);
     }
 
@@ -1781,7 +1793,8 @@ export class FieldIntelligenceService {
     reviewerName: string,
     recommendationId: string,
     status: 'endorsed' | 'revision_requested' | 'inspection_required',
-    notes?: string
+    notes?: string,
+    allowedFarmerIds?: string[]
   ) {
     const reviewRecord = {
       reviewedBy: reviewerId,
@@ -1795,6 +1808,16 @@ export class FieldIntelligenceService {
       try {
         const existing = await FieldRecommendation.findOne({ recommendationId });
         if (existing) {
+          if (
+            allowedFarmerIds !== undefined &&
+            !allowedFarmerIds.includes(String(existing.userId))
+          ) {
+            const forbiddenErr: any = new Error(
+              'Forbidden: you can only review recommendations for farmers assigned to you.'
+            );
+            forbiddenErr.statusCode = 403;
+            throw forbiddenErr;
+          }
           // Idempotency: if already reviewed with same status and notes, return existing without duplicate audit block
           if (
             existing.agronomistReview &&
@@ -1822,6 +1845,7 @@ export class FieldIntelligenceService {
           return existing;
         }
       } catch (err: any) {
+        if (err?.statusCode === 403) throw err;
         console.warn(`⚠️ [FIELD INTELLIGENCE] Agronomist review error: ${err.message}`);
         const dbErr: any = new Error(
           'Service Unavailable: Failed to persist specialist review to durable storage. Please retry.'
@@ -1849,6 +1873,13 @@ export class FieldIntelligenceService {
       }
 
       const memRec = memoryRecommendations[recommendationId];
+      if (allowedFarmerIds !== undefined && !allowedFarmerIds.includes(String(memRec.userId))) {
+        const forbiddenErr: any = new Error(
+          'Forbidden: you can only review recommendations for farmers assigned to you.'
+        );
+        forbiddenErr.statusCode = 403;
+        throw forbiddenErr;
+      }
       if (
         memRec.agronomistReview &&
         memRec.agronomistReview.status === status &&
@@ -1885,31 +1916,45 @@ export class FieldIntelligenceService {
   /**
    * Retrieves recommendations needing specialist review
    */
-  static async getPendingReviews(limit = 20) {
+  static async getPendingReviews(limit = 20, allowedFarmerIds?: string[]) {
+    if (allowedFarmerIds !== undefined && allowedFarmerIds.length === 0) {
+      return [];
+    }
+
+    const urgencyFilter = {
+      $or: [
+        { 'farmerAction.actionTaken': 'requested_review' },
+        { urgency: 'critical' },
+        { urgency: 'high' },
+      ],
+    };
+    const dbQuery: Record<string, any> =
+      allowedFarmerIds !== undefined
+        ? { userId: { $in: allowedFarmerIds }, ...urgencyFilter }
+        : urgencyFilter;
+
     if (isDBConnected) {
       try {
-        const reviews = await FieldRecommendation.find({
-          $or: [
-            { 'farmerAction.actionTaken': 'requested_review' },
-            { urgency: 'critical' },
-            { urgency: 'high' },
-          ],
-        })
+        const reviews = await FieldRecommendation.find(dbQuery)
           .sort({ createdAt: -1 })
           .limit(limit);
-        if (reviews.length > 0) return reviews;
+        if (reviews.length > 0 || allowedFarmerIds !== undefined) return reviews;
       } catch {
         /* fallback */
       }
     }
 
     return Object.values(memoryRecommendations)
-      .filter(
-        (r) =>
-          r.farmerAction?.actionTaken === 'requested_review' ||
-          r.urgency === 'critical' ||
-          r.urgency === 'high'
-      )
+      .filter((r) => {
+        const ownerAllowed =
+          allowedFarmerIds === undefined || allowedFarmerIds.includes(String(r.userId));
+        return (
+          ownerAllowed &&
+          (r.farmerAction?.actionTaken === 'requested_review' ||
+            r.urgency === 'critical' ||
+            r.urgency === 'high')
+        );
+      })
       .slice(0, limit);
   }
 

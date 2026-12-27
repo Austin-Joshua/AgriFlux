@@ -5,8 +5,14 @@ export class AIService {
       Rice: 4500,
       Wheat: 3800,
       Maize: 5000,
+      Corn: 5000,
+      Sugarcane: 70000,
       Cotton: 2200,
       Soybean: 3100,
+      Millet: 1800,
+      Barley: 3200,
+      Sorghum: 2200,
+      Groundnut: 2000,
     };
     const base = baseYields[crop] || 3000;
 
@@ -15,11 +21,19 @@ export class AIService {
     const rawP = Number(data.phosphorus);
     const rawK = Number(data.potassium);
     const rawPh = Number(data.soilPh);
+    const rawRain = Number(data.rainfall);
+    const rawTemp = Number(data.temperature);
+    const rawHum = Number(data.humidity);
+    const rawHist = Number(data.historicalYield);
 
     const n = Math.max(0, Math.min(300, isNaN(rawN) ? 60 : rawN));
     const p = Math.max(0, Math.min(200, isNaN(rawP) ? 40 : rawP));
     const k = Math.max(0, Math.min(250, isNaN(rawK) ? 50 : rawK));
     const ph = Math.max(3.0, Math.min(10.0, isNaN(rawPh) ? 6.5 : rawPh));
+    const hasWeather = !isNaN(rawRain) || !isNaN(rawTemp) || !isNaN(rawHum);
+    const rainfall = isNaN(rawRain) ? 800 : Math.max(0, Math.min(5000, rawRain));
+    const temperature = isNaN(rawTemp) ? 26 : Math.max(-10, Math.min(55, rawTemp));
+    const humidity = isNaN(rawHum) ? 65 : Math.max(0, Math.min(100, rawHum));
 
     // Soil pH impact (IRRI & FAO guidelines)
     let phMultiplier = 1.0;
@@ -35,8 +49,42 @@ export class AIService {
     const kIndex = Math.min(k / 60, 1.2);
     const npkMultiplier = (nIndex + pIndex + kIndex) / 3;
 
-    const predicted = Math.max(0, Math.round(base * phMultiplier * Math.max(0.1, npkMultiplier)));
-    const risk = predicted < base * 0.85 ? 'High' : predicted < base * 0.95 ? 'Medium' : 'Low';
+    // Optional weather adjustment when rainfall/temperature/humidity are supplied
+    const rainMultiplier = hasWeather
+      ? rainfall >= 600 && rainfall <= 1200
+        ? 1.08
+        : rainfall < 300
+          ? 0.72
+          : 0.95
+      : 1.0;
+    const tempMultiplier = hasWeather
+      ? temperature >= 20 && temperature <= 32
+        ? 1.05
+        : temperature < 15 || temperature > 38
+          ? 0.72
+          : 0.95
+      : 1.0;
+    const humMultiplier = hasWeather ? (humidity > 85 ? 0.88 : humidity < 40 ? 0.92 : 1.0) : 1.0;
+
+    const predicted = Math.max(
+      0,
+      Math.round(
+        base *
+          phMultiplier *
+          Math.max(0.1, npkMultiplier) *
+          rainMultiplier *
+          tempMultiplier *
+          humMultiplier
+      )
+    );
+    const historicalBaseline = !isNaN(rawHist) && rawHist > 0 ? rawHist : base;
+    const improvement = (((predicted - historicalBaseline) / historicalBaseline) * 100).toFixed(1);
+    const risk =
+      predicted < historicalBaseline * 0.85
+        ? 'High'
+        : predicted < historicalBaseline * 0.95
+          ? 'Medium'
+          : 'Low';
 
     const suggestions: string[] = [];
     if (n < 60) suggestions.push('Replenish Nitrogen via Urea or organic compost.');
@@ -46,6 +94,10 @@ export class AIService {
       suggestions.push('Apply agricultural lime (calcium carbonate) to neutralize soil acidity.');
     if (ph > 7.6)
       suggestions.push('Apply elemental sulfur or organic mulch to reduce alkaline pH.');
+    if (hasWeather && rainfall < 300)
+      suggestions.push('Low rainfall expected — plan supplemental irrigation carefully.');
+    if (hasWeather && humidity > 85)
+      suggestions.push('High humidity raises fungal blight risk — ensure drainage and airflow.');
 
     if (suggestions.length === 0) {
       suggestions.push('Maintain current NPK replenishment cycle and soil aeration.');
@@ -53,6 +105,8 @@ export class AIService {
 
     return {
       predicted,
+      predictedYield: predicted,
+      improvement,
       risk,
       suggestions,
       modelType: 'agronomic_crop_response_model',
@@ -64,10 +118,11 @@ export class AIService {
       },
       provenance: {
         isMachineLearningValidated: false,
-        methodology: 'FAO-56 & ICAR Empirical Nutrient Response Formula',
+        methodology: 'Rough empirical nutrient and weather estimate (not a trained ML model)',
         limitations: [
-          'Calculated from empirical agronomic crop response curves, not a trained neural network.',
-          'District-level APY statistics provide regional historical context, not individual-field ground truth.',
+          'Calculated from fixed empirical crop response rules, not a trained ML model.',
+          'Weather adjustments apply only when rainfall, temperature, or humidity are provided.',
+          'District-level APY statistics provide regional historical context, not field ground truth.',
         ],
       },
     };

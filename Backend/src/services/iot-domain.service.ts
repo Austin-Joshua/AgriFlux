@@ -115,6 +115,31 @@ export async function getExpertKeys(user: { id?: string; email?: string }): Prom
 }
 
 /**
+ * Returns farmer userId strings that have an active (non-cancelled) consultation assigned to this agronomist.
+ */
+export async function getAssignedFarmerIdsForAgronomist(user: {
+  id?: string;
+  email?: string;
+}): Promise<string[]> {
+  if (!user?.id) return [];
+  if (!isDBConnected && mongoose.connection.readyState !== 1 && Consultation.db?.readyState !== 1) {
+    return [];
+  }
+  const expertKeys = await getExpertKeys(user);
+  const rows = await Consultation.find({
+    expertId: { $in: expertKeys },
+    status: { $ne: 'cancelled' },
+  })
+    .select('userId')
+    .lean();
+  const ids = new Set<string>();
+  for (const row of rows as any[]) {
+    if (row?.userId) ids.add(String(row.userId));
+  }
+  return Array.from(ids);
+}
+
+/**
  * Checks whether an authenticated user may access a given field room or record.
  */
 export async function canUserAccessField(
