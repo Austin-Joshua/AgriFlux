@@ -72,10 +72,8 @@ const prefetchCoreRoutes = () => {
     () => import('./pages/AgronomistDashboard'),
     () => import('./pages/AdminDashboard'),
   ];
-  loaders.forEach((load, i) => {
-    setTimeout(() => {
-      void load().catch(() => {});
-    }, i * 120);
+  loaders.forEach((load) => {
+    void load().catch(() => {});
   });
 };
 
@@ -83,8 +81,7 @@ const RoutePrefetcher: React.FC = () => {
   const { isAuthenticated } = useAuth();
   useEffect(() => {
     if (!isAuthenticated) return;
-    const timer = setTimeout(prefetchCoreRoutes, 400);
-    return () => clearTimeout(timer);
+    prefetchCoreRoutes();
   }, [isAuthenticated]);
   return null;
 };

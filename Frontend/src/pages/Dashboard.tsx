@@ -264,6 +264,12 @@ const prettyLabel = (s: string | null | undefined, fallback = 'Unknown') =>
 
 const shortDate = (iso: string) => iso.slice(5, 10);
 
+const DASHBOARD_CACHE_TTL_MS = 60_000;
+const dashboardOverviewCache = new Map<
+  string,
+  { at: number; overview: DashboardOverviewData | null; finance: FinanceSummaryData | null }
+>();
+
 const Dashboard: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -282,12 +288,21 @@ const Dashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const authHeaders = () => ({
-    Authorization: `Bearer ${getInMemoryToken() || ''}`,
-  });
+  const authHeaders = () => {
+    const token = getInMemoryToken();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
 
   const loadDashboard = useCallback(async (fieldId?: string) => {
-    setLoading(true);
+    const cacheKey = `${user?.id || 'anon'}:${fieldId || 'all'}`;
+    const cached = dashboardOverviewCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < DASHBOARD_CACHE_TTL_MS) {
+      setOverview(cached.overview);
+      setFinance(cached.finance);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     setFinanceError(null);
     try {
@@ -307,22 +322,35 @@ const Dashboard: React.FC = () => {
         ),
       ]);
 
+      const nextOverview =
+        overviewRes.status === 'fulfilled' ? overviewRes.value.data?.data || null : null;
+      const nextFinance =
+        financeRes.status === 'fulfilled' ? financeRes.value.data?.data || null : null;
+
       if (overviewRes.status === 'fulfilled') {
-        setOverview(overviewRes.value.data?.data || null);
+        setOverview(nextOverview);
       } else {
         const err = overviewRes.reason;
         setError(getFriendlyApiError(err, 'Failed to load dashboard overview.'));
       }
 
       if (financeRes.status === 'fulfilled') {
-        setFinance(financeRes.value.data?.data || null);
+        setFinance(nextFinance);
       } else {
         setFinanceError('Finance summary unavailable.');
+      }
+
+      if (overviewRes.status === 'fulfilled' || financeRes.status === 'fulfilled') {
+        dashboardOverviewCache.set(cacheKey, {
+          at: Date.now(),
+          overview: nextOverview ?? cached?.overview ?? null,
+          finance: nextFinance ?? cached?.finance ?? null,
+        });
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.id]);
 
   useEffect(() => {
     void loadDashboard(selectedCtx.field?._id);
@@ -686,11 +714,11 @@ const Dashboard: React.FC = () => {
           {t('dashboardPage.loadingDashboard', 'Loading your agricultural dashboard…')}
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3 sm:space-y-4">
           {/* Row 1: Satellite NDVI Analytics (7) + Live Weather Forecast (5) */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 sm:gap-4 items-stretch">
             {/* Satellite / NDVI Intelligence — Image-Led Visualization */}
-            <section className="xl:col-span-7 af-panel p-4 flex flex-col gap-3">
+            <section className="xl:col-span-7 af-panel p-3 sm:p-4 flex flex-col gap-2 sm:gap-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <h2 className="section-header text-base text-[var(--af-heading-primary)] flex items-center gap-2">
@@ -713,7 +741,7 @@ const Dashboard: React.FC = () => {
               </div>
 
               {/* Honest Image-Led Field Header Banner */}
-              <div className="relative h-36 rounded-2xl overflow-hidden border border-[var(--af-border)]">
+              <div className="relative h-24 sm:h-36 rounded-2xl overflow-hidden border border-[var(--af-border)]">
                 <img
                   src="/images/knowledge/climate_satellite.webp"
                   alt="Aerial agricultural fields"
@@ -754,7 +782,7 @@ const Dashboard: React.FC = () => {
               </div>
 
               {!overview?.satellite.latest ? (
-                <div className="af-tile p-5 text-center space-y-1.5">
+                <div className="af-tile p-3 sm:p-5 text-center space-y-1">
                   <p className="text-xs font-semibold text-[var(--af-text)]">
                     {t('dashboardPage.noSatTitle', 'No satellite observations yet')}
                   </p>
@@ -1100,8 +1128,8 @@ const Dashboard: React.FC = () => {
               </div>
 
               {leadMarket && leadMarketVisual && (
-                <div className="af-tile p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                  <div className="relative h-24 sm:h-20 sm:w-32 rounded-xl overflow-hidden shrink-0 border border-[var(--af-border)]">
+                <div className="af-tile p-2.5 sm:p-3 flex flex-row items-center gap-2.5 sm:gap-3">
+                  <div className="relative h-14 w-16 sm:h-20 sm:w-32 rounded-xl overflow-hidden shrink-0 border border-[var(--af-border)]">
                     <img
                       src={leadMarketVisual.image}
                       alt={leadMarketVisual.alt}
@@ -1149,7 +1177,7 @@ const Dashboard: React.FC = () => {
                 </div>
               ) : (
                 <>
-                  <div className="h-52 w-full" role="img" aria-label={t('dashboardPage.marketTitle', 'Market price comparison chart')}>
+                  <div className="h-36 sm:h-52 w-full" role="img" aria-label={t('dashboardPage.marketTitle', 'Market price comparison chart')}>
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={marketChartData}
@@ -1202,7 +1230,7 @@ const Dashboard: React.FC = () => {
                     </ResponsiveContainer>
                   </div>
 
-                  <div className="overflow-x-auto af-scrollbar">
+                  <div className="hidden sm:block overflow-x-auto af-scrollbar">
                     <table className="w-full text-left text-xs min-w-[440px]">
                       <thead>
                         <tr className="border-b border-[var(--af-border)] text-[10px] uppercase tracking-wider text-[var(--af-text-muted)]">

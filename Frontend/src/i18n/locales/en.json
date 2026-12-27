@@ -2618,7 +2618,8 @@
         "statusNote": "Contact your district Agriculture / ATMA office for training calendars"
       }
     },
-    "lastChecked": "Last checked"
+    "lastChecked": "Last checked",
+    "showAll": "Show all {{count}} schemes"
   },
   "fieldSelector": {
     "label": "Active Field",

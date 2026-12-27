@@ -251,6 +251,7 @@ const GovernmentSubsidies: React.FC = () => {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
   const [selectedScheme, setSelectedScheme] = useState<Scheme | null>(null);
+  const [showAllSchemes, setShowAllSchemes] = useState(false);
 
   useEffect(() => {
     if (!selectedScheme) return;
@@ -348,14 +349,18 @@ const GovernmentSubsidies: React.FC = () => {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filtered.map((scheme) => {
-            const Icon = scheme.icon;
-            return (
-              <article
-                key={scheme.id}
-                className="af-panel p-5 flex flex-col justify-between gap-4 hover:border-[var(--af-primary)] transition-colors"
-              >
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
+            {filtered.map((scheme, idx) => {
+              const Icon = scheme.icon;
+              const hideOnCompactMobile = !showAllSchemes && search === '' && category === 'All' && idx >= 4;
+              return (
+                <article
+                  key={scheme.id}
+                  className={`af-panel p-4 sm:p-5 flex flex-col justify-between gap-3 sm:gap-4 hover:border-[var(--af-primary)] transition-colors ${
+                    hideOnCompactMobile ? 'hidden md:flex' : ''
+                  }`}
+                >
                 <div className="space-y-3">
                   <div className="flex items-start gap-3">
                     {scheme.officialLogo ? (
@@ -428,7 +433,17 @@ const GovernmentSubsidies: React.FC = () => {
               </article>
             );
           })}
-        </div>
+          </div>
+          {!showAllSchemes && search === '' && category === 'All' && filtered.length > 4 && (
+            <button
+              type="button"
+              onClick={() => setShowAllSchemes(true)}
+              className="md:hidden w-full py-2.5 rounded-xl border border-[var(--af-border-strong)] bg-[var(--af-card-elevated)] text-xs font-semibold text-[var(--af-text)]"
+            >
+              {t('subsidiesPage.showAll', 'Show all {{count}} schemes', { count: filtered.length })}
+            </button>
+          )}
+        </>
       )}
 
       {/* Disclaimer */}

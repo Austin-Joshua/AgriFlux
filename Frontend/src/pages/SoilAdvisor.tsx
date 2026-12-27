@@ -362,7 +362,7 @@ const SoilAdvisor: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4 mb-5 sm:mb-8">
                   {[
                     {
                       label: t('soilAdvisor.phLevel', 'pH Level'),
@@ -437,7 +437,7 @@ const SoilAdvisor: React.FC = () => {
                       <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">
                         {stat.label}
                       </p>
-                      <p className="text-2xl font-black text-gray-900 dark:text-white group-hover/stat:text-primary-600 transition-colors">
+                      <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white group-hover/stat:text-primary-600 transition-colors leading-tight">
                         {stat.value}
                       </p>
                       <p className={`text-[11px] font-bold ${stat.color} mt-1`}>{stat.status}</p>
