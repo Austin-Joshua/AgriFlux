@@ -36,6 +36,7 @@ import { schedulerWorker } from './services/scheduler.worker';
 import { blockchain } from './services/blockchain.service';
 import {
   extractCookieToken,
+  isRealAdmin,
   isTokenVersionValid,
   registerAllowedOrigins,
   registerSocketRevoker,
@@ -158,9 +159,16 @@ io.use(async (socket, next) => {
 
   if (token) {
     try {
-      const decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
+      const decoded: any = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
       if (!(await isTokenVersionValid(decoded))) {
         return next(new Error('Unauthorized: session has been revoked. Please sign in again.'));
+      }
+      if (decoded?.role === 'admin' && !isRealAdmin(decoded)) {
+        return next(
+          new Error(
+            'Forbidden: administrator access is restricted to the designated owner account.'
+          )
+        );
       }
       (socket as any).user = decoded;
       (socket as any).authType = 'user';
@@ -222,8 +230,10 @@ io.on('connection', (socket) => {
     console.log(`🔌 [SOCKET] IoT device connected: ${deviceId} (socket: ${socket.id})`);
   } else if (user) {
     socket.join(`user:${user.id}`);
-    if (user.role === 'admin' || user.role === 'agronomist') {
-      socket.join(`role:${user.role}`);
+    if (isRealAdmin(user)) {
+      socket.join('role:admin');
+    } else if (user.role === 'agronomist' && user.isDemo !== true) {
+      socket.join('role:agronomist');
     }
     console.log(
       `🔌 [SOCKET] Client connected: ${socket.id} (user: ${user.id}, role: ${user.role})`
@@ -250,7 +260,11 @@ io.on('connection', (socket) => {
   // Route WebSocket actuator controls through the SAME backend safety interlock as REST
   socket.on('iot-control', async (data) => {
     const socketUser = (socket as any).user;
-    if (authType !== 'user' || !socketUser || !['farmer', 'admin'].includes(socketUser.role)) {
+    if (
+      authType !== 'user' ||
+      !socketUser ||
+      !(socketUser.role === 'farmer' || isRealAdmin(socketUser))
+    ) {
       console.warn(`⚠️ [SOCKET] Unauthorized iot-control attempt from socket ${socket.id}`);
       socket.emit('iot-control-error', {
         success: false,

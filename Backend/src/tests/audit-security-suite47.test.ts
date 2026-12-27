@@ -782,5 +782,38 @@ export async function runAuditSecuritySuite47Tests(): Promise<
     });
   }
 
+  // 10. Socket.IO handshake, role room join & iot-control enforce isRealAdmin and non-demo agronomist
+  try {
+    const serverSrc = fs.readFileSync(path.resolve(__dirname, '../server.ts'), 'utf8');
+    assert.ok(
+      serverSrc.includes("if (decoded?.role === 'admin' && !isRealAdmin(decoded))"),
+      'Socket.IO handshake must reject non-owner/demo admin tokens'
+    );
+    assert.ok(
+      serverSrc.includes("if (isRealAdmin(user)) {\n      socket.join('role:admin');") ||
+        serverSrc.includes("if (isRealAdmin(user)) {\r\n      socket.join('role:admin');"),
+      'Socket.IO role:admin room must require isRealAdmin(user)'
+    );
+    assert.ok(
+      serverSrc.includes("user.role === 'agronomist' && user.isDemo !== true"),
+      'Socket.IO role:agronomist room must exclude demo agronomists'
+    );
+    assert.ok(
+      serverSrc.includes("!(socketUser.role === 'farmer' || isRealAdmin(socketUser))"),
+      'Socket.IO iot-control must enforce isRealAdmin for admin commands'
+    );
+
+    results.push({
+      name: 'Sec47 10: Socket.IO handshake, role rooms & iot-control enforce isRealAdmin and non-demo agronomist',
+      passed: true,
+    });
+  } catch (e: any) {
+    results.push({
+      name: 'Sec47 10: Socket.IO handshake, role rooms & iot-control enforce isRealAdmin and non-demo agronomist',
+      passed: false,
+      error: e.message,
+    });
+  }
+
   return results;
 }
