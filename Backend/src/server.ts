@@ -347,6 +347,19 @@ app.use(
 );
 app.use(hpp());
 app.use(compression());
+
+// Request correlation ID for distributed log tracing & observability (never logs secrets)
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const incoming = req.header('x-request-id');
+  const requestId =
+    incoming && /^[a-zA-Z0-9_-]{1,64}$/.test(incoming.trim())
+      ? incoming.trim()
+      : crypto.randomUUID();
+  (req as any).requestId = requestId;
+  res.setHeader('X-Request-Id', requestId);
+  next();
+});
+
 app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
 // Rate Limiting: all /api/* traffic stays on the 500 / 10 min global limiter except the 3
@@ -406,6 +419,17 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
   if (req.query) req.query = sanitizeNoSQL(req.query);
   if (req.params) req.params = sanitizeNoSQL(req.params);
   next();
+});
+
+// Lightweight Readiness Probe (does not expose internal ledger details)
+app.get(['/ready', '/api/ready'], (_req: Request, res: Response) => {
+  const ready = isDBConnected || env.NODE_ENV !== 'production';
+  return res.status(ready ? 200 : 503).json({
+    ready,
+    status: ready ? 'ready' : 'unavailable',
+    database: isDBConnected ? 'connected' : 'disconnected',
+    timestamp: new Date().toISOString(),
+  });
 });
 
 // Comprehensive Health & Telemetry Diagnostic Check

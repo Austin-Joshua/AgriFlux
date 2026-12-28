@@ -1,0 +1,44 @@
+name: AgriFlux Lighthouse Audit (Manual)
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      theme:
+        description: 'Theme to audit (light, dark, both)'
+        required: false
+        default: 'both'
+        type: choice
+        options: [light, dark, both]
+      mode:
+        description: 'Viewport mode (mobile, desktop, both)'
+        required: false
+        default: 'both'
+        type: choice
+        options: [mobile, desktop, both]
+
+jobs:
+  lighthouse-public:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Use Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: Frontend/package-lock.json
+      - run: cd Frontend && npm ci
+      - run: cd Frontend && npm run build
+      - run: cd Frontend && npx playwright install --with-deps chromium
+      - name: Run public-route Lighthouse audit
+        run: cd Frontend && node scripts/lighthouse-audit.mjs --serve --group=public --mode=${{ inputs.mode }} --theme=${{ inputs.theme }} --out=lighthouse-reports/ci-public
+      - name: Upload Lighthouse artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-public-reports
+          path: Frontend/lighthouse-reports/ci-public
+          retention-days: 14
