@@ -12,6 +12,12 @@ const LandingHero: React.FC = () => {
       {/* Vivid full-bleed aerial rice paddy photograph */}
       <img
         src="/hero-fields.webp"
+        srcSet="/hero-fields-mobile.webp 768w, /hero-fields.webp 1344w"
+        sizes="100vw"
+        width={1344}
+        height={756}
+        fetchPriority="high"
+        decoding="async"
         alt="Aerial view of terraced green rice fields"
         className="absolute inset-0 w-full h-full object-cover object-center"
       />

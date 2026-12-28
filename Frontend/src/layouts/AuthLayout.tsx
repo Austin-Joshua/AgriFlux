@@ -140,6 +140,11 @@ const AuthLayout: React.FC = () => {
       >
         <img
           src="/hero-fields.webp"
+          srcSet="/hero-fields-mobile.webp 768w, /hero-fields.webp 1344w"
+          sizes="50vw"
+          width={1344}
+          height={756}
+          decoding="async"
           alt=""
           aria-hidden="true"
           className="absolute inset-0 w-full h-full object-cover object-center opacity-55 dark:opacity-45"
@@ -154,6 +159,8 @@ const AuthLayout: React.FC = () => {
             <img
               src={logo}
               alt="AgriFlux"
+              width={36}
+              height={36}
               className="w-9 h-9 rounded-xl object-cover border border-white/25"
             />
             <span className="af-display text-xl font-semibold text-[#f3ebdd]">AgriFlux</span>

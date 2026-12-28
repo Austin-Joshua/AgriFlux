@@ -185,7 +185,7 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
         </div>
         <Link
           to="/farms"
-          className="text-primary-600 dark:text-emerald-400 font-bold hover:underline whitespace-nowrap shrink-0 leading-snug"
+          className="text-emerald-800 dark:text-emerald-300 font-bold hover:underline whitespace-nowrap shrink-0 leading-snug"
         >
           {t('fieldSelector.addCta', 'Add Farm & Field')}
         </Link>

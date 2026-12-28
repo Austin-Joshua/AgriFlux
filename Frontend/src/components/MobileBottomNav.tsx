@@ -131,15 +131,15 @@ const MobileBottomNav: React.FC = () => {
         to={to}
         className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-1 transition-all duration-150 active:scale-95 select-none ${
           active
-            ? 'text-primary-600 dark:text-primary-400 font-bold'
-            : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'
+            ? 'text-emerald-800 dark:text-emerald-300 font-bold'
+            : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
         }`}
       >
         <div
           className={`px-3 py-1 rounded-full flex items-center justify-center transition-all duration-200 ${
             active
-              ? 'bg-primary-50 dark:bg-primary-900/40 text-primary-600 dark:text-primary-300 shadow-xs'
-              : 'hover:text-gray-600 dark:hover:text-gray-200'
+              ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 shadow-xs'
+              : 'hover:text-gray-900 dark:hover:text-white'
           }`}
         >
           <Icon
@@ -155,7 +155,7 @@ const MobileBottomNav: React.FC = () => {
           {label}
         </span>
         {active && (
-          <span className="w-1 h-1 rounded-full bg-primary-600 dark:bg-primary-400 mt-0.5" />
+          <span className="w-1 h-1 rounded-full bg-emerald-800 dark:bg-emerald-300 mt-0.5" />
         )}
       </NavLink>
     );

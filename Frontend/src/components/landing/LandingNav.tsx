@@ -69,6 +69,8 @@ const LandingNav: React.FC<LandingNavProps> = ({ theme, onToggleTheme }) => {
           <img
             src={logo}
             alt="AgriFlux"
+            width={32}
+            height={32}
             className="w-8 h-8 rounded-xl object-cover border border-[var(--af-border)]"
           />
           <span className="af-display text-lg font-semibold tracking-tight text-[var(--af-primary-deep)] whitespace-nowrap">

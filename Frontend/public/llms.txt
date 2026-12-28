@@ -1,0 +1,17 @@
+# AgriFlux
+
+> Role-aware climate-smart crop intelligence platform for smallholder farmers and agronomists, combining field mapping, Sentinel-2 vegetation monitoring, paddy leaf disease screening, Open-Meteo weather insights, safety-gated IoT irrigation, and daily farm operations.
+
+AgriFlux supports English, Hindi, Tamil, Telugu, Kannada, and Malayalam. All farm, sensor, actuator, and consultation data is private and requires authenticated user access.
+
+## Public Pages
+
+- [Home](https://agri-flux-sandy.vercel.app/): Landing overview of AgriFlux modules, capabilities, and safety principles.
+- [About](https://agri-flux-sandy.vercel.app/about): Platform mission and architecture summary.
+- [Sign In](https://agri-flux-sandy.vercel.app/login): Authenticated access for farmers, agronomists, and administrators.
+- [Create Account](https://agri-flux-sandy.vercel.app/register): Register a new farmer account.
+
+## Discovery
+
+- [Sitemap](https://agri-flux-sandy.vercel.app/sitemap.xml): XML sitemap of public AgriFlux pages.
+- [Robots](https://agri-flux-sandy.vercel.app/robots.txt): Crawler access rules (private API and dashboard routes disallowed).

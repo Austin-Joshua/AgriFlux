@@ -745,6 +745,10 @@ const Dashboard: React.FC = () => {
                 <img
                   src="/images/knowledge/climate_satellite.webp"
                   alt="Aerial agricultural fields"
+                  width={640}
+                  height={360}
+                  fetchPriority="high"
+                  decoding="async"
                   className="w-full h-full object-cover object-center"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-[#171d2b]/90 via-[#171d2b]/45 to-[#171d2b]/20" />

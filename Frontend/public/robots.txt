@@ -1,0 +1,20 @@
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /register
+Allow: /about
+Disallow: /api/
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /settings
+Disallow: /operations
+Disallow: /finance
+Disallow: /farms
+Disallow: /reports
+Disallow: /schedules
+Disallow: /disease-diagnosis
+Disallow: /crop-health
+Disallow: /book-consultation
+Disallow: /agronomist
+
+Sitemap: https://agri-flux-sandy.vercel.app/sitemap.xml
