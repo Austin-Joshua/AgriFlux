@@ -1,20 +1,18 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-} from 'recharts';
+const AgronomistVisitsChart = lazy(() =>
+  import('../components/charts/AgronomistCharts').then((m) => ({
+    default: m.AgronomistVisitsChart,
+  }))
+);
+const AgronomistCasePieChart = lazy(() =>
+  import('../components/charts/AgronomistCharts').then((m) => ({
+    default: m.AgronomistCasePieChart,
+  }))
+);
 import {
   Calendar,
   AlertTriangle,
@@ -607,8 +605,8 @@ const AgronomistDashboard: React.FC = () => {
                   role="img"
                   aria-label={t('agronomist.fieldVisitsTrend', 'Scheduled Consultations')}
                 >
-                  <ResponsiveContainer width="100%" height={195}>
-                    <AreaChart
+                  <Suspense fallback={<div className="h-[195px] w-full rounded-xl bg-[var(--af-surface-warm)]/40" />}>
+                    <AgronomistVisitsChart
                       data={Object.entries(
                         consultations.reduce<Record<string, number>>((acc, c) => {
                           acc[c.date] = (acc[c.date] || 0) + 1;
@@ -617,43 +615,12 @@ const AgronomistDashboard: React.FC = () => {
                       )
                         .sort(([a], [b]) => a.localeCompare(b))
                         .map(([date, visits]) => ({ date, visits }))}
-                      margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
-                    >
-                      <defs>
-                        <linearGradient id="agVisitsGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.34} />
-                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.02} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
-                      <XAxis
-                        dataKey="date"
-                        tick={{ fontSize: 10, fill: chartAxisColor }}
-                        axisLine={false}
-                        tickLine={false}
-                      />
-                      <YAxis
-                        allowDecimals={false}
-                        tick={{ fontSize: 11, fill: chartAxisColor }}
-                        axisLine={false}
-                        tickLine={false}
-                      />
-                      <Tooltip
-                        contentStyle={tooltipStyle}
-                        formatter={(val: number) => [
-                          val,
-                          t('agronomist.visitsShort', 'Consultations'),
-                        ]}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="visits"
-                        stroke="#3b82f6"
-                        fill="url(#agVisitsGrad)"
-                        strokeWidth={2.2}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
+                      chartGridColor={chartGridColor}
+                      chartAxisColor={chartAxisColor}
+                      tooltipStyle={tooltipStyle}
+                      visitsLabel={t('agronomist.visitsShort', 'Consultations')}
+                    />
+                  </Suspense>
                 </div>
               )}
             </div>
@@ -694,25 +661,12 @@ const AgronomistDashboard: React.FC = () => {
               ) : (
                 <>
                   <div className="flex justify-center my-auto" aria-hidden="true">
-                    <PieChart width={148} height={148} accessibilityLayer={false} tabIndex={-1}>
-                      <Pie
-                        rootTabIndex={-1}
+                    <Suspense fallback={<div className="w-[148px] h-[148px] rounded-full bg-[var(--af-surface-warm)]/40" />}>
+                      <AgronomistCasePieChart
                         data={caseData.filter((c) => c.value > 0)}
-                        cx={74}
-                        cy={74}
-                        innerRadius={42}
-                        outerRadius={66}
-                        dataKey="value"
-                        stroke="none"
-                      >
-                        {caseData
-                          .filter((c) => c.value > 0)
-                          .map((c, i) => (
-                            <Cell key={i} fill={c.color} />
-                          ))}
-                      </Pie>
-                      <Tooltip contentStyle={tooltipStyle} />
-                    </PieChart>
+                        tooltipStyle={tooltipStyle}
+                      />
+                    </Suspense>
                   </div>
                   <div className="space-y-1.5 mt-1">
                     {caseData.map((c) => (
