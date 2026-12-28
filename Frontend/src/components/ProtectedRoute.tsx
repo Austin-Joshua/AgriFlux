@@ -61,16 +61,16 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles 
           <div className="w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto mb-4 text-2xl">
             🛡️
           </div>
-          <h2 className="text-xl font-black text-slate-900 dark:text-white font-display">
+          <h1 className="text-xl font-black text-slate-900 dark:text-white font-display">
             {t('auth.workspaceRestricted', 'Workspace Restricted')}
-          </h2>
+          </h1>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-dark-300 mt-2 leading-relaxed">
             {t('auth.workspaceReserved', 'This workspace is reserved for')}{' '}
             <span className="font-bold text-slate-800 dark:text-dark-100">
               {allowedRoles.map((r) => roleLabels[r] || r).join(' / ')}
             </span>{' '}
             {t('auth.currentlyLoggedInAs', 'accounts. You are currently logged in as a')}{' '}
-            <span className="font-bold text-emerald-600 dark:text-emerald-400 capitalize">
+            <span className="font-bold text-emerald-800 dark:text-emerald-300 capitalize">
               {roleLabels[user.role] || user.role}
             </span>
             .
