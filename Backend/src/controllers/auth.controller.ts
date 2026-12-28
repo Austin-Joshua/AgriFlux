@@ -127,6 +127,15 @@ const registerInMemoryUser = (u: any) => {
   if (u.displayPhone) inMemoryUsers.set(u.displayPhone.replace(/\s+/g, ''), u);
 };
 
+export const findInMemoryAgronomistById = (expertId: string): any | null => {
+  for (const u of inMemoryUsers.values()) {
+    if (u?.role === 'agronomist' && String(u.id || u._id) === expertId) {
+      return u;
+    }
+  }
+  return null;
+};
+
 // Seed demo users
 demoUsersList.forEach(registerInMemoryUser);
 
@@ -678,9 +687,9 @@ export const socialLogin = async (req: Request, res: Response) => {
         revokeUserSockets(String(user._id));
       }
     } else {
-      // Create new user record
+      // Create new user record with unpredictable random password hash (never derived from googleUid)
       isNewUser = true;
-      const placeholderHash = await bcrypt.hash(googleUid + '_google_auth', 10);
+      const placeholderHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
       user = await User.create({
         id: crypto.randomUUID(),
         name,

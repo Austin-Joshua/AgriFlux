@@ -603,6 +603,7 @@ export async function runAuditSecuritySuite47Tests(): Promise<
     } finally {
       (ActuatorCommandModel as any).find = origCmdFind;
       if (origReady) Object.defineProperty(mongooseMod.connection, 'readyState', origReady);
+      else delete (mongooseMod.connection as any).readyState;
     }
 
     const assistantSrc = fs.readFileSync(

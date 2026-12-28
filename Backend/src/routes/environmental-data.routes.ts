@@ -75,7 +75,7 @@ router.post(
   environmentalController.ingestSatelliteData
 );
 
-router.post('/soil/ingest', auth, requireRole('admin'), environmentalController.ingestSoilData);
+router.post('/soil/ingest', auth, environmentalController.ingestSoilData);
 
 router.post(
   '/crop-statistics/ingest',
