@@ -17,7 +17,7 @@ import Field from '../../../Database/Models/Field';
 import SoilObservation from '../../../Database/Models/SoilObservation';
 import Consultation from '../../../Database/Models/Consultation';
 import * as dbConfig from '../config/db';
-import { env, OWNER_ADMIN_EMAIL } from '../config/env';
+import { env, getOwnerAdminEmail } from '../config/env';
 import { ingestSoilData, getSatelliteNDVI } from '../controllers/environmental-data.controller';
 import { SoilDataService } from '../services/soil-data.service';
 import { socialLogin } from '../controllers/auth.controller';
@@ -417,7 +417,7 @@ export async function runSecurityHardeningSuite48Tests(): Promise<
           }) as any;
           try {
             await getSatelliteNDVI(
-              { query: {}, user: { id: 'u1', email: OWNER_ADMIN_EMAIL, role: 'admin' } } as any,
+              { query: {}, user: { id: 'u1', email: getOwnerAdminEmail(), role: 'admin' } } as any,
               resSat
             );
           } finally {

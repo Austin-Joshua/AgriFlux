@@ -19,7 +19,7 @@ import jwt from 'jsonwebtoken';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import User from '../../../Database/Models/User';
 import * as dbConfig from '../config/db';
-import { env, OWNER_ADMIN_EMAIL } from '../config/env';
+import { env, getOwnerAdminEmail } from '../config/env';
 import {
   auth,
   escapeRegExp,
@@ -143,7 +143,7 @@ export async function runFullAuditHardeningTests(): Promise<
   // 3. Shared isOwnerOrAdmin / isRealAdmin reject demo admin and non-owner admin accounts
   try {
     assert.strictEqual(
-      isRealAdmin({ role: 'admin', isDemo: false, email: OWNER_ADMIN_EMAIL }),
+      isRealAdmin({ role: 'admin', isDemo: false, email: getOwnerAdminEmail() }),
       true
     );
     assert.strictEqual(
@@ -151,7 +151,7 @@ export async function runFullAuditHardeningTests(): Promise<
       false
     );
     assert.strictEqual(
-      isRealAdmin({ role: 'admin', isDemo: true, email: OWNER_ADMIN_EMAIL }),
+      isRealAdmin({ role: 'admin', isDemo: true, email: getOwnerAdminEmail() }),
       false
     );
     assert.strictEqual(
@@ -159,7 +159,7 @@ export async function runFullAuditHardeningTests(): Promise<
         id: 'admin-1',
         role: 'admin',
         isDemo: true,
-        email: OWNER_ADMIN_EMAIL,
+        email: getOwnerAdminEmail(),
       }),
       false
     );
@@ -168,7 +168,7 @@ export async function runFullAuditHardeningTests(): Promise<
         id: 'admin-1',
         role: 'admin',
         isDemo: false,
-        email: OWNER_ADMIN_EMAIL,
+        email: getOwnerAdminEmail(),
       }),
       true
     );
@@ -396,7 +396,7 @@ export async function runFullAuditHardeningTests(): Promise<
       const rIssue = mockRes();
       await issueAdminResetCode(
         mockReq({
-          user: { id: 'real-admin', role: 'admin', isDemo: false, email: OWNER_ADMIN_EMAIL },
+          user: { id: 'real-admin', role: 'admin', isDemo: false, email: getOwnerAdminEmail() },
           params: { userId: String(target._id) },
         }),
         rIssue

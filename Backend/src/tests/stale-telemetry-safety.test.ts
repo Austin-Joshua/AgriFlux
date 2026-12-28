@@ -19,6 +19,7 @@
  * 15. Cross-user isolation: farmer cannot submit telemetry for another user ID (HTTP 403).
  */
 
+import { getOwnerAdminEmail } from '../config/env';
 import assert from 'assert';
 import { FieldIntelligenceService } from '../services/field-intelligence.service';
 import { evaluateTelemetryQuality, TELEMETRY_FRESHNESS_WINDOW_MINUTES } from '../types/telemetry';
@@ -539,7 +540,7 @@ export async function runStaleTelemetrySafetyTests(): Promise<
         forceOverride: true,
         overrideReason: 'Admin emergency override after verified field inspection.',
       },
-      user: { email: 'austinjoshuamj@gmail.com', role: 'admin', isDemo: false },
+      user: { email: getOwnerAdminEmail(), role: 'admin', isDemo: false },
     };
     const adminOverrideRes = createMockRes();
     await controlPump(adminOverrideReq, adminOverrideRes);

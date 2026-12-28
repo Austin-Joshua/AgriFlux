@@ -10,7 +10,7 @@ import { rateLimit } from 'express-rate-limit';
 import hpp from 'hpp';
 import crypto from 'crypto';
 import { connectDB, isDBConnected } from './config/db';
-import { env, validateProductionSecurity } from './config/env';
+import { env, getOwnerAdminEmail, validateProductionSecurity } from './config/env';
 import { issueActuatorCommand } from './controllers/iot.controller';
 import authRoutes from './routes/auth.routes';
 import aiRoutes from './routes/ai.routes';
@@ -35,6 +35,7 @@ import schedulerRoutes from './routes/scheduler.routes';
 import { schedulerWorker } from './services/scheduler.worker';
 import { blockchain } from './services/blockchain.service';
 import {
+  extractAuthToken,
   extractCookieToken,
   isRealAdmin,
   isTokenVersionValid,
@@ -77,6 +78,11 @@ if (env.NODE_ENV === 'production') {
     console.error('❌ [FATAL SECURITY CONFIG] Production startup aborted:');
     securityCheck.errors.forEach((e) => console.error(`   - ${e}`));
     process.exit(1);
+  }
+  if (!getOwnerAdminEmail()) {
+    console.warn(
+      '⚠️  [SECURITY NOTICE] OWNER_ADMIN_EMAIL is not configured; administrator access is disabled for all accounts.'
+    );
   }
 }
 
@@ -421,20 +427,32 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
   next();
 });
 
-// Lightweight Readiness Probe (does not expose internal ledger details)
+// Lightweight Readiness Probe (strictly minimal public status)
 app.get(['/ready', '/api/ready'], (_req: Request, res: Response) => {
   const ready = isDBConnected || env.NODE_ENV !== 'production';
   return res.status(ready ? 200 : 503).json({
     ready,
     status: ready ? 'ready' : 'unavailable',
-    database: isDBConnected ? 'connected' : 'disconnected',
     timestamp: new Date().toISOString(),
   });
 });
 
-// Comprehensive Health & Telemetry Diagnostic Check
-app.get(['/health', '/api/health'], (_req: Request, res: Response) => {
-  const mem = process.memoryUsage();
+// Returns true only for an authenticated real owner admin (never throws on health checks)
+const isHealthCallerOwnerAdmin = async (req: Request): Promise<boolean> => {
+  try {
+    const token = extractAuthToken(req);
+    if (!token) return false;
+    const decoded: any = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] });
+    if (decoded?.scope === 'socket') return false;
+    if (!(await isTokenVersionValid(decoded))) return false;
+    return isRealAdmin(decoded);
+  } catch {
+    return false;
+  }
+};
+
+// Public Health Probe: minimal status for anonymous/non-admin callers; full diagnostics for owner admin
+app.get(['/health', '/api/health'], async (req: Request, res: Response) => {
   const bHealth = blockchain.getHealthStatus();
 
   // Determine overall status truthfully:
@@ -452,10 +470,19 @@ app.get(['/health', '/api/health'], (_req: Request, res: Response) => {
   }
 
   const httpStatus = overallStatus === 'unavailable' ? 503 : 200;
+  const timestamp = new Date().toISOString();
 
-  res.status(httpStatus).json({
+  if (!(await isHealthCallerOwnerAdmin(req))) {
+    return res.status(httpStatus).json({
+      status: overallStatus,
+      timestamp,
+    });
+  }
+
+  const mem = process.memoryUsage();
+  return res.status(httpStatus).json({
     status: overallStatus,
-    system: 'AgriFlux Autonomous Intelligence Mesh',
+    system: 'AgriFlux Backend API',
     environment: env.NODE_ENV === 'production' ? 'production' : 'development',
     uptimeSeconds: Math.floor(process.uptime()),
     workerPid: process.pid,
@@ -482,7 +509,7 @@ app.get(['/health', '/api/health'], (_req: Request, res: Response) => {
       degradedReason: bHealth.degradedReason,
       lastBlockHash: blockchain.getLatestBlock()?.hash || 'NONE',
     },
-    timestamp: new Date().toISOString(),
+    timestamp,
   });
 });
 
@@ -512,7 +539,7 @@ app.use('/api/scheduler', schedulerRoutes);
 app.get('/', (_req: Request, res: Response) => {
   res.status(200).json({
     status: 'online',
-    service: 'AgriFlux Autonomous Intelligence Mesh API',
+    service: 'AgriFlux Backend API',
     version: '2.0.0',
     documentation: '/api',
     healthCheck: '/health',

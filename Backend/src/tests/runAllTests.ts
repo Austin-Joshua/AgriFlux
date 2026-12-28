@@ -55,8 +55,15 @@ import { runProxyMlHardeningTests } from './proxy-ml-hardening.test';
 import { runAuditSecuritySuite47Tests } from './audit-security-suite47.test';
 import { runSecurityHardeningSuite48Tests } from './security-hardening-suite48.test';
 import { runSmokeSocketSoilTests } from './smoke-socket-soil.test';
+import { runPhase1KnownGapsTests } from './phase1-known-gaps.test';
+import { env } from '../config/env';
 
 async function main() {
+  // Deterministic non-personal owner admin email for local/CI tests when env var is unset
+  if (!env.OWNER_ADMIN_EMAIL && !process.env.OWNER_ADMIN_EMAIL) {
+    (env as any).OWNER_ADMIN_EMAIL = 'owner-admin-test@example.com';
+    process.env.OWNER_ADMIN_EMAIL = 'owner-admin-test@example.com';
+  }
   console.log('================================================================');
   console.log('       AGRIFLUX FULL-STACK AUTOMATED TEST SUITE EXECUTION       ');
   console.log('================================================================');
@@ -255,6 +262,10 @@ async function main() {
     {
       name: 'Suite 49: Single-Field Pump Auto-Select, Reviewer DB Name, Socket-Only Token, Soil Proximity & Safe Errors',
       runner: runSmokeSocketSoilTests,
+    },
+    {
+      name: 'Suite 50: Phase 1 Known Gaps — Socket Retry, Minimal Public Health, Env OWNER_ADMIN_EMAIL & Report Hygiene',
+      runner: runPhase1KnownGapsTests,
     },
   ];
 

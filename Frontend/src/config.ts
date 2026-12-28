@@ -5,16 +5,8 @@ const isVercelHost =
 
 export const API_URL = isVercelHost ? '/api' : import.meta.env.VITE_API_URL || '/api';
 
-// Single designated owner administrator account across AgriFlux.
-export const OWNER_ADMIN_EMAIL = 'austinjoshuamj@gmail.com';
-
+// Administrator ownership is verified exclusively by the backend OWNER_ADMIN_EMAIL env var
+// and returned as `user.isOwnerAdmin` (no owner email is hardcoded in this public repository).
 export const isOwnerAdminUser = (
-  user?: { role?: string; isDemo?: boolean; email?: string } | null
-): boolean =>
-  Boolean(
-    user &&
-      user.role === 'admin' &&
-      user.isDemo !== true &&
-      typeof user.email === 'string' &&
-      user.email.trim().toLowerCase() === OWNER_ADMIN_EMAIL
-  );
+  user?: { role?: string; isDemo?: boolean; isOwnerAdmin?: boolean } | null
+): boolean => Boolean(user && user.role === 'admin' && user.isDemo !== true && user.isOwnerAdmin === true);

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { API_URL } from '../config';
 import { getInMemoryToken, getOptionalAuthHeaders } from '../lib/authToken';
+import { getSocketTokenRetryDelayMs } from './socketRetry';
 import {
   AckState,
   INITIAL_ACK_STATE,
@@ -28,19 +29,24 @@ const ACK_TIMEOUT_MS = 15000;
 /**
  * Requests a short-lived, socket-only JWT from the same-origin authenticated API.
  * Never persists the token to localStorage/sessionStorage or the REST in-memory slot.
+ * Distinguishes auth rejection (401/403 — do not retry) from transient failures (retry with backoff).
  */
-async function fetchSocketToken(): Promise<string | null> {
+async function fetchSocketToken(): Promise<{ token: string | null; stopRetrying: boolean }> {
   try {
     const res = await fetch(`${API_URL}/auth/socket-token`, {
       method: 'POST',
       credentials: 'include',
       headers: getOptionalAuthHeaders(),
     });
-    if (!res.ok) return null;
+    if (res.status === 401 || res.status === 403) {
+      return { token: null, stopRetrying: true };
+    }
+    if (!res.ok) return { token: null, stopRetrying: false };
     const data = await res.json();
-    return typeof data?.token === 'string' && data.token ? data.token : null;
+    const token = typeof data?.token === 'string' && data.token ? data.token : null;
+    return { token, stopRetrying: false };
   } catch {
-    return null;
+    return { token: null, stopRetrying: false };
   }
 }
 
@@ -110,6 +116,25 @@ export const useIoT = (options: UseIoTOptions = {}) => {
 
     let cancelled = false;
     let socket: Socket | null = null;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryAttempt = 0;
+
+    const clearRetryTimer = () => {
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+    };
+
+    const scheduleRetry = () => {
+      if (cancelled || retryTimer) return;
+      const delay = getSocketTokenRetryDelayMs(retryAttempt);
+      retryAttempt += 1;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        if (!cancelled) void connectWithSocketToken();
+      }, delay);
+    };
 
     const wsUrl =
       import.meta.env.VITE_WS_URL ||
@@ -119,12 +144,15 @@ export const useIoT = (options: UseIoTOptions = {}) => {
         : 'https://agriflux-backend.onrender.com');
 
     const connectWithSocketToken = async () => {
-      const initialToken = await fetchSocketToken();
-      if (cancelled || !initialToken) {
-        if (!cancelled) setSocketConnected(false);
+      const { token: initialToken, stopRetrying } = await fetchSocketToken();
+      if (cancelled) return;
+      if (!initialToken) {
+        setSocketConnected(false);
+        if (!stopRetrying) scheduleRetry();
         return;
       }
 
+      retryAttempt = 0;
       let usedInitialToken = false;
       socket = io(wsUrl, {
         withCredentials: true,
@@ -134,7 +162,7 @@ export const useIoT = (options: UseIoTOptions = {}) => {
             cb({ token: initialToken });
             return;
           }
-          void fetchSocketToken().then((fresh) => {
+          void fetchSocketToken().then(({ token: fresh }) => {
             cb(fresh ? { token: fresh } : {});
           });
         },
@@ -143,6 +171,8 @@ export const useIoT = (options: UseIoTOptions = {}) => {
       });
 
       socket.on('connect', () => {
+        retryAttempt = 0;
+        clearRetryTimer();
         setSocketConnected(true);
         if (fieldId && socket) socket.emit('join-field', fieldId);
       });
@@ -218,6 +248,7 @@ export const useIoT = (options: UseIoTOptions = {}) => {
 
     return () => {
       cancelled = true;
+      clearRetryTimer();
       if (socket) {
         socket.disconnect();
       }

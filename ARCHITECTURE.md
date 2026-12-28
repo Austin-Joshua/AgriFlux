@@ -17,7 +17,7 @@ Express 4 + TypeScript API Gateway (Backend/src/server.ts)
   ├── /api/blockchain          Single-service SHA-256 Merkle audit ledger (MongoDB-persisted)
   └── /api/integration         Timing-safe X-Integration-Key external stats API
         │
-        ├── MongoDB Atlas (cluster0.x04bfe7.mongodb.net / db: agriflux)
+        ├── MongoDB Atlas (configured via backend-only MONGODB_URI)
         │     Models: User, Farm, Field, Device, ActuatorCommand, IoTReading,
         │             IoTAggregate, FieldRecommendation, Conversation, Consultation,
         │             Report, BlockchainBlock, HistoricalWeather, SatelliteObservation,

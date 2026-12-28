@@ -3,12 +3,14 @@ import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import User from '../../../Database/Models/User';
 import { isDBConnected } from '../config/db';
-import { env, OWNER_ADMIN_EMAIL } from '../config/env';
+import { env, getOwnerAdminEmail } from '../config/env';
 
 const JWT_SECRET = env.JWT_SECRET;
 
-export const isOwnerAdminEmail = (email?: unknown): boolean =>
-  typeof email === 'string' && email.trim().toLowerCase() === OWNER_ADMIN_EMAIL;
+export const isOwnerAdminEmail = (email?: unknown): boolean => {
+  const owner = getOwnerAdminEmail();
+  return Boolean(owner && typeof email === 'string' && email.trim().toLowerCase() === owner);
+};
 
 let socketRevoker: ((userId: string) => void) | null = null;
 

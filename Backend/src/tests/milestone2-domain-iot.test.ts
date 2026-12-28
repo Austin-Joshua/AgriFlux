@@ -12,6 +12,7 @@
  * 9. Room authorization checks (unauthenticated/unauthorized field access denied)
  * 10. Farm/Field/Device schemas loaded cleanly without silent 30-day TTL on IoTReading
  */
+import { getOwnerAdminEmail } from '../config/env';
 import assert from 'assert';
 import Farm from '../../../Database/Models/Farm';
 import Field from '../../../Database/Models/Field';
@@ -229,7 +230,7 @@ export async function runMilestone2DomainIoTTests(): Promise<
     );
     assert.strictEqual(
       await canUserAccessField(
-        { id: 'admin-1', email: 'austinjoshuamj@gmail.com', role: 'admin', isDemo: false },
+        { id: 'admin-1', email: getOwnerAdminEmail(), role: 'admin', isDemo: false },
         'field-other-tenant'
       ),
       true
@@ -243,7 +244,7 @@ export async function runMilestone2DomainIoTTests(): Promise<
     );
     assert.strictEqual(
       await canUserAccessField(
-        { id: 'admin-3', email: 'austinjoshuamj@gmail.com', role: 'admin', isDemo: true },
+        { id: 'admin-3', email: getOwnerAdminEmail(), role: 'admin', isDemo: true },
         'field-other-tenant'
       ),
       false

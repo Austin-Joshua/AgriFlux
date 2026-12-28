@@ -2,6 +2,7 @@
  * Automated Test Suite: Sprint D Phase C — CDSE OAuth2 & Sentinel Hub Statistical API (Suite 23)
  */
 import assert from 'assert';
+import { getOwnerAdminEmail } from '../config/env';
 import axios from 'axios';
 import {
   CDSE_STATISTICS_URL,
@@ -511,7 +512,7 @@ export async function runMilestone8CdseStatisticsTests(): Promise<
       SatelliteProcessingService.queryObservations = async () =>
         origQuery.call(SatelliteProcessingService, {});
       const mockReq: any = {
-        user: { id: 'admin-test', role: 'admin', email: 'austinjoshuamj@gmail.com', isDemo: false },
+        user: { id: 'admin-test', role: 'admin', email: getOwnerAdminEmail(), isDemo: false },
         query: {},
       };
       let statusCode = 0;
