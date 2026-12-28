@@ -5,6 +5,7 @@
  * users, and Admin override stays audited.
  */
 import assert from 'assert';
+import { getOwnerAdminEmail } from '../config/env';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import Farm from '../../../Database/Models/Farm';
@@ -201,7 +202,7 @@ export async function runItem1PumpOwnershipTests(): Promise<
         deviceId: 'dev-b-01',
         user: {
           id: String(admin),
-          email: 'austinjoshuamj@gmail.com',
+          email: getOwnerAdminEmail(),
           role: 'admin',
           isDemo: false,
         },

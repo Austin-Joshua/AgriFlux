@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
-import { API_URL, OWNER_ADMIN_EMAIL } from '../config';
+import { API_URL } from '../config';
 
 type AdminTab = 'overview' | 'users' | 'blockchain' | 'actuators' | 'system' | 'activity';
 
@@ -38,6 +38,7 @@ interface RealUserRow {
   email: string;
   phone: string;
   role: 'farmer' | 'agronomist' | 'admin';
+  isOwnerAdmin?: boolean;
   location?: string;
   farmName?: string;
   createdAt?: string;
@@ -127,6 +128,8 @@ const AdminDashboard: React.FC = () => {
         axios.get(`${API_URL}/auth/users`, { headers: authHeaders(), timeout: 15000 }),
         axios.get(`${API_URL}/blockchain/chain`, { headers: authHeaders(), timeout: 15000 }),
         axios.get(`${API_URL}/health`, {
+          headers: authHeaders(),
+          withCredentials: true,
           timeout: 15000,
           // Accept 503 health payloads so cold-start/degraded state renders truthfully instead of "—".
           validateStatus: (status) => (status >= 200 && status < 300) || status === 503,
@@ -654,7 +657,7 @@ const AdminDashboard: React.FC = () => {
                     </td>
                     <td className="py-2.5 px-2 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-2">
-                        {u.email?.trim().toLowerCase() === OWNER_ADMIN_EMAIL ? (
+                        {u.isOwnerAdmin ? (
                           <span className="h-8 px-2.5 rounded-lg border border-[var(--af-border)] bg-[var(--af-gold-soft)] text-[11px] font-bold text-[var(--af-heading-primary)] inline-flex items-center">
                             {t('auth.ownerAdmin', 'Owner Admin')}
                           </span>

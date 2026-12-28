@@ -1,16 +1,17 @@
 # AgriFlux — Unresolved Blockers (`UNRESOLVED_BLOCKERS.md`)
 
-**Audit Date:** 2026-12-28
+**Last Updated:** 2026-12-28  
+**Note:** Security-sensitive remediation details and database migration commands are stored privately in `audit-private/` (git-ignored).
 
-| # | Blocker / Gap | Category | Impact | Exact Next Action |
+| # | Blocker / Gap | Category | Impact | Next Action |
 |---|---|---|---|---|
-| 1 | **Physical ESP32-to-pump relay hardware demo** | Hardware | Real-world IoT end-to-end claim remains **UNTESTED** | Follow `FINAL_DEMONSTRATION_CHECKLIST.md` with physical ESP32, DHT22, capacitive moisture probe, relay, and `ROOT_CA` PEM. |
-| 2 | **Open PRs `#5` and `#6` overlap on 4 soil files** | Release / Git | Cannot deploy fixes until merged & reconciled | Merge PR `#5` first (or close/rebase), reconcile soil files with PR `#6`, and drop legacy non-partial `soilobservations` unique index once on Atlas. |
-| 3 | **Live Render ML ONNX service unreachable from local audit** | External Infra | Post-deploy ONNX cold-start & `/ready` not re-verified this session | After deploy, run `curl https://<ml-host>/ready` and one authenticated `/predict/disease` check. |
-| 4 | **Atlas `satelliteobservations` has `0` rows** | Prod Verification | Live CDSE NDVI works locally (`1,923ms`), but Render → Atlas persistence not yet observed | Verify CDSE env vars on Render; trigger `POST /api/environmental/satellite/ndvi/process` for `Austin Farm`. |
-| 5 | **Legacy Google password migration not yet run on prod** | Security Ops | Any pre-PR-#5 Google-created Atlas user could retain old derived password hash | Run `npx ts-node Backend/src/scripts/fix-legacy-google-passwords.ts` (dry-run) against prod before deciding on `--apply`. |
-| 6 | **`pillow==13.0.0` CVE-2026-137940 (2 moderate Dependabot alerts)** | Supply Chain | Open GitHub alerts (mitigated: `ImageMath` unused, JPEG/PNG/WEBP RGB only) | Upgrade `pillow` in `requirements-inference*.txt` once PyPI publishes a patched version. |
-| 7 | **DES APY raw `.xls` lacks embedded Crop/Season headers** | ML Scientific | Yield dataset is **Conditionally Ready** (`user_confirmed`) | Archive a DES portal export or screenshot clearly showing `Tamil Nadu / Rice / Whole Year`. |
-| 8 | **Interactive Google Sign-In popup & native Indic UX review** | Human QA | Real Google account flow & safety phrasing in `hi/ta/te/kn/ml` unreviewed by native speakers | Run live Google Sign-In check + native-speaker review of pump safety & recovery codes. |
-| 9 | **Authenticated Lighthouse JSON suite** | QA | Public Lighthouse verified `100/100` A11y/BP/SEO/AG; authenticated routes checked functionally via Playwright only | Run `lighthouse-audit.mjs --group=farmer|agronomist|admin` against staging/test accounts. |
-| 10 | **5 excluded local ML/scratch files uncommitted** | Workspace Hygiene | Kept untouched per directive | Move to an ML experiment branch or remove `download_dataset.py` when ready. |
+| 1 | **Physical ESP32-to-pump relay hardware test** | Hardware | Physical IoT end-to-end flow is **not verified** | Complete physical bench/field test with real ESP32, DHT22, moisture probe, relay, and server root CA. |
+| 2 | **Soil observation unique index migration on production DB** | Database | New partial unique indexes require dropping the legacy index in a planned window | Review migration & rollback plan in `audit-private/` before running on production. |
+| 3 | **Render `OWNER_ADMIN_EMAIL` configuration** | Deployment | Required before merging Phase 1 so the single owner retains admin access | Set `OWNER_ADMIN_EMAIL` in Render backend environment variables **before** merging Phase 1 PR. |
+| 4 | **Remote ML ONNX service post-deploy check** | External Infra | Deployed ONNX `/ready` and cold-start inference need confirmation from an external host | Verify `/ready` (`200`, integrity verified, model version present) and one authenticated disease check post-deploy. |
+| 5 | **Persisted satellite NDVI check on deployed backend** | Prod Verification | Live read-only CDSE processing works locally; deployed persistence needs verification | Confirm CDSE env vars on Render and trigger one authorized field NDVI run. |
+| 6 | **Legacy Google-account password migration (dry-run review)** | Security Ops | Needs dry-run audit against production before any write action | Run `fix-legacy-google-passwords.ts` in default dry-run mode first and review output privately. |
+| 7 | **Python image dependency advisory** | Supply Chain | Tracked via GitHub Dependabot; mitigated at application layer | Upgrade once an upstream patched release is published and rerun ML tests. |
+| 8 | **Yield dataset crop/season source proof** | ML Scientific | Candidate model stays experimental until portal filter headers are archived | Archive an official DES export or screenshot showing State, Crop, and Season filters. |
+| 9 | **Interactive Google Sign-In & native Indic language review** | Human QA | Real Google popup flow and safety-critical phrasing in `hi/ta/te/kn/ml` need human review | Test Google Sign-In with real accounts and obtain native-speaker review of pump/recovery copy. |
+| 10 | **Authenticated Lighthouse suite & full phase audit** | QA | Public pages audited; signed-in route Lighthouse scores pending in Phase 7 | Run authenticated mobile/desktop light/dark audits during Phase 7. |

@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import mongoose from 'mongoose';
 import User from '../../../Database/Models/User';
 import { isDBConnected } from '../config/db';
-import { env, OWNER_ADMIN_EMAIL } from '../config/env';
+import { env } from '../config/env';
 import { blockchain } from '../services/blockchain.service';
 import {
   AUTH_COOKIE_NAME,
@@ -520,6 +520,7 @@ export const login = async (req: Request, res: Response) => {
         email: user.email,
         phoneVerified: user.phoneVerified,
         isDemo: Boolean(user.isDemo),
+        isOwnerAdmin: isRealAdmin(user),
       },
     });
   } catch (error: any) {
@@ -749,6 +750,7 @@ export const socialLogin = async (req: Request, res: Response) => {
         emailVerified: true,
         phoneVerified: user.phoneVerified,
         isDemo: Boolean(user.isDemo),
+        isOwnerAdmin: isRealAdmin(user),
       },
     });
   } catch (error: any) {
@@ -834,7 +836,7 @@ export const updateUserRole = async (req: Request, res: Response) => {
     if (role === 'admin' && !targetIsOwner) {
       return res.status(403).json({
         success: false,
-        message: `Forbidden: only ${OWNER_ADMIN_EMAIL} may hold the administrator role.`,
+        message: 'Forbidden: administrator role is restricted to the designated owner account.',
       });
     }
     if (targetIsOwner && role !== 'admin') {
@@ -883,6 +885,7 @@ const sanitizeUserProfile = (u: any) => ({
   emailVerified: Boolean(u.emailVerified),
   phoneVerified: Boolean(u.phoneVerified),
   isDemo: Boolean(u.isDemo),
+  isOwnerAdmin: isRealAdmin(u),
   createdAt: u.createdAt,
   updatedAt: u.updatedAt,
 });
@@ -1293,6 +1296,7 @@ export const listUsers = async (req: Request, res: Response) => {
       location: String(u.location || ''),
       emailVerified: Boolean(u.emailVerified),
       phoneVerified: Boolean(u.phoneVerified),
+      isOwnerAdmin: isOwnerAdminEmail(u.email),
       createdAt: u.createdAt,
       updatedAt: u.updatedAt,
     }));

@@ -29,6 +29,7 @@ export interface User {
   emailVerified?: boolean;
   phoneVerified?: boolean;
   isDemo?: boolean;
+  isOwnerAdmin?: boolean;
 }
 
 export interface RegisterData {

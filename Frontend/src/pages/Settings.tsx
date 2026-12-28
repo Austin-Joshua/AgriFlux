@@ -27,7 +27,7 @@ import {
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { auth, googleProvider } from '../lib/firebase';
-import { API_URL, OWNER_ADMIN_EMAIL, isOwnerAdminUser } from '../config';
+import { API_URL, isOwnerAdminUser } from '../config';
 import {
   getFriendlyApiError,
   isTransientGatewayError,
@@ -101,7 +101,13 @@ const Settings: React.FC = () => {
     'Disabled in demo mode: demo accounts cannot change profiles, passwords, or roles.'
   );
   const [adminUsers, setAdminUsers] = useState<
-    { id: string; name: string; email: string; role: 'farmer' | 'agronomist' | 'admin' }[]
+    {
+      id: string;
+      name: string;
+      email: string;
+      role: 'farmer' | 'agronomist' | 'admin';
+      isOwnerAdmin?: boolean;
+    }[]
   >([]);
   const [loadingAdminUsers, setLoadingAdminUsers] = useState(false);
   const [updatingRoleId, setUpdatingRoleId] = useState<string | null>(null);
@@ -1298,7 +1304,7 @@ const Settings: React.FC = () => {
                             </span>
                           </td>
                           <td className="py-2 px-2 text-right whitespace-nowrap">
-                            {au.email?.trim().toLowerCase() === OWNER_ADMIN_EMAIL ? (
+                            {au.isOwnerAdmin ? (
                               <span className="h-8 px-2.5 rounded-lg border border-[var(--af-border)] bg-[var(--af-gold-soft)] text-[11px] font-bold text-[var(--af-heading-primary)] inline-flex items-center">
                                 Owner Admin
                               </span>

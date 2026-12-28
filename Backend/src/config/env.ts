@@ -17,6 +17,7 @@ interface EnvConfig {
   FIREBASE_CLIENT_EMAIL: string;
   FIREBASE_PRIVATE_KEY: string;
   ALLOW_DEMO_LOGIN: boolean;
+  OWNER_ADMIN_EMAIL: string;
   AUDIT_SIGNING_KEY: string;
   AUDIT_LEGACY_VERIFY_KEYS: string[];
   AUDIT_LEGACY_MAX_BLOCK_INDEX: number | null;
@@ -65,6 +66,7 @@ const getEnv = (): EnvConfig => {
       process.env.FIREBASE_CLIENT_EMAIL || 'firebase-adminsdk@agriflux.iam.gserviceaccount.com',
     FIREBASE_PRIVATE_KEY: (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n'),
     ALLOW_DEMO_LOGIN: process.env.ALLOW_DEMO_LOGIN === 'true' || envStatus !== 'production',
+    OWNER_ADMIN_EMAIL: (process.env.OWNER_ADMIN_EMAIL || '').trim().toLowerCase(),
     AUDIT_SIGNING_KEY: process.env.AUDIT_SIGNING_KEY || '',
     AUDIT_LEGACY_VERIFY_KEYS: (process.env.AUDIT_LEGACY_VERIFY_KEYS || '')
       .split(',')
@@ -89,9 +91,14 @@ const getEnv = (): EnvConfig => {
   };
 };
 
-export const OWNER_ADMIN_EMAIL = 'austinjoshuamj@gmail.com';
-
 export const env = getEnv();
+
+/**
+ * Returns the normalized single-owner administrator email configured via OWNER_ADMIN_EMAIL.
+ * Never hardcoded in the repository; returns '' when unset so no account receives admin access.
+ */
+export const getOwnerAdminEmail = (): string =>
+  (env.OWNER_ADMIN_EMAIL || process.env.OWNER_ADMIN_EMAIL || '').trim().toLowerCase();
 
 /**
  * Strict production security validator.

@@ -15,7 +15,7 @@ import express from 'express';
 import http from 'http';
 import jwt from 'jsonwebtoken';
 import User from '../../../Database/Models/User';
-import { env, OWNER_ADMIN_EMAIL, validateProductionSecurity } from '../config/env';
+import { env, getOwnerAdminEmail, validateProductionSecurity } from '../config/env';
 import { auth } from '../middleware/auth';
 import { getUserConsultations } from '../controllers/consultation.controller';
 import { login, register } from '../controllers/auth.controller';
@@ -255,7 +255,12 @@ export async function runAuditSecuritySuite47Tests(): Promise<
     assert.deepStrictEqual(leaky, [], `Raw 500 err.message leaks remain in: ${leaky.join(', ')}`);
 
     // Single-owner admin invariants: zero Demo Admin seeding or in-memory login hooks
-    assert.strictEqual(OWNER_ADMIN_EMAIL, 'austinjoshuamj@gmail.com');
+    // Ensure OWNER_ADMIN_EMAIL is configured from env (never hardcoded)
+    if (!getOwnerAdminEmail()) {
+      (env as any).OWNER_ADMIN_EMAIL = 'owner-admin-test@example.com';
+    }
+    const OWNER_ADMIN_EMAIL = getOwnerAdminEmail();
+    assert.ok(OWNER_ADMIN_EMAIL.includes('@'), 'OWNER_ADMIN_EMAIL must be configured in env');
     const dbSrc = fs.readFileSync(path.resolve(__dirname, '../config/db.ts'), 'utf8');
     assert.ok(!dbSrc.includes('admin@agriflux.com'), 'db.ts must never seed admin@agriflux.com');
     assert.ok(!dbSrc.includes('includeDemoAdmin'), 'db.ts must not contain includeDemoAdmin');
@@ -384,7 +389,12 @@ export async function runAuditSecuritySuite47Tests(): Promise<
       env.JWT_SECRET
     );
     const ownerAdminToken = jwt.sign(
-      { id: '507f1f77bcf86cd799439012', role: 'admin', email: OWNER_ADMIN_EMAIL, tv: 0 },
+      {
+        id: '507f1f77bcf86cd799439012',
+        role: 'admin',
+        email: getOwnerAdminEmail(),
+        tv: 0,
+      },
       env.JWT_SECRET
     );
     const origFindById = (User as any).findById;
@@ -394,7 +404,8 @@ export async function runAuditSecuritySuite47Tests(): Promise<
           _id: id,
           id,
           role: id === '507f1f77bcf86cd799439012' ? 'admin' : 'farmer',
-          email: id === '507f1f77bcf86cd799439012' ? OWNER_ADMIN_EMAIL : 'real-farmer@example.com',
+          email:
+            id === '507f1f77bcf86cd799439012' ? getOwnerAdminEmail() : 'real-farmer@example.com',
           isDemo: false,
           tokenVersion: 0,
         }),
@@ -593,7 +604,7 @@ export async function runAuditSecuritySuite47Tests(): Promise<
       assert.strictEqual(
         await callHistory({
           id: 'owner-1',
-          email: OWNER_ADMIN_EMAIL,
+          email: getOwnerAdminEmail(),
           role: 'admin',
           isDemo: false,
         }),
