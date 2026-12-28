@@ -658,7 +658,6 @@
     "low": "Low Risk",
     "medium": "Medium Risk",
     "high": "High Risk",
-    "calibratedFormula": "Calibrated Agronomic Formula",
     "methodologyLabel": "Methodology:",
     "methodologyExplanation": "Yield estimates are computed via calibrated agronomic rule-based formulas incorporating base crop potential, NPK stoichiometry, rainfall distribution, and temperature-humidity indices. This deterministic formula provides advisory guidance and is distinct from trained machine-learning empirical models.",
     "inputParameters": "Input Parameters",
