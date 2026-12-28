@@ -58,6 +58,7 @@ import { runSmokeSocketSoilTests } from './smoke-socket-soil.test';
 import { runPhase1KnownGapsTests } from './phase1-known-gaps.test';
 import { runPhase2DbSecurityTests } from './phase2-db-security.test';
 import { runPhase4SatelliteWeatherTests } from './phase4-satellite-weather.test';
+import { runPhase5IoTSafetyTests } from './phase5-iot-safety.test';
 import { env } from '../config/env';
 
 async function main() {
@@ -276,6 +277,10 @@ async function main() {
     {
       name: 'Suite 52: Phase 4 Satellite & Weather — Valid Pixel Math, Token 401 Retry, Idempotent Persistence & Error Mapping',
       runner: runPhase4SatelliteWeatherTests,
+    },
+    {
+      name: 'Suite 53: Phase 5 IoT & Irrigation Safety — Strict Boolean controlPump, Watchdog, TLS & ACK Invariants',
+      runner: runPhase5IoTSafetyTests,
     },
   ];
 

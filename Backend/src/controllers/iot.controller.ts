@@ -857,15 +857,15 @@ export const getIoTHistory = async (req: Request, res: Response) => {
 export const controlPump = async (req: Request, res: Response) => {
   try {
     const { pumpStatus, deviceId, fieldId, forceOverride, bypassSafetyInterlock } = req.body;
-    if (pumpStatus === undefined || pumpStatus === null) {
+    if (typeof pumpStatus !== 'boolean') {
       return res.status(400).json({
         success: false,
-        message: 'Missing required boolean parameter: pumpStatus (true = ON, false = OFF)',
+        message: 'pumpStatus must be a strict boolean (true = ON, false = OFF).',
       });
     }
 
     const result = await issueActuatorCommand({
-      pumpStatus: Boolean(pumpStatus),
+      pumpStatus,
       deviceId: deviceId ? String(deviceId) : undefined,
       fieldId: fieldId ? String(fieldId) : undefined,
       user: (req as any).user,
@@ -1159,6 +1159,7 @@ export const getPendingCommand = async (req: Request, res: Response) => {
             commandId: newest.commandId,
             action: newest.action,
             targetPumpStatus: newest.targetPumpStatus,
+            expiresAt: newest.expiresAt,
           }
         : null,
     });
