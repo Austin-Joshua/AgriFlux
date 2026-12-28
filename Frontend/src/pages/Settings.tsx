@@ -666,7 +666,7 @@ const Settings: React.FC = () => {
                 onClick={() => setMobileTab(tab.id)}
                 className={`px-2 py-2 rounded-xl text-[11px] font-semibold transition-colors ${
                   mobileTab === tab.id
-                    ? 'bg-[var(--af-forest)] text-[#f6f1e8]'
+                    ? 'bg-[#1f4d36] text-[#f6f1e8] dark:bg-emerald-400 dark:text-[#0b1b13]'
                     : 'bg-[var(--af-card-elevated)] text-[var(--af-text-secondary)] border border-[var(--af-border)]'
                 }`}
               >
