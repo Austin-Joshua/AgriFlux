@@ -184,12 +184,6 @@ const DiseaseDiagnosis: React.FC = () => {
 
   const handleRunDiagnosis = async () => {
     if (!file || running) return;
-    if (serviceStatus === 'offline') {
-      setError(
-        'Diagnosis service is currently unavailable. Please try again when the inference service is online.'
-      );
-      return;
-    }
     setRunning(true);
     setError(null);
     setResult(null);
@@ -403,7 +397,7 @@ const DiseaseDiagnosis: React.FC = () => {
 
           <button
             type="button"
-            disabled={!file || running || serviceStatus === 'offline'}
+            disabled={!file || running}
             onClick={() => void handleRunDiagnosis()}
             className="af-btn-primary w-full py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed"
           >
@@ -414,9 +408,7 @@ const DiseaseDiagnosis: React.FC = () => {
                     'diseasePage.analyzing',
                     'Waking up disease detection service (first scan may take up to 45s)…'
                   )
-                : serviceStatus === 'offline'
-                  ? t('diseasePage.serviceOfflineBtn', 'Inference Service Offline')
-                  : t('diseasePage.runBtn', 'Run AI Diagnosis')}
+                : t('diseasePage.runBtn', 'Run AI Diagnosis')}
             </span>
           </button>
 

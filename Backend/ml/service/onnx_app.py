@@ -10,6 +10,7 @@ from __future__ import annotations
 import hmac
 import io
 import os
+import sys
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -143,6 +144,11 @@ def _try_load_model() -> None:
         _MODEL_STATE["loaded"] = False
         _MODEL_STATE["integrityVerified"] = False
         _MODEL_STATE["load_error"] = str(exc)
+        print(
+            f"[ml-onnx] Model load failed ({type(exc).__name__}).",
+            file=sys.stderr,
+            flush=True,
+        )
 
 
 def _preprocess_rgb(rgb: Image.Image) -> np.ndarray:
