@@ -8,10 +8,12 @@ import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { isOwnerAdminUser } from './config';
 import Layout from './components/Layout';
+import LandingNav from './components/landing/LandingNav';
 import ProtectedRoute from './components/ProtectedRoute';
 import PageLoader from './components/PageLoader';
 import ErrorBoundary from './components/ErrorBoundary';
 import ScrollToTop from './components/ScrollToTop';
+import './styles/landing.css';
 
 // Layouts
 import AuthLayout from './layouts/AuthLayout';
@@ -50,51 +52,88 @@ const BookConsultation = lazy(() => import('./pages/BookConsultation'));
 const Schedules = lazy(() => import('./pages/Schedules'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
-// Idle-time chunk prefetcher so navigating between pages feels instant (zero 1s spinner flash).
-const prefetchCoreRoutes = () => {
-  const loaders = [
-    () => import('./pages/Dashboard'),
-    () => import('./pages/FarmManagement'),
-    () => import('./pages/FarmOperations'),
-    () => import('./pages/Finance'),
-    () => import('./pages/IrrigationIntelligence'),
-    () => import('./pages/SoilAdvisor'),
-    () => import('./pages/CropHealthMonitoring'),
-    () => import('./pages/DiseaseDiagnosis'),
-    () => import('./pages/LiveMarket'),
-    () => import('./pages/PredictiveIntelligence'),
-    () => import('./pages/Reports'),
-    () => import('./pages/KnowledgeCentre'),
-    () => import('./pages/GovernmentSubsidies'),
-    () => import('./pages/EquipmentRental'),
-    () => import('./pages/BookConsultation'),
-    () => import('./pages/Schedules'),
-    () => import('./pages/Settings'),
-    () => import('./pages/AgronomistDashboard'),
-    () => import('./pages/AdminDashboard'),
-  ];
-  loaders.forEach((load) => {
-    void load().catch(() => {});
-  });
-};
+// Idle-time chunk prefetcher is managed inside RoutePrefetcher so initial mobile TBT stays low.
 
 const RoutePrefetcher: React.FC = () => {
   const { isAuthenticated } = useAuth();
   useEffect(() => {
     if (!isAuthenticated) return;
-    // Wait until initial route finishes painting before prefetching sibling chunks (keeps LCP fast)
-    const w = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
+    // Defer sibling chunk prefetching past initial load/TBT window so mobile LCP and interactivity stay crisp.
+    let cancelled = false;
+    const loaders = [
+      () => import('./pages/Dashboard'),
+      () => import('./pages/FarmManagement'),
+      () => import('./pages/FarmOperations'),
+      () => import('./pages/Finance'),
+      () => import('./pages/IrrigationIntelligence'),
+      () => import('./pages/SoilAdvisor'),
+      () => import('./pages/CropHealthMonitoring'),
+      () => import('./pages/DiseaseDiagnosis'),
+      () => import('./pages/LiveMarket'),
+      () => import('./pages/PredictiveIntelligence'),
+      () => import('./pages/Reports'),
+      () => import('./pages/KnowledgeCentre'),
+      () => import('./pages/GovernmentSubsidies'),
+      () => import('./pages/EquipmentRental'),
+      () => import('./pages/BookConsultation'),
+      () => import('./pages/Schedules'),
+      () => import('./pages/Settings'),
+      () => import('./pages/AgronomistDashboard'),
+      () => import('./pages/AdminDashboard'),
+    ];
+    let idx = 0;
+    let stepTimer: number | undefined;
+    const loadNext = () => {
+      if (cancelled || idx >= loaders.length) return;
+      void loaders[idx++]().catch(() => {});
+      stepTimer = window.setTimeout(loadNext, 250);
     };
-    if (typeof w.requestIdleCallback === 'function') {
-      const id = w.requestIdleCallback(() => prefetchCoreRoutes(), { timeout: 2500 });
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(() => prefetchCoreRoutes(), 1500);
-    return () => window.clearTimeout(timer);
+    const startTimer = window.setTimeout(() => {
+      const w = window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      };
+      if (typeof w.requestIdleCallback === 'function') {
+        w.requestIdleCallback(loadNext, { timeout: 2000 });
+      } else {
+        loadNext();
+      }
+    }, 5500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(startTimer);
+      if (stepTimer) window.clearTimeout(stepTimer);
+    };
   }, [isAuthenticated]);
   return null;
+};
+
+const PublicOrProtectedAbout: React.FC = () => {
+  const { isAuthenticated, isLoading } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+
+  if (isLoading) return <PageLoader />;
+  if (isAuthenticated) {
+    return (
+      <ProtectedRoute>
+        <Layout>
+          <RoutePrefetcher />
+          <Suspense fallback={<div className="min-h-[120px]" aria-busy="true" />}>
+            <About />
+          </Suspense>
+        </Layout>
+      </ProtectedRoute>
+    );
+  }
+  return (
+    <div className="af-landing min-h-screen">
+      <LandingNav theme={theme} onToggleTheme={toggleTheme} />
+      <main className="af-shell max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12" style={{ background: 'transparent' }}>
+        <Suspense fallback={<PageLoader />}>
+          <About />
+        </Suspense>
+      </main>
+    </div>
+  );
 };
 
 // Helper: Wrap protected lazy routes (minimal fallback so prefetched switches show no flash)
@@ -162,11 +201,13 @@ const App: React.FC = () => {
                   }
                 />
 
+                {/* Public/Shared About page (matches robots.txt, sitemap.xml, llms.txt) */}
+                <Route path="/about" element={<PublicOrProtectedAbout />} />
+
                 {/* Protected lazy routes */}
                 <Route element={<P />}>
                   {/* Common Shared Routes */}
                   <Route path="/settings" element={<Settings />} />
-                  <Route path="/about" element={<About />} />
 
                   {/* Distinct Farmer Features */}
                   <Route

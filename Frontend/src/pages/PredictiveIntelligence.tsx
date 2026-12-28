@@ -523,8 +523,8 @@ const PredictiveIntelligence: React.FC = () => {
                   <div className="xl:col-span-4 af-tile p-5 flex items-center gap-4">
                     <div className="w-28 h-28 shrink-0" aria-hidden="true">
                       <ResponsiveContainer width="100%" height="100%">
-                        <PieChart accessibilityLayer={false}>
-                          <Pie data={riskDist} dataKey="value" nameKey="name" innerRadius={28} outerRadius={48} paddingAngle={2}>
+                        <PieChart accessibilityLayer={false} tabIndex={-1}>
+                          <Pie rootTabIndex={-1} data={riskDist} dataKey="value" nameKey="name" innerRadius={28} outerRadius={48} paddingAngle={2}>
                             {riskDist.map((d) => <Cell key={d.raw} fill={d.fill} />)}
                           </Pie>
                           <Tooltip contentStyle={tooltipStyle} formatter={(v: unknown) => [`${v} / ${data.risks.length}`, 'Checks']} />

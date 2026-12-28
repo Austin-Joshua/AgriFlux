@@ -130,8 +130,8 @@
 
 /* Buttons */
 .af-landing .af-btn-primary {
-  background-color: #477a46;
-  color: #f3ebdd;
+  background-color: #346233;
+  color: #faf8f1;
   border: 1px solid transparent;
   box-shadow: 0 12px 28px -12px rgba(23, 51, 34, 0.45);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease;

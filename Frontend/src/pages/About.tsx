@@ -19,6 +19,7 @@ import {
   Users,
 } from 'lucide-react';
 import SEO from '../components/SEO';
+import '../styles/dashboard.css';
 
 const SUPPORTED_LANGUAGES = [
   { name: 'English', code: 'en', script: 'Latin' },

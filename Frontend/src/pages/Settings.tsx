@@ -1058,6 +1058,7 @@ const Settings: React.FC = () => {
                         type="button"
                         role="switch"
                         aria-checked={on}
+                        aria-label={n.label}
                         onClick={() => {
                           const next = { ...notifications, [n.key]: !on };
                           setNotifications(next);
@@ -1126,7 +1127,7 @@ const Settings: React.FC = () => {
                     type="button"
                     onClick={() => setShowPw((v) => !v)}
                     aria-label={showPw ? 'Hide password' : 'Show password'}
-                    className="absolute right-2.5 bottom-2 text-[var(--af-text-muted)]"
+                    className="absolute right-1 bottom-1 h-7 w-7 flex items-center justify-center rounded-md text-[var(--af-text-muted)]"
                   >
                     {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
                   </button>

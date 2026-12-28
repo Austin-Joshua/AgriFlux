@@ -146,11 +146,12 @@ const CropSwitchingAdvisor: React.FC<{ embedded?: boolean }> = ({ embedded = fal
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Config */}
         <div className="card space-y-3">
-          <h3 className="section-header text-gold-700 dark:text-gold-400 mb-2">{t('switching.farmConditions', 'Farm Conditions')}</h3>
+          <h2 className="section-header text-gold-700 dark:text-gold-400 mb-2">{t('switching.farmConditions', 'Farm Conditions')}</h2>
           <div className="space-y-3">
             <div>
-              <label className="label">{t('switching.currentCrop', 'Current Crop')}</label>
+              <label htmlFor="switch-current-crop" className="label">{t('switching.currentCrop', 'Current Crop')}</label>
               <select
+                id="switch-current-crop"
                 className="input-field"
                 value={currentCrop}
                 onChange={(e) => {
@@ -166,40 +167,42 @@ const CropSwitchingAdvisor: React.FC<{ embedded?: boolean }> = ({ embedded = fal
 
             <div>
               <div className="flex justify-between mb-1">
-                <label className="label mb-0">{t('switching.rainfallDeficitRisk', 'Rainfall Deficit Risk')}</label>
+                <label htmlFor="switch-rainfall-risk" className="label mb-0">{t('switching.rainfallDeficitRisk', 'Rainfall Deficit Risk')}</label>
                 <span
-                  className={`text-sm font-bold ${rainfallRisk > 30 ? 'text-red-500' : rainfallRisk > 15 ? 'text-yellow-500' : 'text-primary-500'}`}
+                  className={`text-sm font-bold ${rainfallRisk > 30 ? 'text-red-700 dark:text-red-300' : rainfallRisk > 15 ? 'text-amber-800 dark:text-amber-300' : 'text-primary-700 dark:text-primary-300'}`}
                 >
                   {rainfallRisk}%
                 </span>
               </div>
               <input
+                id="switch-rainfall-risk"
                 type="range"
                 min="0"
                 max="60"
                 value={rainfallRisk}
                 onChange={(e) => setRainfallRisk(Number(e.target.value))}
-                className="w-full accent-blue-500"
+                className="w-full accent-blue-600"
               />
             </div>
 
             <div>
               <div className="flex justify-between mb-1">
-                <label className="label mb-0">{t('switching.temperatureIncrease', 'Temperature Increase')}</label>
+                <label htmlFor="switch-temp-risk" className="label mb-0">{t('switching.temperatureIncrease', 'Temperature Increase')}</label>
                 <span
-                  className={`text-sm font-bold ${tempRisk > 3 ? 'text-red-500' : 'text-orange-500'}`}
+                  className={`text-sm font-bold ${tempRisk > 3 ? 'text-red-700 dark:text-red-300' : 'text-orange-800 dark:text-orange-300'}`}
                 >
                   +{tempRisk}°C
                 </span>
               </div>
               <input
+                id="switch-temp-risk"
                 type="range"
                 min="0"
                 max="6"
                 step="0.5"
                 value={tempRisk}
                 onChange={(e) => setTempRisk(Number(e.target.value))}
-                className="w-full accent-orange-500"
+                className="w-full accent-orange-600"
               />
             </div>
 
@@ -219,11 +222,11 @@ const CropSwitchingAdvisor: React.FC<{ embedded?: boolean }> = ({ embedded = fal
 
             {/* Crop Profile */}
             <div className="pt-2 space-y-3">
-              <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-300">
+              <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">
                 {currentCrop} Profile
-              </h4>
+              </h3>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-500">{t('switching.waterNeed', 'Water Need')}</span>
+                <span className="text-gray-600 dark:text-gray-400">{t('switching.waterNeed', 'Water Need')}</span>
                 <span
                   className={`badge ${cropInfo.waterNeed === 'Very High' ? 'badge-red' : cropInfo.waterNeed === 'High' ? 'badge-yellow' : 'badge-green'}`}
                 >
@@ -232,7 +235,7 @@ const CropSwitchingAdvisor: React.FC<{ embedded?: boolean }> = ({ embedded = fal
               </div>
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="text-gray-500">{t('switching.climateResilience', 'Climate Resilience')}</span>
+                  <span className="text-gray-600 dark:text-gray-400">{t('switching.climateResilience', 'Climate Resilience')}</span>
                   <span className="font-semibold text-gray-700 dark:text-gray-300">
                     {cropInfo.climateResilience}%
                   </span>
@@ -257,7 +260,7 @@ const CropSwitchingAdvisor: React.FC<{ embedded?: boolean }> = ({ embedded = fal
             <div className="flex items-center justify-between p-1">
               <div className="flex items-center gap-6">
                 <div>
-                  <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-0.5">
+                  <p className="text-[10px] font-black text-gray-600 dark:text-gray-400 uppercase tracking-widest mb-0.5">
                     {t('switching.riskAssessment', 'Risk Assessment')}
                   </p>
                   <p className="text-sm font-bold text-gray-700 dark:text-gray-300">
@@ -266,20 +269,20 @@ const CropSwitchingAdvisor: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                 </div>
                 <div className="flex items-baseline gap-2">
                   <p
-                    className={`text-4xl font-black font-display tracking-tight ${overallRisk > 40 ? 'text-red-600' : overallRisk > 20 ? 'text-amber-600' : 'text-primary-600'}`}
+                    className={`text-4xl font-black font-display tracking-tight ${overallRisk > 40 ? 'text-red-700 dark:text-red-300' : overallRisk > 20 ? 'text-amber-800 dark:text-amber-300' : 'text-primary-700 dark:text-primary-300'}`}
                   >
                     {overallRisk}%
                   </p>
-                  <p className="text-[10px] font-bold text-gray-400 uppercase">{t('switching.riskLevel', 'Risk Level')}</p>
+                  <p className="text-[10px] font-bold text-gray-600 dark:text-gray-400 uppercase">{t('switching.riskLevel', 'Risk Level')}</p>
                 </div>
               </div>
               <div
                 className={`w-14 h-14 rounded-xl flex items-center justify-center shadow-lg transform rotate-3 ${overallRisk > 40 ? 'bg-red-100 dark:bg-red-900/40' : overallRisk > 20 ? 'bg-amber-100 dark:bg-amber-900/40' : 'bg-primary-100 dark:bg-primary-900/40'}`}
               >
                 {overallRisk > 40 ? (
-                  <AlertTriangle size={24} className="text-red-500" />
+                  <AlertTriangle size={24} className="text-red-700 dark:text-red-300" />
                 ) : (
-                  <TrendingDown size={24} className="text-amber-500" />
+                  <TrendingDown size={24} className="text-amber-800 dark:text-amber-300" />
                 )}
               </div>
             </div>
@@ -288,12 +291,19 @@ const CropSwitchingAdvisor: React.FC<{ embedded?: boolean }> = ({ embedded = fal
           {/* Switch Recommendations */}
           {(analyzed || activeRules.length > 0) && (
             <div className="space-y-3">
-              <h3 className="section-header">🤖 {t('switching.aiCropSwitchRecs', 'AI Crop Switch Recommendations')}</h3>
+              <h2 className="section-header">{t('switching.aiCropSwitchRecs', 'Crop Switch Guidelines')}</h2>
               {(activeRules.length > 0 ? activeRules : cropInfo.switchRules.slice(0, 1)).map(
                 (rule, i) => (
                   <div
                     key={i}
                     role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        e.currentTarget.click();
+                      }
+                    }}
                     onClick={() =>
                       setSelectedReport({
                         title: `AI Recommendation: Switch to ${rule.alternative}`,
@@ -347,8 +357,8 @@ const CropSwitchingAdvisor: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         <div className="flex items-center gap-2 mb-1">
-                          <AlertTriangle size={14} className="text-yellow-500" />
-                          <p className="text-xs font-semibold text-yellow-600 dark:text-yellow-400">
+                          <AlertTriangle size={14} className="text-amber-700 dark:text-amber-300" />
+                          <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
                             {rule.condition}
                           </p>
                         </div>
@@ -358,16 +368,16 @@ const CropSwitchingAdvisor: React.FC<{ embedded?: boolean }> = ({ embedded = fal
                           </span>
                           <ArrowRight
                             size={16}
-                            className="text-primary-500 group-hover:translate-x-1 transition-transform"
+                            className="text-primary-700 dark:text-primary-300 group-hover:translate-x-1 transition-transform"
                           />
-                          <span className="font-bold text-primary-600 dark:text-primary-400">
+                          <span className="font-bold text-primary-700 dark:text-primary-300">
                             {rule.alternative}
                           </span>
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-2">
                         <span className="badge-green whitespace-nowrap">{t('switching.recommended', 'Recommended')}</span>
-                        <span className="text-[10px] bg-gray-100 dark:bg-gray-800 text-gray-500 px-2 py-1 rounded-md flex items-center gap-1 font-bold group-hover:text-primary-600 transition-colors">
+                        <span className="text-[10px] bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-2 py-1 rounded-md flex items-center gap-1 font-bold group-hover:text-primary-700 dark:group-hover:text-primary-300 transition-colors">
                           <FileText size={10} /> {t('switching.viewReport', 'View Report')}
                         </span>
                       </div>
@@ -383,7 +393,7 @@ const CropSwitchingAdvisor: React.FC<{ embedded?: boolean }> = ({ embedded = fal
 
           {/* Alternative Crops Grid */}
           <div className="card">
-            <h3 className="section-header mb-4">{t('switching.altCrops', 'Alternative Climate-Resilient Crops')}</h3>
+            <h2 className="section-header mb-4">{t('switching.altCrops', 'Alternative Climate-Resilient Crops')}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {cropInfo.alternatives.map((alt) => (
                 <div

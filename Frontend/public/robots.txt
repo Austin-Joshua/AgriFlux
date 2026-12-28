@@ -16,5 +16,16 @@ Disallow: /disease-diagnosis
 Disallow: /crop-health
 Disallow: /book-consultation
 Disallow: /agronomist
+Disallow: /intelligence
+Disallow: /soil
+Disallow: /irrigation
+Disallow: /live-market
+Disallow: /equipment-rental
+Disallow: /knowledge
+Disallow: /subsidies
+Disallow: /yield
+Disallow: /climate
+Disallow: /simulator
+Disallow: /sustainability
 
 Sitemap: https://agri-flux-sandy.vercel.app/sitemap.xml

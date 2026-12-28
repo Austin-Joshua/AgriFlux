@@ -83,15 +83,15 @@ const authHeaders = () => {
 
 const statusBadge = (s: string) => {
   const map: Record<string, string> = {
-    available: 'bg-green-100 text-green-700',
-    unavailable: 'bg-red-100 text-red-700',
-    pending: 'bg-amber-100 text-amber-700',
-    approved: 'bg-green-100 text-green-700',
-    completed: 'bg-emerald-100 text-emerald-700',
-    rejected: 'bg-red-100 text-red-700',
-    cancelled: 'bg-gray-100 text-gray-600',
+    available: 'bg-emerald-100/90 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200',
+    unavailable: 'bg-rose-100/90 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200',
+    pending: 'bg-amber-100/90 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200',
+    approved: 'bg-emerald-100/90 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200',
+    completed: 'bg-emerald-100/90 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200',
+    rejected: 'bg-rose-100/90 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200',
+    cancelled: 'bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200',
   };
-  return map[s] || 'bg-gray-100 text-gray-600';
+  return map[s] || 'bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-200';
 };
 
 const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
@@ -392,8 +392,8 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
             onClick={() => setTab(item.id)}
             className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors ${
               tab === item.id
-                ? 'border-primary-600 text-primary-600'
-                : 'border-transparent text-gray-500 hover:text-gray-800 dark:hover:text-gray-200'
+                ? 'border-[var(--af-heading-primary)] text-[var(--af-heading-primary)]'
+                : 'border-transparent text-[var(--af-text-secondary)] hover:text-[var(--af-text)]'
             }`}
           >
             {item.label}
@@ -405,8 +405,9 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
         <div className="space-y-4">
           <div className="card grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
             <div className="flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
-              <Search size={14} className="text-gray-400" />
+              <Search size={14} className="text-gray-500 dark:text-gray-400" />
               <input
+                aria-label={t('equipmentRental.searchPlaceholder', 'Search name, make, model...')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('equipmentRental.searchPlaceholder', 'Search name, make, model...')}
@@ -414,6 +415,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
               />
             </div>
             <select
+              aria-label={t('equipmentRental.catAll', 'All Categories')}
               value={category}
               onChange={(e) => setCategory(e.target.value)}
               className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
@@ -425,6 +427,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
               ))}
             </select>
             <input
+              aria-label={t('equipmentRental.locationPlaceholder', 'Location / district')}
               value={locationFilter}
               onChange={(e) => setLocationFilter(e.target.value)}
               placeholder={t('equipmentRental.locationPlaceholder', 'Location / district')}
@@ -591,7 +594,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                       >
                         {statusLabel(r.status)}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100/90 dark:bg-blue-950/50 text-blue-900 dark:text-blue-200">
                         {r.paymentStatus === 'recorded_in_finance'
                           ? t('equipmentRental.paidRecorded', 'Recorded in Finance')
                           : t('equipmentRental.unpaidNoGateway', 'Unpaid / No gateway')}
@@ -684,12 +687,13 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
               <h2 className="text-base font-black">
                 {t('equipmentRental.modalListTitle', 'List Farm Equipment')}
               </h2>
-              <button type="button" onClick={() => setShowCreateModal(false)}>
+              <button type="button" onClick={() => setShowCreateModal(false)} aria-label={t('common.close', 'Close')}>
                 <X size={18} />
               </button>
             </div>
             <input
               required
+              aria-label={t('equipmentRental.phName', 'Equipment name')}
               placeholder={t('equipmentRental.phName', 'Equipment name')}
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -698,6 +702,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
             <textarea
               required
               rows={3}
+              aria-label={t('equipmentRental.phDescription', 'Description')}
               placeholder={t('equipmentRental.phDescription', 'Description')}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
@@ -705,6 +710,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
             />
             <div className="grid grid-cols-2 gap-2">
               <select
+                aria-label={t('equipmentRental.catAll', 'Category')}
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
                 className="px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
@@ -716,6 +722,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                 ))}
               </select>
               <input
+                aria-label={t('equipmentRental.phMake', 'Make (optional)')}
                 placeholder={t('equipmentRental.phMake', 'Make (optional)')}
                 value={form.make}
                 onChange={(e) => setForm({ ...form, make: e.target.value })}
@@ -728,12 +735,14 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
                 type="number"
                 min="0"
                 step="0.01"
+                aria-label={t('equipmentRental.phRate', 'Rental rate (INR)')}
                 placeholder={t('equipmentRental.phRate', 'Rental rate (INR)')}
                 value={form.rentalRateInr}
                 onChange={(e) => setForm({ ...form, rentalRateInr: e.target.value })}
                 className="px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
               />
               <select
+                aria-label={t('equipmentRental.perDay', 'Pricing unit')}
                 value={form.pricingUnit}
                 onChange={(e) => setForm({ ...form, pricingUnit: e.target.value })}
                 className="px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
@@ -745,6 +754,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
             </div>
             <input
               required
+              aria-label={t('equipmentRental.phLocation', 'Location')}
               placeholder={t(
                 'equipmentRental.phLocation',
                 'Location (e.g. Thiruvallur, Tamil Nadu)'
@@ -776,7 +786,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
               <h2 className="section-header text-base text-[var(--af-heading-primary)]">
                 {t('equipmentRental.requestBooking', 'Request Booking')}
               </h2>
-              <button type="button" onClick={() => setBookingTarget(null)}>
+              <button type="button" onClick={() => setBookingTarget(null)} aria-label={t('common.close', 'Close')}>
                 <X size={18} />
               </button>
             </div>
@@ -809,12 +819,13 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
             </div>
             <textarea
               rows={2}
+              aria-label={t('equipmentRental.phPurpose', 'Purpose')}
               placeholder={t('equipmentRental.phPurpose', 'Purpose / field details (optional)')}
               value={purpose}
               onChange={(e) => setPurpose(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
             />
-            <p className="text-[11px] text-amber-700 bg-amber-50 p-2 rounded-lg">
+            <p className="text-[11px] text-amber-900 dark:text-amber-200 bg-amber-100/90 dark:bg-amber-950/50 p-2 rounded-lg">
               {t(
                 'equipmentRental.pendingNotice',
                 'Pending requests are not confirmed bookings until approved by the owner.'
@@ -843,11 +854,12 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
               <h2 className="section-header text-base text-[var(--af-heading-primary)]">
                 {t('equipmentRental.modalExpenseTitle', 'Confirm Actual Rental Expense')}
               </h2>
-              <button type="button" onClick={() => setExpenseTarget(null)}>
+              <button type="button" onClick={() => setExpenseTarget(null)} aria-label={t('common.close', 'Close')}>
                 <X size={18} />
               </button>
             </div>
             <select
+              aria-label={t('farmsPage.fieldLabel', 'Farm')}
               value={expenseFarmId}
               onChange={(e) => setExpenseFarmId(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border dark:bg-gray-800 dark:border-gray-700"
@@ -863,6 +875,7 @@ const EquipmentRental: React.FC<{ embedded?: boolean }> = ({ embedded = false })
               type="number"
               min="0"
               step="0.01"
+              aria-label={t('equipmentRental.phActualAmount', 'Actual amount paid (INR)')}
               value={expenseAmount}
               onChange={(e) => setExpenseAmount(e.target.value)}
               placeholder={t('equipmentRental.phActualAmount', 'Actual amount paid (INR)')}

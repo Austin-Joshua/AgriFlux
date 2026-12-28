@@ -884,6 +884,7 @@ const Dashboard: React.FC = () => {
                       ) : (
                         <BarChart
                           data={ndviDistData}
+                          accessibilityLayer={false}
                           margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
                         >
                           <CartesianGrid
@@ -1021,6 +1022,7 @@ const Dashboard: React.FC = () => {
                     <ResponsiveContainer width="100%" height="100%">
                       <ComposedChart
                         data={weatherChartData}
+                        accessibilityLayer={false}
                         margin={{ top: 8, right: 4, left: -18, bottom: 0 }}
                       >
                         <CartesianGrid
@@ -1185,6 +1187,7 @@ const Dashboard: React.FC = () => {
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart
                         data={marketChartData}
+                        accessibilityLayer={false}
                         margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
                       >
                         <CartesianGrid
@@ -1377,8 +1380,9 @@ const Dashboard: React.FC = () => {
                       <div className="h-28 w-full flex items-center gap-3 pt-1.5 border-t border-[var(--af-border)]">
                         <div className="h-full w-28 shrink-0" aria-hidden="true">
                           <ResponsiveContainer width="100%" height="100%">
-                            <PieChart accessibilityLayer={false}>
+                            <PieChart accessibilityLayer={false} tabIndex={-1}>
                               <Pie
+                                rootTabIndex={-1}
                                 data={cropAreaData}
                                 dataKey="hectares"
                                 nameKey="name"
@@ -1477,7 +1481,7 @@ const Dashboard: React.FC = () => {
               {expenseChartData.length > 0 ? (
                 <div className="h-32 w-full" role="img" aria-label="Expense categories chart">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={expenseChartData} margin={{ top: 4, right: 4, left: -16, bottom: 0 }}>
+                    <BarChart data={expenseChartData} accessibilityLayer={false} margin={{ top: 4, right: 4, left: -16, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--af-chart-grid)" />
                       <XAxis dataKey="category" tick={{ fontSize: 10, fill: 'var(--af-chart-axis)' }} axisLine={false} tickLine={false} />
                       <YAxis tick={{ fontSize: 10, fill: 'var(--af-chart-axis)' }} axisLine={false} tickLine={false} />

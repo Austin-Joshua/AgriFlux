@@ -136,10 +136,11 @@ const ClimateRisk: React.FC = () => {
       {/* Explicit Coordinate Input — Never hardcodes a single city for all farms */}
       <form onSubmit={fetchWeatherAndRisk} className="card flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
         <div className="flex-1">
-          <label className="label flex items-center gap-1">
+          <label htmlFor="climate-lat" className="label flex items-center gap-1">
             <MapPin size={12} /> Latitude (-90 to 90)
           </label>
           <input
+            id="climate-lat"
             type="number"
             step="any"
             value={lat}
@@ -150,10 +151,11 @@ const ClimateRisk: React.FC = () => {
           />
         </div>
         <div className="flex-1">
-          <label className="label flex items-center gap-1">
+          <label htmlFor="climate-lon" className="label flex items-center gap-1">
             <MapPin size={12} /> Longitude (-180 to 180)
           </label>
           <input
+            id="climate-lon"
             type="number"
             step="any"
             value={lon}
@@ -225,9 +227,9 @@ const ClimateRisk: React.FC = () => {
 
           <div className="card">
             <h3 className="section-header mb-4">7-Day Temperature &amp; Rainfall Forecast (Open-Meteo)</h3>
-            <div className="h-[260px] w-full">
+            <div className="h-[260px] w-full" role="img" aria-label="7-Day Temperature and Rainfall Forecast">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={weather.dailyForecast}>
+                <BarChart data={weather.dailyForecast} accessibilityLayer={false}>
                   <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                   <XAxis dataKey="date" tick={{ fontSize: 11 }} />
                   <YAxis tick={{ fontSize: 11 }} />

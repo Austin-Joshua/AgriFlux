@@ -2,9 +2,12 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Award, FlaskConical, Droplets, Sprout, ArrowRight } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 const SustainabilityScore: React.FC = () => {
   const { t } = useTranslation();
+  const { user } = useAuth();
+  const isAgronomistOnly = user?.role === 'agronomist';
 
   const metrics = [
     {
@@ -15,8 +18,10 @@ const SustainabilityScore: React.FC = () => {
         'sustainability.reqFertilizer',
         'Requires laboratory Soil Health Card NPK tests and recorded fertilizer applications.'
       ),
-      to: '/soil-advisor',
-      cta: t('nav.soilAdvisor', 'Soil Intelligence'),
+      to: isAgronomistOnly ? '/agronomist?tab=soilReports' : '/soil',
+      cta: isAgronomistOnly
+        ? t('nav.soilAndAdvisory', 'Soil & Regional Advisory')
+        : t('nav.soilAdvisor', 'Soil Intelligence'),
     },
     {
       key: 'water',
@@ -26,8 +31,10 @@ const SustainabilityScore: React.FC = () => {
         'sustainability.reqWater',
         'Requires a linked irrigation flow meter or verified pump runtime logs.'
       ),
-      to: '/irrigation',
-      cta: t('nav.irrigation', 'Smart Irrigation'),
+      to: isAgronomistOnly ? '/climate' : '/irrigation',
+      cta: isAgronomistOnly
+        ? t('nav.climateRisk', 'Climate Risk')
+        : t('nav.irrigation', 'Smart Irrigation'),
     },
     {
       key: 'soil',
@@ -37,8 +44,10 @@ const SustainabilityScore: React.FC = () => {
         'sustainability.reqSoil',
         'Requires periodic organic carbon and soil chemistry measurements.'
       ),
-      to: '/operations',
-      cta: t('nav.operations', 'Farm Operations'),
+      to: isAgronomistOnly ? '/agronomist?tab=fieldDecisions' : '/operations',
+      cta: isAgronomistOnly
+        ? t('nav.decisionReviews', 'Decision Reviews')
+        : t('nav.operations', 'Farm Operations'),
     },
   ];
 

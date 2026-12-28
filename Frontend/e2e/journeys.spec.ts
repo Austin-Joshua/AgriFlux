@@ -96,7 +96,10 @@ test('New-user public journey: landing, empty login, register, forgot-password h
   await assertNoHorizontalOverflow(page, '/register');
 
   await page.goto('/forgot-password');
-  await page.fill('#forgot-email-input', 'test@example.com');
+  await page.fill('#forgot-identifier-input', 'test@example.com');
+  await page.fill('#forgot-code-input', 'TEST-CODE');
+  await page.fill('#forgot-newpw-input', 'ValidPass123');
+  await page.fill('#forgot-confirmpw-input', 'MismatchPass123');
   await page.click('#forgot-submit');
   await expect(page.locator('[role="alert"]')).toBeVisible({ timeout: 10_000 });
   await assertNoHorizontalOverflow(page, '/forgot-password');

@@ -694,8 +694,9 @@ const AgronomistDashboard: React.FC = () => {
               ) : (
                 <>
                   <div className="flex justify-center my-auto" aria-hidden="true">
-                    <PieChart width={148} height={148} accessibilityLayer={false}>
+                    <PieChart width={148} height={148} accessibilityLayer={false} tabIndex={-1}>
                       <Pie
+                        rootTabIndex={-1}
                         data={caseData.filter((c) => c.value > 0)}
                         cx={74}
                         cy={74}
@@ -928,6 +929,7 @@ const AgronomistDashboard: React.FC = () => {
                 </p>
                 <input
                   type="text"
+                  aria-label={t('agronomist.diagnosticNotesLabel', 'Diagnostic directive or field validation notes')}
                   disabled={!activeReview}
                   value={activeReview ? reviewNotes[activeReview.recommendationId] || '' : ''}
                   onChange={(e) =>
@@ -953,7 +955,7 @@ const AgronomistDashboard: React.FC = () => {
                     activeReview &&
                     handleReviewDecision(activeReview.recommendationId, 'revision_requested')
                   }
-                  className="py-2.5 px-3 rounded-xl border border-amber-500/50 text-amber-500 hover:bg-amber-500/10 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                  className="py-2.5 px-3 rounded-xl border border-amber-600/50 dark:border-amber-400/50 text-amber-800 dark:text-amber-200 hover:bg-amber-500/10 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <AlertTriangle size={13} />
                   <span>{t('agronomist.requestRevision', 'Request Revision')}</span>
@@ -966,7 +968,7 @@ const AgronomistDashboard: React.FC = () => {
                     activeReview &&
                     handleReviewDecision(activeReview.recommendationId, 'inspection_required')
                   }
-                  className="py-2.5 px-3 rounded-xl border border-blue-500/50 text-blue-500 hover:bg-blue-500/10 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                  className="py-2.5 px-3 rounded-xl border border-blue-600/50 dark:border-blue-400/50 text-blue-800 dark:text-blue-200 hover:bg-blue-500/10 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <UserCheck size={13} />
                   <span>{t('agronomist.inspectionRequired', 'Inspection Required')}</span>
@@ -1023,6 +1025,12 @@ const AgronomistDashboard: React.FC = () => {
                     <div
                       key={rec.recommendationId}
                       onClick={() => !rec.agronomistReview && setSelectedReviewId(rec.recommendationId)}
+                      onKeyDown={(e) => {
+                        if (!rec.agronomistReview && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          setSelectedReviewId(rec.recommendationId);
+                        }
+                      }}
                       role={!rec.agronomistReview ? 'button' : undefined}
                       tabIndex={!rec.agronomistReview ? 0 : undefined}
                       className={`af-tile p-3 space-y-2 transition-colors ${
@@ -1067,14 +1075,14 @@ const AgronomistDashboard: React.FC = () => {
                         </p>
                       )}
                       {rec.farmerAction && (
-                        <p className="text-[11px] text-blue-500">
+                        <p className="text-[11px] text-blue-700 dark:text-blue-300">
                           <strong>{t('agronomist.farmerResponse', 'Farmer Response')}:</strong>{' '}
                           {rec.farmerAction.actionTaken}
                           {rec.farmerAction.notes ? ` (${rec.farmerAction.notes})` : ''}
                         </p>
                       )}
                       {rec.agronomistReview && (
-                        <div className="pt-1.5 border-t border-[var(--af-border)] flex items-center justify-between text-[11px] text-emerald-500">
+                        <div className="pt-1.5 border-t border-[var(--af-border)] flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-400">
                           <span className="flex items-center gap-1 font-semibold">
                             <ShieldCheck size={13} />{' '}
                             {t('agronomist.endorsedBy', 'Endorsed by')}{' '}
@@ -1150,10 +1158,10 @@ const AgronomistDashboard: React.FC = () => {
                           <span
                             className={
                               r.pH < 6
-                                ? 'text-rose-500'
+                                ? 'text-rose-700 dark:text-rose-300'
                                 : r.pH > 8
-                                  ? 'text-amber-500'
-                                  : 'text-emerald-500'
+                                  ? 'text-amber-800 dark:text-amber-300'
+                                  : 'text-emerald-700 dark:text-emerald-300'
                             }
                           >
                             {r.pH}

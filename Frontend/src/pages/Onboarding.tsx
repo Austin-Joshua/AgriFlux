@@ -59,7 +59,7 @@ const Onboarding: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-6 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]">
+    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center p-6">
       <SEO title={t('onboarding.completeSetup', 'Complete Setup')} />
 
       <div className="max-w-md w-full">
@@ -93,15 +93,16 @@ const Onboarding: React.FC = () => {
               </div>
             )}
             <div className="space-y-2">
-              <label className="text-[10px] uppercase tracking-[0.2em] font-black text-gray-400 dark:text-gray-500 ml-1">
+              <label htmlFor="onboarding-farm-name" className="text-[10px] uppercase tracking-[0.2em] font-black text-gray-600 dark:text-gray-400 ml-1">
                 {t('onboarding.farmName', 'Farm Name')}
               </label>
               <div className="relative group/input">
                 <Wheat
                   size={18}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within/input:text-primary-500 transition-colors"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within/input:text-primary-500 transition-colors"
                 />
                 <input
+                  id="onboarding-farm-name"
                   type="text"
                   value={farmName}
                   onChange={(e) => setFarmName(e.target.value)}
@@ -113,15 +114,16 @@ const Onboarding: React.FC = () => {
             </div>
 
             <div className="space-y-2">
-              <label className="text-[10px] uppercase tracking-[0.2em] font-black text-gray-400 dark:text-gray-500 ml-1">
+              <label htmlFor="onboarding-farm-location" className="text-[10px] uppercase tracking-[0.2em] font-black text-gray-600 dark:text-gray-400 ml-1">
                 {t('onboarding.farmLocation', 'Location')}
               </label>
               <div className="relative group/input">
                 <MapPin
                   size={18}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within/input:text-primary-500 transition-colors"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500 group-focus-within/input:text-primary-500 transition-colors"
                 />
                 <input
+                  id="onboarding-farm-location"
                   type="text"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
@@ -158,14 +160,14 @@ const Onboarding: React.FC = () => {
             type="button"
             id="onboarding-logout-btn"
             onClick={handleLogout}
-            className="flex items-center gap-2 text-xs font-bold text-gray-400 hover:text-red-500 transition-colors uppercase tracking-widest cursor-pointer"
+            className="flex items-center gap-2 text-xs font-bold text-gray-600 dark:text-gray-300 hover:text-red-700 dark:hover:text-red-300 transition-colors uppercase tracking-widest cursor-pointer"
           >
             <LogOut size={14} />
             {t('onboarding.cancel', 'Cancel & Sign Out')}
           </button>
         </div>
 
-        <p className="mt-12 text-center text-[10px] text-gray-400 dark:text-gray-600 font-bold uppercase tracking-widest">
+        <p className="mt-12 text-center text-[10px] text-gray-600 dark:text-gray-400 font-bold uppercase tracking-widest">
           {t('common.securedBy', 'Secured by AgriFlux AI Intelligence')}
         </p>
       </div>

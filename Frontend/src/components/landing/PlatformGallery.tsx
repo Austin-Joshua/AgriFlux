@@ -242,7 +242,6 @@ const PlatformGallery: React.FC = () => {
                 role="button"
                 tabIndex={0}
                 aria-pressed={isActive}
-                aria-label={`Select ${mod.titleFallback}`}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
@@ -279,7 +278,7 @@ const PlatformGallery: React.FC = () => {
                       <Link
                         to={mod.route}
                         onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#477a46] dark:text-[#e9c66e] hover:underline"
+                        className="inline-flex items-center gap-1.5 min-h-[28px] py-1 text-xs font-semibold text-[#346233] dark:text-[#e9c66e] hover:underline"
                       >
                         <span>{t(mod.routeLabelKey, mod.routeLabelFallback)}</span>
                         <ArrowRight size={13} />
@@ -359,7 +358,7 @@ const PlatformGallery: React.FC = () => {
         </div>
 
         {/* Dots Indicator */}
-        <div className="flex items-center justify-center gap-2" role="tablist">
+        <div className="flex items-center justify-center gap-1" role="tablist">
           {MODULES.map((mod, idx) => (
             <button
               key={mod.id}
@@ -368,10 +367,14 @@ const PlatformGallery: React.FC = () => {
               aria-selected={activeIndex === idx}
               aria-label={`Select ${mod.titleFallback}`}
               onClick={() => setActiveIndex(idx)}
-              className={`h-2 rounded-full transition-all ${
-                activeIndex === idx ? 'w-10 bg-[#8baf63]' : 'w-2.5 bg-white/30 hover:bg-white/50'
-              }`}
-            />
+              className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded-full"
+            >
+              <span
+                className={`block h-2 rounded-full transition-all ${
+                  activeIndex === idx ? 'w-10 bg-[#8baf63]' : 'w-2.5 bg-white/40 hover:bg-white/60'
+                }`}
+              />
+            </button>
           ))}
         </div>
       </div>

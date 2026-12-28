@@ -1485,7 +1485,7 @@ const FarmManagement: React.FC = () => {
                                     dev.status === 'active'
                                       ? 'bg-[var(--af-sage-soft)] text-[var(--af-primary)]'
                                       : dev.status === 'revoked'
-                                        ? 'bg-red-500/15 text-red-600 dark:text-red-300'
+                                        ? 'bg-rose-100/90 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200'
                                         : 'bg-[var(--af-surface-warm)] text-[var(--af-text-muted)]'
                                   }`}
                                 >

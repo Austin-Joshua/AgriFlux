@@ -108,6 +108,7 @@ const AdminDashboard: React.FC = () => {
 
   const [serverHealth, setServerHealth] = useState<ServerHealth | null>(null);
   const [loadingHealth, setLoadingHealth] = useState(false);
+  const [healthError, setHealthError] = useState<string | null>(null);
 
   const [emergencyCutoff, setEmergencyCutoff] = useState(false);
   const [pumpBusy, setPumpBusy] = useState(false);
@@ -120,11 +121,16 @@ const AdminDashboard: React.FC = () => {
   const fetchAll = useCallback(async () => {
     setLoadingUsers(true);
     setLoadingHealth(true);
+    setHealthError(null);
     try {
       const [uRes, bRes, hRes] = await Promise.allSettled([
-        axios.get(`${API_URL}/auth/users`, { headers: authHeaders(), timeout: 10000 }),
-        axios.get(`${API_URL}/blockchain/chain`, { headers: authHeaders(), timeout: 10000 }),
-        axios.get(`${API_URL}/health`, { timeout: 10000 }),
+        axios.get(`${API_URL}/auth/users`, { headers: authHeaders(), timeout: 15000 }),
+        axios.get(`${API_URL}/blockchain/chain`, { headers: authHeaders(), timeout: 15000 }),
+        axios.get(`${API_URL}/health`, {
+          timeout: 15000,
+          // Accept 503 health payloads so cold-start/degraded state renders truthfully instead of "—".
+          validateStatus: (status) => (status >= 200 && status < 300) || status === 503,
+        }),
       ]);
 
       if (uRes.status === 'fulfilled' && Array.isArray(uRes.value.data?.users)) {
@@ -142,12 +148,15 @@ const AdminDashboard: React.FC = () => {
         'status' in hRes.value.data
       ) {
         setServerHealth(hRes.value.data);
+      } else {
+        setServerHealth(null);
+        setHealthError(t('admin.healthUnreachable', 'Health endpoint is unreachable. Click Refresh to retry.'));
       }
     } finally {
       setLoadingUsers(false);
       setLoadingHealth(false);
     }
-  }, [authHeaders]);
+  }, [authHeaders, t]);
 
   useEffect(() => {
     void fetchAll();
@@ -478,8 +487,9 @@ const AdminDashboard: React.FC = () => {
                 <div className="flex flex-col sm:flex-row items-center gap-4 my-auto">
                   <div className="w-[156px] h-[156px] shrink-0" aria-hidden="true">
                     <ResponsiveContainer width="100%" height="100%">
-                      <PieChart accessibilityLayer={false}>
+                      <PieChart accessibilityLayer={false} tabIndex={-1}>
                         <Pie
+                          rootTabIndex={-1}
                           data={roleChartData}
                           dataKey="value"
                           cx="50%"
@@ -785,31 +795,43 @@ const AdminDashboard: React.FC = () => {
 
       {/* CLOUD & INFRASTRUCTURE */}
       {activeTab === 'system' && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-          {[
-            { label: 'API Status', value: serverHealth?.status || '—', icon: Server },
-            { label: 'Environment', value: serverHealth?.environment || '—', icon: Cpu },
-            {
-              label: 'Memory (RSS)',
-              value: serverHealth?.memory?.rssMb ? `${serverHealth.memory.rssMb} MB` : '—',
-              icon: Activity,
-            },
-            {
-              label: 'Database',
-              value: serverHealth?.database?.status || '—',
-              icon: Database,
-            },
-          ].map((m) => (
-            <div key={m.label} className="af-panel p-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-[var(--af-text-muted)] text-xs">
-                <m.icon size={14} />
-                <span>{m.label}</span>
-              </div>
-              <p className="text-xl font-bold af-display af-mono capitalize text-[var(--af-text)]">
-                {m.value}
-              </p>
+        <div className="space-y-3">
+          {healthError && !loadingHealth && (
+            <div role="alert" className="af-panel p-3 text-xs text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <AlertTriangle size={15} className="shrink-0" />
+              <span>{healthError}</span>
             </div>
-          ))}
+          )}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            {[
+              { label: 'API Status', value: loadingHealth && !serverHealth ? 'Loading…' : serverHealth?.status || '—', icon: Server },
+              { label: 'Environment', value: loadingHealth && !serverHealth ? 'Loading…' : serverHealth?.environment || '—', icon: Cpu },
+              {
+                label: 'Memory (RSS)',
+                value: loadingHealth && !serverHealth
+                  ? 'Loading…'
+                  : serverHealth?.memory?.rssMb
+                    ? `${serverHealth.memory.rssMb} MB`
+                    : '—',
+                icon: Activity,
+              },
+              {
+                label: 'Database',
+                value: loadingHealth && !serverHealth ? 'Loading…' : serverHealth?.database?.status || '—',
+                icon: Database,
+              },
+            ].map((m) => (
+              <div key={m.label} className="af-panel p-4 space-y-1.5">
+                <div className="flex items-center gap-2 text-[var(--af-text-muted)] text-xs">
+                  <m.icon size={14} />
+                  <span>{m.label}</span>
+                </div>
+                <p className="text-xl font-bold af-display af-mono capitalize text-[var(--af-text)]">
+                  {m.value}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

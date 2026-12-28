@@ -404,9 +404,9 @@ const YieldPrediction: React.FC = () => {
           <h2 className="text-sm font-bold text-[var(--af-text)] af-display mb-1">
             {t('yield.nutrientProfile', 'Nutrient & Weather Profile')}
           </h2>
-          <div className="flex-1 min-h-[250px] flex items-center justify-center">
+          <div className="flex-1 min-h-[250px] flex items-center justify-center" role="img" aria-label={t('yield.nutrientProfile', 'Nutrient & Weather Profile')}>
             <ResponsiveContainer width="100%" height={260}>
-              <RadarChart data={radarData} outerRadius="74%">
+              <RadarChart data={radarData} outerRadius="74%" accessibilityLayer={false}>
                 <PolarGrid stroke={gridColor} />
                 <PolarAngleAxis dataKey="subject" tick={{ fontSize: 11, fill: tickColor }} />
                 <Radar
@@ -443,7 +443,7 @@ const YieldPrediction: React.FC = () => {
                     {t('yield.vsBaseline', 'vs Baseline')}
                   </span>
                   <span
-                    className={`font-bold af-mono ${activeDelta >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}
+                    className={`font-bold af-mono ${activeDelta >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}
                   >
                     {activeDelta > 0 ? '+' : ''}
                     {activeResult.improvement}%

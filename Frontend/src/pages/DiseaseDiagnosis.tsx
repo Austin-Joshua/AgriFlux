@@ -295,33 +295,6 @@ const DiseaseDiagnosis: React.FC = () => {
         </div>
       </div>
 
-      {/* Honest ML unavailability banner — never fabricate diagnoses */}
-      {serviceStatus === 'offline' && (
-        <div
-          role="status"
-          className="px-4 py-3 rounded-xl border text-xs bg-amber-50 dark:bg-amber-950/40 border-amber-300/80 dark:border-amber-700/60 text-amber-950 dark:text-amber-100 flex items-start gap-2.5"
-        >
-          <AlertTriangle
-            size={16}
-            className="shrink-0 mt-0.5 text-amber-700 dark:text-amber-300"
-          />
-          <div>
-            <p className="font-semibold">
-              {t(
-                'diseasePage.offlineBannerTitle',
-                'Diagnosis service is currently unavailable. Please try again when the inference service is online.'
-              )}
-            </p>
-            <p className="text-[11px] text-amber-900 dark:text-amber-200 mt-0.5">
-              {t(
-                'diseasePage.offlineBannerDesc',
-                'You can still select, validate, and preview a leaf photograph below, and review your historical assessments.'
-              )}
-            </p>
-          </div>
-        </div>
-      )}
-
       {error && (
         <div
           role="alert"
@@ -460,18 +433,44 @@ const DiseaseDiagnosis: React.FC = () => {
           </h2>
 
           {!result ? (
-            <div className="af-tile-sub py-12 px-4 text-center space-y-1.5">
-              <Leaf className="mx-auto text-[var(--af-text-muted)]" size={26} />
-              <p className="text-xs font-semibold text-[var(--af-text)]">
-                {file
-                  ? t('diseasePage.imageReady', 'Image validated and ready')
-                  : t('diseasePage.awaitingPhoto', 'Awaiting leaf photograph')}
-              </p>
-              <p className="text-[11px] text-[var(--af-text-secondary)]">
-                {serviceStatus === 'offline'
-                  ? t('diseasePage.awaitingOffline', 'Diagnosis will become available once the inference service is online.')
-                  : t('diseasePage.awaitingOnline', 'Run analysis after selecting a leaf image to view calibrated prediction output.')}
-              </p>
+            <div className="af-tile-sub min-h-[220px] flex flex-col items-center justify-center py-6 px-4 text-center space-y-2.5">
+              {serviceStatus === 'offline' ? (
+                <div
+                  role="status"
+                  className="max-w-md px-3.5 py-2.5 rounded-xl border text-left text-xs bg-amber-50 dark:bg-amber-950/40 border-amber-300/80 dark:border-amber-700/60 text-amber-950 dark:text-amber-100 flex items-start gap-2"
+                >
+                  <AlertTriangle
+                    size={15}
+                    className="shrink-0 mt-0.5 text-amber-700 dark:text-amber-300"
+                  />
+                  <div>
+                    <p className="font-semibold">
+                      {t(
+                        'diseasePage.offlineBannerTitle',
+                        'Diagnosis service is currently unavailable. Please try again when the inference service is online.'
+                      )}
+                    </p>
+                    <p className="text-[11px] text-amber-900 dark:text-amber-200 mt-0.5">
+                      {t(
+                        'diseasePage.offlineBannerDesc',
+                        'You can still select, validate, and preview a leaf photograph below, and review your historical assessments.'
+                      )}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <Leaf className="mx-auto text-[var(--af-text-muted)]" size={26} />
+                  <p className="text-xs font-semibold text-[var(--af-text)]">
+                    {file
+                      ? t('diseasePage.imageReady', 'Image validated and ready')
+                      : t('diseasePage.awaitingPhoto', 'Awaiting leaf photograph')}
+                  </p>
+                  <p className="text-[11px] text-[var(--af-text-secondary)]">
+                    {t('diseasePage.awaitingOnline', 'Run analysis after selecting a leaf image to view calibrated prediction output.')}
+                  </p>
+                </>
+              )}
             </div>
           ) : (
             <div className="space-y-3">
@@ -583,8 +582,8 @@ const DiseaseDiagnosis: React.FC = () => {
           <section className="af-panel-secondary p-4 flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="w-24 h-24 shrink-0" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart accessibilityLayer={false}>
-                  <Pie data={dist} dataKey="value" nameKey="name" innerRadius={24} outerRadius={42} paddingAngle={2}>
+                <PieChart accessibilityLayer={false} tabIndex={-1}>
+                  <Pie rootTabIndex={-1} data={dist} dataKey="value" nameKey="name" innerRadius={24} outerRadius={42} paddingAngle={2}>
                     {dist.map((d, i) => <Cell key={d.name} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
                   </Pie>
                   <Tooltip

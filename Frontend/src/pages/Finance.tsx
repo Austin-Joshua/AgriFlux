@@ -364,6 +364,7 @@ const Finance: React.FC = () => {
                 </select>
                 <input
                   required
+                  aria-label={t('financePage.descPlaceholder', 'Description')}
                   placeholder={t('financePage.descPlaceholder', 'Description')}
                   value={expForm.description}
                   onChange={(e) => setExpForm({ ...expForm, description: e.target.value })}
@@ -374,6 +375,7 @@ const Finance: React.FC = () => {
                   type="number"
                   min="0"
                   step="any"
+                  aria-label={t('financePage.amountPlaceholder', 'Amount (INR)')}
                   placeholder={t('financePage.amountPlaceholder', 'Amount (INR)')}
                   value={expForm.amount}
                   onChange={(e) => setExpForm({ ...expForm, amount: e.target.value })}
@@ -425,6 +427,7 @@ const Finance: React.FC = () => {
               >
                 <input
                   required
+                  aria-label={t('financePage.itemPlaceholder', 'Item name (e.g. Paddy Seed)')}
                   placeholder={t('financePage.itemPlaceholder', 'Item name (e.g. Paddy Seed)')}
                   value={invForm.name}
                   onChange={(e) => setInvForm({ ...invForm, name: e.target.value })}
@@ -434,6 +437,7 @@ const Finance: React.FC = () => {
                   required
                   type="number"
                   min="0"
+                  aria-label={t('financePage.qtyPlaceholder', 'Quantity')}
                   placeholder={t('financePage.qtyPlaceholder', 'Quantity')}
                   value={invForm.quantity}
                   onChange={(e) => setInvForm({ ...invForm, quantity: e.target.value })}
@@ -441,6 +445,7 @@ const Finance: React.FC = () => {
                 />
                 <input
                   required
+                  aria-label={t('financePage.unitPlaceholder', 'Unit (kg, litres)')}
                   placeholder={t('financePage.unitPlaceholder', 'Unit (kg, litres)')}
                   value={invForm.unit}
                   onChange={(e) => setInvForm({ ...invForm, unit: e.target.value })}
@@ -491,6 +496,7 @@ const Finance: React.FC = () => {
               >
                 <input
                   required
+                  aria-label={t('financePage.cropPlaceholder', 'Crop')}
                   placeholder={t('financePage.cropPlaceholder', 'Crop')}
                   value={revForm.crop}
                   onChange={(e) => setRevForm({ ...revForm, crop: e.target.value })}
@@ -500,6 +506,7 @@ const Finance: React.FC = () => {
                   required
                   type="number"
                   min="0"
+                  aria-label={t('financePage.qtyPlaceholder', 'Quantity')}
                   placeholder={t('financePage.qtyPlaceholder', 'Quantity')}
                   value={revForm.quantity}
                   onChange={(e) => setRevForm({ ...revForm, quantity: e.target.value })}
@@ -509,6 +516,7 @@ const Finance: React.FC = () => {
                   required
                   type="number"
                   min="0"
+                  aria-label={t('financePage.pricePlaceholder', 'Price / unit')}
                   placeholder={t('financePage.pricePlaceholder', 'Price / unit')}
                   value={revForm.pricePerUnit}
                   onChange={(e) => setRevForm({ ...revForm, pricePerUnit: e.target.value })}

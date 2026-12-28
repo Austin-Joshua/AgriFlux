@@ -303,11 +303,12 @@ const ClimateSimulator: React.FC = () => {
           <h2 className="text-sm font-bold text-[var(--af-text)] af-display mb-2">
             {t('simulator.comparisonTitle', 'Scenario Comparison (kg)')}
           </h2>
-          <div className="flex-1 min-h-[260px]">
+          <div className="flex-1 min-h-[260px]" role="img" aria-label={t('simulator.comparisonTitle', 'Scenario Comparison (kg)')}>
             <ResponsiveContainer width="100%" height={280}>
               <BarChart
                 data={chartData}
                 layout="vertical"
+                accessibilityLayer={false}
                 margin={{ top: 4, right: 16, left: 10, bottom: 4 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke={gridColor} horizontal={false} />

@@ -354,7 +354,8 @@
     "reportsShort": "Reports",
     "noVisitsRecorded": "No consultation visits recorded yet. Real scheduled bookings will appear here.",
     "noDiseaseFeed": "No regional outbreak feed is connected yet. Verified disease alerts will appear here once shared by assigned farms.",
-    "noSoilReports": "No soil lab observations attached to assigned reviews yet."
+    "noSoilReports": "No soil lab observations attached to assigned reviews yet.",
+    "diagnosticNotesLabel": "Diagnostic directive or field validation notes"
   },
   "admin": {
     "title": "Admin Control Panel",
@@ -494,7 +495,8 @@
     "resetCodeIssued": "One-time reset code generated (valid 30 min).",
     "resetCodeFailed": "Could not issue reset code.",
     "issueResetCode": "Issue 30-min reset code",
-    "resetCodeBtn": "Reset Code"
+    "resetCodeBtn": "Reset Code",
+    "healthUnreachable": "Health endpoint is unreachable. Click Refresh to retry."
   },
   "auth": {
     "login": "Sign In",

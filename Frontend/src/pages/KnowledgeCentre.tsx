@@ -384,27 +384,25 @@ const KnowledgeCentre: React.FC = () => {
           </button>
         </form>
 
-        {topics.length > 1 && (
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter guides by category">
-            {topics.map((topic) => (
-              <button
-                key={topic}
-                type="button"
-                role="tab"
-                aria-selected={activeTopic === topic}
-                onClick={() => setActiveTopic(topic)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors border ${
-                  activeTopic === topic
-                    ? 'bg-[var(--af-btn-primary-bg)] text-[var(--af-btn-primary-text)] border-transparent'
-                    : 'bg-[var(--af-card-botanical)] border-[var(--af-border)] text-[var(--af-text-secondary)] hover:bg-[var(--af-card-interactive)] hover:text-[var(--af-text)]'
-                }`}
-              >
-                {t(`knowledgePage.topics.${topic}`, topic)}
-                {topic === 'Saved' ? ` (${savedIds.length})` : ''}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2 min-h-[34px]" role="tablist" aria-label="Filter guides by category">
+          {topics.length > 1 && topics.map((topic) => (
+            <button
+              key={topic}
+              type="button"
+              role="tab"
+              aria-selected={activeTopic === topic}
+              onClick={() => setActiveTopic(topic)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors border ${
+                activeTopic === topic
+                  ? 'bg-[var(--af-btn-primary-bg)] text-[var(--af-btn-primary-text)] border-transparent'
+                  : 'bg-[var(--af-card-botanical)] border-[var(--af-border)] text-[var(--af-text-secondary)] hover:bg-[var(--af-card-interactive)] hover:text-[var(--af-text)]'
+              }`}
+            >
+              {t(`knowledgePage.topics.${topic}`, topic)}
+              {topic === 'Saved' ? ` (${savedIds.length})` : ''}
+            </button>
+          ))}
+        </div>
       </section>
 
       {error && (
@@ -414,7 +412,7 @@ const KnowledgeCentre: React.FC = () => {
       )}
 
       {loading ? (
-        <div className="af-panel py-14 text-center text-sm text-[var(--af-text-muted)]">
+        <div className="af-panel min-h-[280px] flex items-center justify-center py-14 text-center text-sm text-[var(--af-text-muted)]">
           {t('knowledgePage.loading', 'Loading verified agricultural guides…')}
         </div>
       ) : visibleGuides.length === 0 ? (

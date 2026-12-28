@@ -945,7 +945,7 @@ const LiveMarket: React.FC = () => {
                 <>
                   <div className="h-[190px] w-full" role="img" aria-label="Mandi price comparison bar chart">
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={comparisonRows.slice(0, 6)}>
+                      <BarChart data={comparisonRows.slice(0, 6)} accessibilityLayer={false}>
                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--af-chart-grid)" />
                         <XAxis dataKey="market" tick={{ fontSize: 9, fill: 'var(--af-chart-axis)' }} axisLine={false} tickLine={false} />
                         <YAxis tick={{ fontSize: 9, fill: 'var(--af-chart-axis)' }} axisLine={false} tickLine={false} width={44} />
@@ -999,7 +999,7 @@ const LiveMarket: React.FC = () => {
               {trendData.length >= 2 ? (
                 <div className="h-[170px] w-full" role="img" aria-label="Commodity price trend line chart">
                   <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={trendData}>
+                    <LineChart data={trendData} accessibilityLayer={false}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--af-chart-grid)" />
                       <XAxis dataKey="date" tick={{ fontSize: 10, fill: 'var(--af-chart-axis)' }} axisLine={false} tickLine={false} />
                       <YAxis tick={{ fontSize: 10, fill: 'var(--af-chart-axis)' }} axisLine={false} tickLine={false} width={44} />
