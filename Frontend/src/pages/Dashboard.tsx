@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
@@ -15,23 +15,21 @@ import {
   Wallet,
   Wind,
 } from 'lucide-react';
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ComposedChart,
-  Legend,
-  Line,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+const DashboardSatelliteChart = lazy(() =>
+  import('../components/charts/DashboardCharts').then((m) => ({ default: m.DashboardSatelliteChart }))
+);
+const DashboardWeatherChart = lazy(() =>
+  import('../components/charts/DashboardCharts').then((m) => ({ default: m.DashboardWeatherChart }))
+);
+const DashboardMarketChart = lazy(() =>
+  import('../components/charts/DashboardCharts').then((m) => ({ default: m.DashboardMarketChart }))
+);
+const DashboardCropAreaChart = lazy(() =>
+  import('../components/charts/DashboardCharts').then((m) => ({ default: m.DashboardCropAreaChart }))
+);
+const DashboardExpenseChart = lazy(() =>
+  import('../components/charts/DashboardCharts').then((m) => ({ default: m.DashboardExpenseChart }))
+);
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { API_URL } from '../config';
@@ -244,15 +242,6 @@ const PIE_PALETTE = [
   'var(--af-chart-4)',
   'var(--af-chart-5)',
 ];
-
-const tooltipStyle: React.CSSProperties = {
-  backgroundColor: 'var(--af-tooltip-bg)',
-  borderColor: 'var(--af-tooltip-border)',
-  borderRadius: '0.75rem',
-  color: 'var(--af-text)',
-  fontSize: '12px',
-  boxShadow: '0 10px 25px -10px rgba(0, 0, 0, 0.35)',
-};
 
 const prettyLabel = (s: string | null | undefined, fallback = 'Unknown') =>
   s
@@ -837,85 +826,15 @@ const Dashboard: React.FC = () => {
                   </div>
 
                   <div className="h-52 w-full" role="img" aria-label={t('dashboardPage.satTitle', 'Satellite NDVI chart')}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      {hasMultiDateNdvi ? (
-                        <AreaChart
-                          data={ndviTrendData}
-                          margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
-                        >
-                          <CartesianGrid
-                            strokeDasharray="3 3"
-                            vertical={false}
-                            stroke="var(--af-chart-grid)"
-                          />
-                          <XAxis
-                            dataKey="date"
-                            tick={{ fontSize: 11, fill: 'var(--af-chart-axis)' }}
-                            axisLine={false}
-                            tickLine={false}
-                          />
-                          <YAxis
-                            domain={[-0.1, 1]}
-                            tick={{ fontSize: 11, fill: 'var(--af-chart-axis)' }}
-                            axisLine={false}
-                            tickLine={false}
-                          />
-                          <Tooltip contentStyle={tooltipStyle} />
-                          <Legend wrapperStyle={{ fontSize: '11px' }} />
-                          <Area
-                            type="monotone"
-                            dataKey="mean"
-                            name={t('dashboardPage.meanNdvi', 'Mean NDVI')}
-                            stroke={CHART_COLORS.brand}
-                            fill={CHART_COLORS.brand}
-                            fillOpacity={0.22}
-                            strokeWidth={2}
-                          />
-                          <Area
-                            type="monotone"
-                            dataKey="median"
-                            name={t('dashboardPage.medianNdvi', 'Median NDVI')}
-                            stroke={CHART_COLORS.teal}
-                            fill={CHART_COLORS.teal}
-                            fillOpacity={0.1}
-                            strokeWidth={2}
-                          />
-                        </AreaChart>
-                      ) : (
-                        <BarChart
-                          data={ndviDistData}
-                          accessibilityLayer={false}
-                          margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
-                        >
-                          <CartesianGrid
-                            strokeDasharray="3 3"
-                            vertical={false}
-                            stroke="var(--af-chart-grid)"
-                          />
-                          <XAxis
-                            dataKey="metric"
-                            tick={{ fontSize: 11, fill: 'var(--af-chart-axis)' }}
-                            axisLine={false}
-                            tickLine={false}
-                          />
-                          <YAxis
-                            domain={[-0.1, 0.7]}
-                            tick={{ fontSize: 11, fill: 'var(--af-chart-axis)' }}
-                            axisLine={false}
-                            tickLine={false}
-                          />
-                          <Tooltip
-                            contentStyle={tooltipStyle}
-                            formatter={(val: unknown) => [Number(val).toFixed(3), 'NDVI']}
-                          />
-                          <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={42}>
-                            {ndviDistData.map((entry) => (
-                              <Cell key={entry.metric} fill={entry.fill} />
-                            ))}
-                          </Bar>
-                        </BarChart>
-                      )}
-                    </ResponsiveContainer>
+                    <Suspense fallback={<div className="h-full w-full rounded-xl bg-[var(--af-surface-warm)]/40" />}>
+                      <DashboardSatelliteChart
+                        hasMultiDateNdvi={hasMultiDateNdvi}
+                        ndviTrendData={ndviTrendData}
+                        ndviDistData={ndviDistData}
+                        meanLabel={t('dashboardPage.meanNdvi', 'Mean NDVI')}
+                        medianLabel={t('dashboardPage.medianNdvi', 'Median NDVI')}
+                      />
+                    </Suspense>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--af-text-muted)]">
@@ -1019,70 +938,14 @@ const Dashboard: React.FC = () => {
                   </div>
 
                   <div className="h-52 w-full" role="img" aria-label={t('dashboardPage.weatherTitle', 'Weather & 7-Day Forecast')}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <ComposedChart
+                    <Suspense fallback={<div className="h-full w-full rounded-xl bg-[var(--af-surface-warm)]/40" />}>
+                      <DashboardWeatherChart
                         data={weatherChartData}
-                        accessibilityLayer={false}
-                        margin={{ top: 8, right: 4, left: -18, bottom: 0 }}
-                      >
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          vertical={false}
-                          stroke="var(--af-chart-grid)"
-                        />
-                        <XAxis
-                          dataKey="date"
-                          tick={{ fontSize: 11, fill: 'var(--af-chart-axis)' }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <YAxis
-                          yAxisId="temp"
-                          tick={{ fontSize: 11, fill: 'var(--af-chart-axis)' }}
-                          axisLine={false}
-                          tickLine={false}
-                          unit="°"
-                        />
-                        <YAxis
-                          yAxisId="rain"
-                          orientation="right"
-                          tick={{ fontSize: 10, fill: 'var(--af-chart-axis)' }}
-                          axisLine={false}
-                          tickLine={false}
-                          unit="mm"
-                          width={34}
-                        />
-                        <Tooltip contentStyle={tooltipStyle} />
-                        <Legend wrapperStyle={{ fontSize: '11px' }} />
-                        <Bar
-                          yAxisId="rain"
-                          dataKey="rain"
-                          name={t('dashboardPage.chartRainMm', 'Rain (mm)')}
-                          fill={CHART_COLORS.teal}
-                          fillOpacity={0.6}
-                          radius={[4, 4, 0, 0]}
-                          maxBarSize={18}
-                        />
-                        <Line
-                          yAxisId="temp"
-                          type="monotone"
-                          dataKey="max"
-                          name={t('dashboardPage.chartMaxTemp', 'Max °C')}
-                          stroke={CHART_COLORS.copper}
-                          strokeWidth={2}
-                          dot={{ r: 2.5 }}
-                        />
-                        <Line
-                          yAxisId="temp"
-                          type="monotone"
-                          dataKey="min"
-                          name={t('dashboardPage.chartMinTemp', 'Min °C')}
-                          stroke={CHART_COLORS.brand}
-                          strokeWidth={2}
-                          dot={{ r: 2.5 }}
-                        />
-                      </ComposedChart>
-                    </ResponsiveContainer>
+                        rainLabel={t('dashboardPage.chartRainMm', 'Rain (mm)')}
+                        maxTempLabel={t('dashboardPage.chartMaxTemp', 'Max °C')}
+                        minTempLabel={t('dashboardPage.chartMinTemp', 'Min °C')}
+                      />
+                    </Suspense>
                   </div>
 
                   <p className="text-[10px] text-[var(--af-text-muted)]">
@@ -1184,57 +1047,15 @@ const Dashboard: React.FC = () => {
               ) : (
                 <>
                   <div className="h-36 sm:h-52 w-full" role="img" aria-label={t('dashboardPage.marketTitle', 'Market price comparison chart')}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
+                    <Suspense fallback={<div className="h-full w-full rounded-xl bg-[var(--af-surface-warm)]/40" />}>
+                      <DashboardMarketChart
                         data={marketChartData}
-                        accessibilityLayer={false}
-                        margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
-                      >
-                        <CartesianGrid
-                          strokeDasharray="3 3"
-                          vertical={false}
-                          stroke="var(--af-chart-grid)"
-                        />
-                        <XAxis
-                          dataKey="name"
-                          tick={{ fontSize: 10, fill: 'var(--af-chart-axis)' }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <YAxis
-                          tick={{ fontSize: 10, fill: 'var(--af-chart-axis)' }}
-                          axisLine={false}
-                          tickLine={false}
-                          width={44}
-                        />
-                        <Tooltip
-                          contentStyle={tooltipStyle}
-                          formatter={(val: unknown) => [formatLocalizedCurrency(Number(val), i18n.language), '']}
-                        />
-                        <Legend wrapperStyle={{ fontSize: '11px' }} />
-                        <Bar
-                          dataKey="min"
-                          name={t('dashboardPage.chartMinPrice', 'Min ₹/qtl')}
-                          fill={CHART_COLORS.teal}
-                          radius={[4, 4, 0, 0]}
-                          maxBarSize={16}
-                        />
-                        <Bar
-                          dataKey="modal"
-                          name={t('dashboardPage.chartModalPrice', 'Modal ₹/qtl')}
-                          fill={CHART_COLORS.brand}
-                          radius={[4, 4, 0, 0]}
-                          maxBarSize={16}
-                        />
-                        <Bar
-                          dataKey="max"
-                          name={t('dashboardPage.chartMaxPrice', 'Max ₹/qtl')}
-                          fill={CHART_COLORS.copper}
-                          radius={[4, 4, 0, 0]}
-                          maxBarSize={16}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
+                        formatValue={(val) => formatLocalizedCurrency(val, i18n.language)}
+                        minLabel={t('dashboardPage.chartMinPrice', 'Min ₹/qtl')}
+                        modalLabel={t('dashboardPage.chartModalPrice', 'Modal ₹/qtl')}
+                        maxLabel={t('dashboardPage.chartMaxPrice', 'Max ₹/qtl')}
+                      />
+                    </Suspense>
                   </div>
 
                   <div className="hidden sm:block overflow-x-auto af-scrollbar">
@@ -1379,30 +1200,12 @@ const Dashboard: React.FC = () => {
                     {cropAreaData.length >= 2 ? (
                       <div className="h-28 w-full flex items-center gap-3 pt-1.5 border-t border-[var(--af-border)]">
                         <div className="h-full w-28 shrink-0" aria-hidden="true">
-                          <ResponsiveContainer width="100%" height="100%">
-                            <PieChart accessibilityLayer={false} tabIndex={-1}>
-                              <Pie
-                                rootTabIndex={-1}
-                                data={cropAreaData}
-                                dataKey="hectares"
-                                nameKey="name"
-                                innerRadius={26}
-                                outerRadius={42}
-                                paddingAngle={3}
-                              >
-                                {cropAreaData.map((entry, idx) => (
-                                  <Cell
-                                    key={entry.name}
-                                    fill={PIE_PALETTE[idx % PIE_PALETTE.length]}
-                                  />
-                                ))}
-                              </Pie>
-                              <Tooltip
-                                contentStyle={tooltipStyle}
-                                formatter={(val: unknown) => [`${val} ${t('fieldSelector.ha', 'ha')}`, '']}
-                              />
-                            </PieChart>
-                          </ResponsiveContainer>
+                          <Suspense fallback={<div className="h-full w-full rounded-full bg-[var(--af-surface-warm)]/40" />}>
+                            <DashboardCropAreaChart
+                              data={cropAreaData}
+                              haLabel={t('fieldSelector.ha', 'ha')}
+                            />
+                          </Suspense>
                         </div>
                         <div className="space-y-1 text-xs min-w-0">
                           {cropAreaData.map((c, idx) => (
@@ -1480,15 +1283,9 @@ const Dashboard: React.FC = () => {
 
               {expenseChartData.length > 0 ? (
                 <div className="h-32 w-full" role="img" aria-label="Expense categories chart">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={expenseChartData} accessibilityLayer={false} margin={{ top: 4, right: 4, left: -16, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--af-chart-grid)" />
-                      <XAxis dataKey="category" tick={{ fontSize: 10, fill: 'var(--af-chart-axis)' }} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fontSize: 10, fill: 'var(--af-chart-axis)' }} axisLine={false} tickLine={false} />
-                      <Tooltip contentStyle={tooltipStyle} />
-                      <Bar dataKey="amount" fill={CHART_COLORS.copper} radius={[4, 4, 0, 0]} maxBarSize={28} />
-                    </BarChart>
-                  </ResponsiveContainer>
+                  <Suspense fallback={<div className="h-full w-full rounded-xl bg-[var(--af-surface-warm)]/40" />}>
+                    <DashboardExpenseChart data={expenseChartData} />
+                  </Suspense>
                 </div>
               ) : (
                 <div className="af-tile px-3 py-2.5 flex items-center justify-between gap-2 text-xs">
