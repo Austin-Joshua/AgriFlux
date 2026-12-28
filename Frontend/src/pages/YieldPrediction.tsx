@@ -226,10 +226,18 @@ const YieldPrediction: React.FC = () => {
             {t('yield.methodologyShort', 'Multi-factor NPK, rainfall, temperature & humidity baseline estimator.')}
           </p>
         </div>
-        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[var(--af-accent)]/15 text-[var(--af-accent)] self-start sm:self-auto shrink-0">
-          {t('yield.badgeFormula', 'Calibrated Agronomic Formula')}
+        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100/90 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border border-amber-300/70 dark:border-amber-700/60 self-start sm:self-auto shrink-0">
+          {t('yield.badgeFormula', 'Experimental Estimate (Not ML-Validated)')}
         </span>
       </div>
+
+      {/* Honesty Notice: fixed empirical estimate, never a single-farm ML guarantee */}
+      <p className="text-xs text-amber-950 dark:text-amber-100 bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300/70 dark:border-amber-700/60 rounded-xl px-3.5 py-2.5 leading-relaxed">
+        {t(
+          'yield.experimentalNotice',
+          'Experimental estimate only (not a validated ML model). Results use simple nutrient and weather rules. District historical averages provide regional context, not a guaranteed yield for a single farm.'
+        )}
+      </p>
 
       {/* COMPONENT 1: Compact 4-KPI Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
