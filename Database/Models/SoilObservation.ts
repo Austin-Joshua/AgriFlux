@@ -177,7 +177,7 @@ const SoilObservationSchema: Schema = new Schema<ISoilObservation>(
   }
 );
 
-// Compound Index to prevent duplicate soil test entries
+// Partial unique index for verified/official/benchmark records (global deduplication)
 SoilObservationSchema.index(
   {
     'coordinates.latitude': 1,
@@ -185,7 +185,29 @@ SoilObservationSchema.index(
     sampleDate: 1,
     'samplingDepthCm.bottom': 1,
   },
-  { unique: true }
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ['verified', 'provisional', 'estimated', 'benchmark'] },
+    },
+    name: 'unique_verified_soil_obs_loc_date_depth',
+  }
+);
+
+// Partial unique index for unverified farmer submissions (scoped per fieldId so farmers cannot block each other)
+SoilObservationSchema.index(
+  {
+    fieldId: 1,
+    'coordinates.latitude': 1,
+    'coordinates.longitude': 1,
+    sampleDate: 1,
+    'samplingDepthCm.bottom': 1,
+  },
+  {
+    unique: true,
+    partialFilterExpression: { status: 'unverified' },
+    name: 'unique_unverified_soil_obs_field_loc_date_depth',
+  }
 );
 
 export default mongoose.models.SoilObservation ||

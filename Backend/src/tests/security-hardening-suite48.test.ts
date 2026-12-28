@@ -117,6 +117,7 @@ export async function runSecurityHardeningSuite48Tests(): Promise<
       ownerId: String(farmerA._id),
       name: 'Farm A',
       location: 'Thanjavur, TN',
+      coordinates: { latitude: 10.7955, longitude: 79.1055 },
     });
     const fieldA = await Field.create({
       farmId: farmA._id,
@@ -200,13 +201,13 @@ export async function runSecurityHardeningSuite48Tests(): Promise<
         assert.strictEqual(resOwned.body.data.ownerId, String(farmerA._id));
         assert.strictEqual(resOwned.body.data.fieldId, String(fieldA._id));
 
-        // Attempt overwrite of same lat/lon/date/depth by farmerB on fieldB -> must be rejected with 409
+        // Attempt overwrite of same fieldA + lat/lon/date/depth -> must be rejected with 409
         const resOverwrite = mockRes();
         await ingestSoilData(
           {
-            user: { id: String(farmerB._id), role: 'farmer', isDemo: false },
+            user: { id: String(farmerA._id), role: 'farmer', isDemo: false },
             body: {
-              fieldId: String(fieldB._id),
+              fieldId: String(fieldA._id),
               latitude: 10.7955,
               longitude: 79.1055,
               ph: 9.2,

@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import mongoose from 'mongoose';
 import { FieldIntelligenceService } from '../services/field-intelligence.service';
 import Device from '../../../Database/Models/Device';
+import User from '../../../Database/Models/User';
 import { isDBConnected } from '../config/db';
 import {
   canUserAccessField,
@@ -253,7 +254,23 @@ export const recordAgronomistReview = async (req: Request, res: Response) => {
   try {
     const user = (req as any).user || {};
     const reviewerId = user.id || 'agronomist-01';
-    const reviewerName = user.name || 'Specialist Agronomist';
+    let reviewerName =
+      typeof user.name === 'string' && user.name.trim()
+        ? user.name.trim()
+        : 'Specialist Agronomist';
+
+    if (
+      user.id &&
+      (isDBConnected || mongoose.connection.readyState === 1 || User.db?.readyState === 1)
+    ) {
+      const reviewerFilter = mongoose.isValidObjectId(String(user.id))
+        ? { $or: [{ _id: user.id }, { id: { $eq: String(user.id) } }] }
+        : { id: { $eq: String(user.id) } };
+      const reviewerDoc: any = await User.findOne(reviewerFilter).select('name').lean();
+      if (typeof reviewerDoc?.name === 'string' && reviewerDoc.name.trim()) {
+        reviewerName = reviewerDoc.name.trim();
+      }
+    }
     const { recommendationId, status, notes } = req.body;
 
     if (!recommendationId || !status) {

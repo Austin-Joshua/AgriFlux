@@ -12,7 +12,7 @@ import { isRealAdmin } from '../middleware/auth';
 import Field from '../../../Database/Models/Field';
 import Farm from '../../../Database/Models/Farm';
 import SatelliteObservation from '../../../Database/Models/SatelliteObservation';
-import { SoilDataService } from '../services/soil-data.service';
+import { SoilDataService, validateCoordinatesNearField } from '../services/soil-data.service';
 import { CropStatisticsService } from '../services/crop-statistics.service';
 import { queryMarketPrices } from '../services/market.service';
 import { ENVIRONMENTAL_VARIABLE_REGISTRY } from '../config/environmental-registry';
@@ -111,7 +111,7 @@ export const getLiveWeatherForecast = async (req: Request, res: Response) => {
   } catch (error: any) {
     return res.status(400).json({
       success: false,
-      message: error.message || 'Failed to fetch live weather forecast.',
+      message: safeErr(error, 'Failed to fetch live weather forecast.', 'environmental-data'),
     });
   }
 };
@@ -329,6 +329,22 @@ export const ingestSoilData = async (req: Request, res: Response) => {
       });
     }
 
+    if (!adminCaller && ownedFieldId) {
+      const fieldDoc: any = mongoose.isValidObjectId(ownedFieldId)
+        ? await Field.findById(ownedFieldId).select('boundary farmId').lean()
+        : null;
+      const farmDoc: any =
+        fieldDoc?.farmId && mongoose.isValidObjectId(String(fieldDoc.farmId))
+          ? await Farm.findById(fieldDoc.farmId).select('coordinates').lean()
+          : null;
+      const proxCheck = validateCoordinatesNearField(lat, lon, fieldDoc, farmDoc);
+      if (!proxCheck.ok) {
+        return res.status(400).json({
+          success: false,
+          message: proxCheck.message || 'Submitted coordinates must be near the selected field.',
+        });
+      }
+    }
     // Never accept provenance/status overrides from non-admins; save farmer entries as unverified & non-overwriting.
     const {
       status: _ignoredStatus,
@@ -385,7 +401,7 @@ export const ingestSoilData = async (req: Request, res: Response) => {
     if (error?.statusCode === 409 || error?.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: 'A soil record already exists for this location, sample date, and depth.',
+        message: 'A soil record already exists for this field, location, sample date, and depth.',
       });
     }
     return res.status(400).json({
@@ -680,7 +696,7 @@ export const searchCopernicusScenes = async (req: Request, res: Response) => {
   } catch (error: any) {
     return res.status(400).json({
       success: false,
-      message: error.message || 'Copernicus STAC search failed.',
+      message: safeErr(error, 'Copernicus STAC search failed.', 'environmental-data'),
     });
   }
 };

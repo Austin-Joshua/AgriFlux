@@ -27,6 +27,15 @@ const socialLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Short-lived WebSocket handshake token limiter
+const socketTokenLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: env.NODE_ENV === 'production' ? 60 : 500,
+  message: { success: false, message: 'Too many socket token requests. Please retry shortly.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // Core Authentication Endpoints
 router.post('/register', authLimiter, authController.register);
 router.post('/login', authLimiter, authController.login);
@@ -37,6 +46,7 @@ router.post('/logout', authController.logout);
 
 // Authenticated User Profile & Security Endpoints
 router.get('/me', auth, authController.getMe);
+router.post('/socket-token', socketTokenLimiter, auth, authController.issueSocketToken);
 router.patch('/profile', auth, authController.updateProfile);
 router.post('/change-password', auth, authController.changePassword);
 router.post('/recovery-codes/generate', auth, authController.generateRecoveryCodes);

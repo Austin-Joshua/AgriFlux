@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { API_URL } from '../config';
-import { getInMemoryToken } from '../lib/authToken';
+import { getInMemoryToken, getOptionalAuthHeaders } from '../lib/authToken';
 import {
   AckState,
   INITIAL_ACK_STATE,
@@ -25,6 +25,25 @@ const ACK_TIMEOUT_MS = 15000;
  * UNKNOWN on a matching ACK or telemetry strictly newer than command transmission,
  * and exposes an always-available stopPump() emergency shutoff.
  */
+/**
+ * Requests a short-lived, socket-only JWT from the same-origin authenticated API.
+ * Never persists the token to localStorage/sessionStorage or the REST in-memory slot.
+ */
+async function fetchSocketToken(): Promise<string | null> {
+  try {
+    const res = await fetch(`${API_URL}/auth/socket-token`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: getOptionalAuthHeaders(),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return typeof data?.token === 'string' && data.token ? data.token : null;
+  } catch {
+    return null;
+  }
+}
+
 export const useIoT = (options: UseIoTOptions = {}) => {
   const { fieldId, deviceId } = options;
   const hasLinkedDevice = Boolean(fieldId && deviceId);
@@ -89,7 +108,8 @@ export const useIoT = (options: UseIoTOptions = {}) => {
       return;
     }
 
-    const token = getInMemoryToken();
+    let cancelled = false;
+    let socket: Socket | null = null;
 
     const wsUrl =
       import.meta.env.VITE_WS_URL ||
@@ -98,86 +118,109 @@ export const useIoT = (options: UseIoTOptions = {}) => {
         ? 'http://localhost:5001'
         : 'https://agriflux-backend.onrender.com');
 
-    const socket = io(wsUrl, {
-      withCredentials: true,
-      ...(token ? { auth: { token } } : {}),
-      reconnectionAttempts: 5,
-      timeout: 10000,
-    });
-
-    socket.on('connect', () => {
-      setSocketConnected(true);
-      if (fieldId) socket.emit('join-field', fieldId);
-    });
-
-    socket.on('room-error', (err) => {
-      setRoomError(err?.message || 'Not authorized to subscribe to this field.');
-    });
-
-    socket.on('iot-update', (data) => {
-      if (fieldId && data.fieldId && data.fieldId !== fieldId) return;
-      if (deviceId && data.deviceId && data.deviceId !== deviceId) return;
-      if (typeof data.moisture === 'number') setMoisture(data.moisture);
-      if (typeof data.temperature === 'number') setTemperature(data.temperature);
-      if (typeof data.humidity === 'number') setHumidity(data.humidity);
-      if (typeof data.pumpStatus === 'boolean') {
-        setAckState((prev) => onTelemetryPumpStatus(prev, data.pumpStatus, data.timestamp));
+    const connectWithSocketToken = async () => {
+      const initialToken = await fetchSocketToken();
+      if (cancelled || !initialToken) {
+        if (!cancelled) setSocketConnected(false);
+        return;
       }
-      setLastSync(data.timestamp ? new Date(data.timestamp) : new Date());
-      setIsOnline(Boolean(data.isOnline));
-      setIsStale(Boolean(data.isStale));
-    });
 
-    socket.on('iot-actuator-ack', (ack) => {
-      if (deviceId && ack.deviceId && ack.deviceId !== deviceId) return;
-      setAckState((prev) => {
-        const next = onActuatorAck(prev, ack);
-        if (next !== prev) clearAckTimer();
-        return next;
+      let usedInitialToken = false;
+      socket = io(wsUrl, {
+        withCredentials: true,
+        auth: (cb) => {
+          if (!usedInitialToken) {
+            usedInitialToken = true;
+            cb({ token: initialToken });
+            return;
+          }
+          void fetchSocketToken().then((fresh) => {
+            cb(fresh ? { token: fresh } : {});
+          });
+        },
+        reconnectionAttempts: 5,
+        timeout: 10000,
       });
-      setLastSync(new Date(ack.acknowledgedAt || Date.now()));
-    });
 
-    socket.on('iot-control-accepted', (payload) => {
-      const cmdId = payload?.command?.commandId || payload?.commandId || null;
-      const issuedAtMs = payload?.command?.issuedAt
-        ? Date.parse(payload.command.issuedAt)
-        : Date.now();
-      startAckTimer({
-        commandId: cmdId,
-        sentAt: Number.isFinite(issuedAtMs) ? issuedAtMs : Date.now(),
-        targetPumpStatus:
-          typeof payload?.command?.targetPumpStatus === 'boolean'
-            ? payload.command.targetPumpStatus
-            : undefined,
+      socket.on('connect', () => {
+        setSocketConnected(true);
+        if (fieldId && socket) socket.emit('join-field', fieldId);
       });
-    });
 
-    socket.on('iot-control-error', (err) => {
-      clearAckTimer();
-      setAckState((prev) => ({
-        ...prev,
-        pendingAck: false,
-        pumpStateUnknown: false,
-        timedOut: false,
-        pendingCommandId: null,
-        pendingCommandSentAt: null,
-        pendingTargetState: null,
-        lateAckNotice: null,
-        lateAckNoticeMeta: null,
-        controlError: err?.message || 'Actuator command rejected by safety interlock.',
-        controlErrorNotice: null,
-      }));
-    });
+      socket.on('room-error', (err) => {
+        setRoomError(err?.message || 'Not authorized to subscribe to this field.');
+      });
 
-    socket.on('disconnect', () => {
-      setSocketConnected(false);
-    });
+      socket.on('iot-update', (data) => {
+        if (fieldId && data.fieldId && data.fieldId !== fieldId) return;
+        if (deviceId && data.deviceId && data.deviceId !== deviceId) return;
+        if (typeof data.moisture === 'number') setMoisture(data.moisture);
+        if (typeof data.temperature === 'number') setTemperature(data.temperature);
+        if (typeof data.humidity === 'number') setHumidity(data.humidity);
+        if (typeof data.pumpStatus === 'boolean') {
+          setAckState((prev) => onTelemetryPumpStatus(prev, data.pumpStatus, data.timestamp));
+        }
+        setLastSync(data.timestamp ? new Date(data.timestamp) : new Date());
+        setIsOnline(Boolean(data.isOnline));
+        setIsStale(Boolean(data.isStale));
+      });
 
-    socketRef.current = socket;
+      socket.on('iot-actuator-ack', (ack) => {
+        if (deviceId && ack.deviceId && ack.deviceId !== deviceId) return;
+        setAckState((prev) => {
+          const next = onActuatorAck(prev, ack);
+          if (next !== prev) clearAckTimer();
+          return next;
+        });
+        setLastSync(new Date(ack.acknowledgedAt || Date.now()));
+      });
+
+      socket.on('iot-control-accepted', (payload) => {
+        const cmdId = payload?.command?.commandId || payload?.commandId || null;
+        const issuedAtMs = payload?.command?.issuedAt
+          ? Date.parse(payload.command.issuedAt)
+          : Date.now();
+        startAckTimer({
+          commandId: cmdId,
+          sentAt: Number.isFinite(issuedAtMs) ? issuedAtMs : Date.now(),
+          targetPumpStatus:
+            typeof payload?.command?.targetPumpStatus === 'boolean'
+              ? payload.command.targetPumpStatus
+              : undefined,
+        });
+      });
+
+      socket.on('iot-control-error', (err) => {
+        clearAckTimer();
+        setAckState((prev) => ({
+          ...prev,
+          pendingAck: false,
+          pumpStateUnknown: false,
+          timedOut: false,
+          pendingCommandId: null,
+          pendingCommandSentAt: null,
+          pendingTargetState: null,
+          lateAckNotice: null,
+          lateAckNoticeMeta: null,
+          controlError: err?.message || 'Actuator command rejected by safety interlock.',
+          controlErrorNotice: null,
+        }));
+      });
+
+      socket.on('disconnect', () => {
+        setSocketConnected(false);
+      });
+
+      socketRef.current = socket;
+    };
+
+    void connectWithSocketToken();
 
     return () => {
-      socket.disconnect();
+      cancelled = true;
+      if (socket) {
+        socket.disconnect();
+      }
       socketRef.current = null;
     };
   }, [isLiveMode, fieldId, deviceId, clearAckTimer, startAckTimer]);

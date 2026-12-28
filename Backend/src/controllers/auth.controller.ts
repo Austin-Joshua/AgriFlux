@@ -917,6 +917,65 @@ export const getMe = async (req: Request, res: Response) => {
   }
 };
 
+const SOCKET_TOKEN_TTL_SECONDS = 300;
+
+/**
+ * POST /api/auth/socket-token
+ * Mints a short-lived (5m), socket-only HS256 JWT carrying the caller's current
+ * tokenVersion so cross-origin Socket.IO connections work after a cookie-only page reload
+ * without ever exposing or persisting the login token in browser storage.
+ */
+export const issueSocketToken = async (req: Request, res: Response) => {
+  try {
+    const sessionUser = (req as any).user;
+    if (!sessionUser?.id) {
+      return res.status(401).json({ success: false, message: 'Authentication required.' });
+    }
+
+    let userId = String(sessionUser.id);
+    let role = sessionUser.role;
+    let email = sessionUser.email;
+    let isDemo = Boolean(sessionUser.isDemo);
+    let tokenVersion = typeof sessionUser.tv === 'number' ? sessionUser.tv : 0;
+
+    if (isDBConnected || mongoose.connection.readyState === 1 || User.db?.readyState === 1) {
+      const dbUser = await findAuthenticatedUser(req);
+      if (!dbUser) {
+        return res.status(401).json({ success: false, message: 'User session not found.' });
+      }
+      userId = String(dbUser._id);
+      role = dbUser.role;
+      email = dbUser.email;
+      isDemo = Boolean(dbUser.isDemo);
+      tokenVersion = dbUser.tokenVersion ?? 0;
+    }
+
+    const socketToken = jwt.sign(
+      {
+        id: userId,
+        role,
+        email,
+        isDemo,
+        tv: tokenVersion,
+        scope: 'socket',
+      },
+      JWT_SECRET,
+      { algorithm: 'HS256', expiresIn: SOCKET_TOKEN_TTL_SECONDS }
+    );
+
+    return res.status(200).json({
+      success: true,
+      token: socketToken,
+      scope: 'socket',
+      expiresInSeconds: SOCKET_TOKEN_TTL_SECONDS,
+    });
+  } catch (error: any) {
+    return res
+      .status(500)
+      .json({ success: false, message: safeErr(error, 'Internal server error.', 'auth') });
+  }
+};
+
 export const updateProfile = async (req: Request, res: Response) => {
   try {
     if (!isDBConnected && mongoose.connection.readyState !== 1) {

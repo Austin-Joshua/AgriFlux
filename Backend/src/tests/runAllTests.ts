@@ -54,6 +54,7 @@ import { runFinalAuditHardeningTests } from './final-audit-hardening.test';
 import { runProxyMlHardeningTests } from './proxy-ml-hardening.test';
 import { runAuditSecuritySuite47Tests } from './audit-security-suite47.test';
 import { runSecurityHardeningSuite48Tests } from './security-hardening-suite48.test';
+import { runSmokeSocketSoilTests } from './smoke-socket-soil.test';
 
 async function main() {
   console.log('================================================================');
@@ -250,6 +251,10 @@ async function main() {
     {
       name: 'Suite 48: PR Security Hardening — soil/ingest ownership, random Google password + migration, agronomist booking & generic prod 500s',
       runner: runSecurityHardeningSuite48Tests,
+    },
+    {
+      name: 'Suite 49: Single-Field Pump Auto-Select, Reviewer DB Name, Socket-Only Token, Soil Proximity & Safe Errors',
+      runner: runSmokeSocketSoilTests,
     },
   ];
 

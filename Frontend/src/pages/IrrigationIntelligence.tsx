@@ -232,6 +232,7 @@ const IrrigationIntelligence: React.FC = () => {
           <FieldSelector
             value={selectedFieldCtx.field?._id || ''}
             onChange={setSelectedFieldCtx}
+            autoSelectSingleField
           />
           {selectedFieldCtx.field && (
             <p className="mt-1 text-[11px] font-mono text-[var(--af-text-muted)] lg:text-right">
@@ -541,45 +542,57 @@ const IrrigationIntelligence: React.FC = () => {
                     : t('irrigation.turnPumpOn', 'Turn Pump ON')}
             </button>
 
-            <button
-              id="emergency-stop-pump"
-              type="button"
-              onClick={async () => {
-                setIsToggling(true);
-                try {
-                  await stopPump();
-                  toast.warning(
-                    t(
-                      'irrigation.stopSentAwaitConfirm',
-                      'STOP command sent. The pump is NOT confirmed stopped until hardware acknowledges — check physically if unsure.'
-                    )
-                  );
-                } catch (err) {
-                  toast.error(
-                    err instanceof Error
-                      ? err.message
-                      : t('irrigation.cmdRejected', 'Pump command rejected by safety interlock.')
-                  );
-                } finally {
-                  setIsToggling(false);
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <button
+                id="emergency-stop-pump"
+                type="button"
+                onClick={async () => {
+                  setIsToggling(true);
+                  try {
+                    await stopPump();
+                    toast.warning(
+                      t(
+                        'irrigation.stopSentAwaitConfirm',
+                        'STOP command sent. The pump is NOT confirmed stopped until hardware acknowledges — check physically if unsure.'
+                      )
+                    );
+                  } catch (err) {
+                    toast.error(
+                      err instanceof Error
+                        ? err.message
+                        : t('irrigation.cmdRejected', 'Pump command rejected by safety interlock.')
+                    );
+                  } finally {
+                    setIsToggling(false);
+                  }
+                }}
+                disabled={isToggling || !canStopPump}
+                title={
+                  !selectedFieldCtx.field
+                    ? t('irrigation.chooseFieldToControlPump', 'Choose a field to control its pump.')
+                    : !canStopPump
+                      ? t(
+                          'irrigation.stopPumpNoDevice',
+                          'Link an IoT device to this field to send a remote STOP command.'
+                        )
+                      : t(
+                          'irrigation.stopPumpHint',
+                          'Always sends pumpStatus:false, even when state is UNKNOWN or offline.'
+                        )
                 }
-              }}
-              disabled={isToggling || !canStopPump}
-              title={
-                !canStopPump
-                  ? t(
-                      'irrigation.stopPumpNoDevice',
-                      'Link an IoT device to this field to send a remote STOP command.'
-                    )
-                  : t(
-                      'irrigation.stopPumpHint',
-                      'Always sends pumpStatus:false, even when state is UNKNOWN or offline.'
-                    )
-              }
-              className="w-full py-3 rounded-xl font-black uppercase tracking-widest text-xs bg-rose-700 hover:bg-rose-800 disabled:bg-gray-400 disabled:cursor-not-allowed text-white border border-rose-500/60 transition-colors"
-            >
-              {t('irrigation.stopPumpEmergency', 'STOP PUMP')}
-            </button>
+                className="w-full sm:flex-1 py-3 rounded-xl font-black uppercase tracking-widest text-xs bg-rose-700 hover:bg-rose-800 disabled:bg-gray-400 disabled:cursor-not-allowed text-white border border-rose-500/60 transition-colors"
+              >
+                {t('irrigation.stopPumpEmergency', 'STOP PUMP')}
+              </button>
+              {!selectedFieldCtx.field && (
+                <p
+                  id="choose-field-pump-hint"
+                  className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 sm:max-w-[160px] leading-snug"
+                >
+                  {t('irrigation.chooseFieldToControlPump', 'Choose a field to control its pump.')}
+                </p>
+              )}
+            </div>
 
             {selectedFieldCtx.farm?._id && selectedFieldCtx.field?._id && (
               <button
