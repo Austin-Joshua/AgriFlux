@@ -41,6 +41,15 @@ export default defineConfig({
             if (id.includes('firebase')) {
               return 'vendor-firebase';
             }
+            if (id.includes('leaflet')) {
+              return 'vendor-leaflet';
+            }
+            if (id.includes('framer-motion')) {
+              return 'vendor-motion';
+            }
+            if (id.includes('socket.io') || id.includes('engine.io')) {
+              return 'vendor-socket';
+            }
             return 'vendor';
           }
         }
