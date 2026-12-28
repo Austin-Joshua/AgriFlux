@@ -237,9 +237,15 @@ export const register = async (req: Request, res: Response) => {
       }
 
       const token = jwt.sign(
-        { id: mockUser.id, role: mockUser.role, phone: mockUser.phone, email: mockUser.email },
+        {
+          id: mockUser.id,
+          role: mockUser.role,
+          phone: mockUser.phone,
+          email: mockUser.email,
+          isDemo: true,
+        },
         JWT_SECRET,
-        { expiresIn: '7d' }
+        { algorithm: 'HS256', expiresIn: '7d' }
       );
 
       return res.status(201).json({
@@ -377,7 +383,11 @@ export const login = async (req: Request, res: Response) => {
     }
 
     const recordFailedAttempt = () => {
-      const current = (attemptRecord?.count || 0) + 1;
+      const priorCount =
+        attemptRecord && attemptRecord.lockUntil > 0 && attemptRecord.lockUntil <= Date.now()
+          ? 0
+          : attemptRecord?.count || 0;
+      const current = priorCount + 1;
       if (current >= 5) {
         loginAttemptsMap.set(clientKey, { count: current, lockUntil: Date.now() + 15 * 60 * 1000 });
       } else {
@@ -608,9 +618,14 @@ export const socialLogin = async (req: Request, res: Response) => {
         existingDemo.email = existingDemo.email || googleEmail;
         existingDemo.googleId = googleUid;
         const token = jwt.sign(
-          { id: existingDemo.id, role: existingDemo.role, email: existingDemo.email },
+          {
+            id: existingDemo.id,
+            role: existingDemo.role,
+            email: existingDemo.email,
+            isDemo: true,
+          },
           JWT_SECRET,
-          { expiresIn: '7d' }
+          { algorithm: 'HS256', expiresIn: '7d' }
         );
         return res.json({
           success: true,
@@ -650,15 +665,27 @@ export const socialLogin = async (req: Request, res: Response) => {
       registerInMemoryUser(newDemo);
 
       const token = jwt.sign(
-        { id: newDemo.id, role: newDemo.role, email: newDemo.email },
+        { id: newDemo.id, role: newDemo.role, email: newDemo.email, isDemo: true },
         JWT_SECRET,
-        { expiresIn: '7d' }
+        { algorithm: 'HS256', expiresIn: '7d' }
       );
       return res.status(201).json({
         success: true,
         token,
         isNewUser: true,
-        user: newDemo,
+        user: {
+          id: newDemo.id,
+          name: newDemo.name,
+          email: newDemo.email,
+          phone: newDemo.phone,
+          farmName: newDemo.farmName,
+          location: newDemo.location,
+          role: newDemo.role,
+          avatar: picture,
+          emailVerified: true,
+          phoneVerified: newDemo.phoneVerified,
+          isDemo: true,
+        },
       });
     }
 
@@ -1478,7 +1505,11 @@ export const resetPasswordWithCode = async (req: Request, res: Response) => {
     }
 
     const recordFailedResetAttempt = () => {
-      const current = (resetAttempt?.count || 0) + 1;
+      const priorCount =
+        resetAttempt && resetAttempt.lockUntil > 0 && resetAttempt.lockUntil <= Date.now()
+          ? 0
+          : resetAttempt?.count || 0;
+      const current = priorCount + 1;
       resetCodeAttemptsMap.set(resetAccountKey, {
         count: current,
         lockUntil: current >= 5 ? Date.now() + 15 * 60 * 1000 : 0,
@@ -1565,7 +1596,11 @@ export const logout = async (req: Request, res: Response) => {
       (isDBConnected || mongoose.connection.readyState === 1 || User.db?.readyState === 1)
     ) {
       const decoded = jwt.verify(rawToken, JWT_SECRET, { algorithms: ['HS256'] }) as any;
-      if (decoded?.id && mongoose.isValidObjectId(String(decoded.id))) {
+      if (
+        decoded?.scope !== 'socket' &&
+        decoded?.id &&
+        mongoose.isValidObjectId(String(decoded.id))
+      ) {
         await User.updateOne({ _id: decoded.id }, { $inc: { tokenVersion: 1 } });
         revokeUserSockets(String(decoded.id));
       }

@@ -55,6 +55,7 @@ import { runProxyMlHardeningTests } from './proxy-ml-hardening.test';
 import { runAuditSecuritySuite47Tests } from './audit-security-suite47.test';
 import { runSecurityHardeningSuite48Tests } from './security-hardening-suite48.test';
 import { runSmokeSocketSoilTests } from './smoke-socket-soil.test';
+import { runPhase2DbSecurityTests } from './phase2-db-security.test';
 
 async function main() {
   console.log('================================================================');
@@ -255,6 +256,10 @@ async function main() {
     {
       name: 'Suite 49: Single-Field Pump Auto-Select, Reviewer DB Name, Socket-Only Token, Soil Proximity & Safe Errors',
       runner: runSmokeSocketSoilTests,
+    },
+    {
+      name: 'Suite 50: Phase 2 DB & Security — Soil Index Migration, Google Password Script & 16-Point Security Audit',
+      runner: runPhase2DbSecurityTests,
     },
   ];
 
