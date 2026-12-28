@@ -31,23 +31,29 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('recharts')) {
+          const normId = id.replace(/\\/g, '/');
+          if (normId.includes('/node_modules/')) {
+            if (normId.includes('/node_modules/recharts/')) {
               return 'vendor-recharts';
             }
-            if (id.includes('lucide-react')) {
+            if (normId.includes('/node_modules/lucide-react/')) {
               return 'vendor-lucide';
             }
-            if (id.includes('firebase')) {
+            if (normId.includes('/node_modules/firebase/')) {
               return 'vendor-firebase';
             }
-            if (id.includes('leaflet')) {
+            if (normId.includes('/node_modules/leaflet/')) {
               return 'vendor-leaflet';
             }
-            if (id.includes('framer-motion')) {
+            if (normId.includes('/node_modules/framer-motion/')) {
               return 'vendor-motion';
             }
-            if (id.includes('socket.io') || id.includes('engine.io')) {
+            if (
+              normId.includes('/node_modules/socket.io-client/') ||
+              normId.includes('/node_modules/engine.io-client/') ||
+              normId.includes('/node_modules/socket.io-parser/') ||
+              normId.includes('/node_modules/engine.io-parser/')
+            ) {
               return 'vendor-socket';
             }
             return 'vendor';
