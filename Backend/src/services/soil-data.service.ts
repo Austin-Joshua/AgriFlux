@@ -3,6 +3,9 @@ import SoilObservation, { ISoilObservation } from '../../../Database/Models/Soil
 import { isDBConnected } from '../config/db';
 
 export interface SoilIngestPayload {
+  ownerId?: string;
+  fieldId?: string;
+  allowOverwrite?: boolean;
   regionName?: string;
   latitude: number;
   longitude: number;
@@ -14,7 +17,8 @@ export interface SoilIngestPayload {
     | 'soil_health_card'
     | 'laboratory_wet_chemistry'
     | 'soilgrids_gridded_estimate'
-    | 'regional_survey_benchmark';
+    | 'regional_survey_benchmark'
+    | 'farmer_submitted';
   source?: string;
   laboratoryName?: string;
   ph: number;
@@ -34,8 +38,9 @@ export interface SoilIngestPayload {
     | 'soil_health_card_observation'
     | 'laboratory_soil_test'
     | 'gridded_soil_estimate'
-    | 'illustrative_regional_benchmark';
-  status?: 'verified' | 'provisional' | 'estimated' | 'benchmark';
+    | 'illustrative_regional_benchmark'
+    | 'farmer_submitted_soil_record';
+  status?: 'verified' | 'provisional' | 'estimated' | 'benchmark' | 'unverified';
   notes?: string;
 }
 
@@ -137,6 +142,8 @@ export class SoilDataService {
     const lat = Number(payload.latitude);
     const lon = Number(payload.longitude);
     const record = {
+      ...(payload.ownerId ? { ownerId: payload.ownerId } : {}),
+      ...(payload.fieldId ? { fieldId: payload.fieldId } : {}),
       regionName: payload.regionName || 'Thanjavur, Tamil Nadu',
       coordinates: {
         latitude: payload.latitude,
@@ -180,21 +187,53 @@ export class SoilDataService {
       importedAt: new Date(),
     };
 
+    const allowOverwrite = payload.allowOverwrite !== false;
+    const key = `${payload.latitude}_${payload.longitude}_${sampleDate.toISOString()}_${Number(record.samplingDepthCm.bottom)}`;
+    const dupFilter = {
+      'coordinates.latitude': { $eq: lat },
+      'coordinates.longitude': { $eq: lon },
+      sampleDate: { $eq: sampleDate },
+      'samplingDepthCm.bottom': { $eq: Number(record.samplingDepthCm.bottom) },
+    };
     const isConnected = isDBConnected || mongoose.connection.readyState === 1;
     if (isConnected) {
+      if (!allowOverwrite) {
+        const existing = await SoilObservation.findOne(dupFilter).lean();
+        if (existing) {
+          const conflict = new Error(
+            'A soil record already exists for this location, sample date, and depth.'
+          );
+          (conflict as any).statusCode = 409;
+          throw conflict;
+        }
+        try {
+          const created = await SoilObservation.create(record);
+          memorySoilObservations.set(key, record);
+          return typeof created?.toObject === 'function' ? created.toObject() : record;
+        } catch (err: any) {
+          if (err?.code === 11000) {
+            const conflict = new Error(
+              'A soil record already exists for this location, sample date, and depth.'
+            );
+            (conflict as any).statusCode = 409;
+            throw conflict;
+          }
+          throw err;
+        }
+      }
       await SoilObservation.findOneAndUpdate(
-        {
-          'coordinates.latitude': { $eq: lat },
-          'coordinates.longitude': { $eq: lon },
-          sampleDate: { $eq: sampleDate },
-          'samplingDepthCm.bottom': { $eq: Number(record.samplingDepthCm.bottom) },
-        },
+        dupFilter,
         { $set: record },
         { upsert: true, returnDocument: 'after' }
       );
+    } else if (!allowOverwrite && memorySoilObservations.has(key)) {
+      const conflict = new Error(
+        'A soil record already exists for this location, sample date, and depth.'
+      );
+      (conflict as any).statusCode = 409;
+      throw conflict;
     }
 
-    const key = `${payload.latitude}_${payload.longitude}_${sampleDate.toISOString()}`;
     memorySoilObservations.set(key, record);
 
     return record;
@@ -206,7 +245,7 @@ export class SoilDataService {
   static async getLatestSoilProfile(coordinates?: { latitude: number; longitude: number }) {
     const isConnected = isDBConnected || mongoose.connection.readyState === 1;
     if (isConnected) {
-      const query: Record<string, any> = {};
+      const query: Record<string, any> = { status: { $ne: 'unverified' } };
       if (coordinates) {
         // Approximate coordinate match (within ~0.05 degrees)
         query['coordinates.latitude'] = {
@@ -229,11 +268,13 @@ export class SoilDataService {
       }
     }
 
-    // Check memory store
-    if (memorySoilObservations.size > 0) {
-      const list = Array.from(memorySoilObservations.values());
-      list.sort((a, b) => new Date(b.sampleDate).getTime() - new Date(a.sampleDate).getTime());
-      const selected = list[0];
+    // Check memory store (exclude unverified farmer-submitted records from public lookup)
+    const publicMem = Array.from(memorySoilObservations.values()).filter(
+      (r) => r.status !== 'unverified'
+    );
+    if (publicMem.length > 0) {
+      publicMem.sort((a, b) => new Date(b.sampleDate).getTime() - new Date(a.sampleDate).getTime());
+      const selected = publicMem[0];
       return {
         isAvailable: true,
         isBenchmark: selected.status === 'benchmark',

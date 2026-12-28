@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 import User from '../../../Database/Models/User';
 import Consultation from '../../../Database/Models/Consultation';
 import { isDBConnected } from '../config/db';
@@ -7,6 +8,7 @@ import { env } from '../config/env';
 import { getExpertKeys } from '../services/iot-domain.service';
 import { isRealAdmin } from '../middleware/auth';
 import { safeErr } from '../utils/errors';
+import { findInMemoryAgronomistById } from './auth.controller';
 
 interface MockUser {
   id: string;
@@ -91,7 +93,7 @@ export const listLiveExperts = async (_req: Request, res: Response) => {
 
 export const bookConsultation = async (req: Request, res: Response) => {
   try {
-    const { expertId, expertName, specialization, date, time, query } = req.body;
+    const { expertId, specialization, date, time, query } = req.body;
     // Strictly bind consultation to authenticated user to prevent BOLA/IDOR
     const userId = (req as any).user?.id;
     if (!userId) {
@@ -134,10 +136,24 @@ export const bookConsultation = async (req: Request, res: Response) => {
         });
       }
 
+      const trimmedExpertId = expertId.trim();
+      const memExpert = findInMemoryAgronomistById(trimmedExpertId);
+      if (!memExpert) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid expertId: must match a registered agronomist account.',
+        });
+      }
+      const resolvedExpertId = String(memExpert.id || memExpert._id);
+      const resolvedExpertName = String(memExpert.name || 'Agronomist');
+
       // Concurrency check: prevent overlapping active bookings for the same expert and slot
       const isSlotConflict = tempConsultations.some(
         (c) =>
-          c.expertId === expertId && c.date === date && c.time === time && c.status !== 'cancelled'
+          c.expertId === resolvedExpertId &&
+          c.date === date &&
+          c.time === time &&
+          c.status !== 'cancelled'
       );
       if (isSlotConflict) {
         return res.status(409).json({
@@ -155,8 +171,8 @@ export const bookConsultation = async (req: Request, res: Response) => {
           farmName: 'Green Valley Farm',
           location: 'Karnataka, India',
         },
-        expertId,
-        expertName,
+        expertId: resolvedExpertId,
+        expertName: resolvedExpertName,
         specialization,
         date,
         time,
@@ -171,9 +187,26 @@ export const bookConsultation = async (req: Request, res: Response) => {
       });
     }
 
+    const trimmedExpertId = expertId.trim();
+    const expertOr: any[] = [{ id: { $eq: trimmedExpertId } }];
+    if (mongoose.isValidObjectId(trimmedExpertId)) {
+      expertOr.push({ _id: trimmedExpertId });
+    }
+    const expert = await User.findOne({ role: 'agronomist', $or: expertOr })
+      .select('_id id name role')
+      .lean();
+    if (!expert) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid expertId: must match a registered agronomist account.',
+      });
+    }
+    const resolvedExpertId = String((expert as any).id || (expert as any)._id);
+    const resolvedExpertName = String((expert as any).name || 'Agronomist');
+
     // DBMS Concurrency Defense: atomic check for duplicate slot booking
     const isSlotConflict = await Consultation.findOne({
-      expertId,
+      expertId: { $eq: resolvedExpertId },
       date,
       time,
       status: { $ne: 'cancelled' },
@@ -188,8 +221,8 @@ export const bookConsultation = async (req: Request, res: Response) => {
 
     const newConsultation = await Consultation.create({
       userId,
-      expertId,
-      expertName,
+      expertId: resolvedExpertId,
+      expertName: resolvedExpertName,
       specialization,
       date,
       time,

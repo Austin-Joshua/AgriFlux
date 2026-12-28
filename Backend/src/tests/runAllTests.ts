@@ -53,6 +53,7 @@ import { runFullAuditHardeningTests } from './full-audit-hardening.test';
 import { runFinalAuditHardeningTests } from './final-audit-hardening.test';
 import { runProxyMlHardeningTests } from './proxy-ml-hardening.test';
 import { runAuditSecuritySuite47Tests } from './audit-security-suite47.test';
+import { runSecurityHardeningSuite48Tests } from './security-hardening-suite48.test';
 
 async function main() {
   console.log('================================================================');
@@ -245,6 +246,10 @@ async function main() {
     {
       name: 'Suite 47: Deep Security & Access Control — /blockchain/verify, farm isRealAdmin, trust proxy=2, deviceOnlyAuth & Safe 500s',
       runner: runAuditSecuritySuite47Tests,
+    },
+    {
+      name: 'Suite 48: PR Security Hardening — soil/ingest ownership, random Google password + migration, agronomist booking & generic prod 500s',
+      runner: runSecurityHardeningSuite48Tests,
     },
   ];
 

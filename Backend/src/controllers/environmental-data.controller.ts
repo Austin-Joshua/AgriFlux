@@ -223,10 +223,11 @@ export const getSatelliteNDVI = async (req: Request, res: Response) => {
       ...result,
     });
   } catch (error: any) {
+    const safeMessage = safeErr(error, 'Internal server error.', 'environmental-data');
     return res.status(500).json({
       success: false,
       message: 'Failed to retrieve satellite NDVI observations.',
-      ...(env.NODE_ENV === 'production' ? {} : { error: error.message }),
+      ...(env.NODE_ENV === 'production' ? {} : { error: safeMessage }),
     });
   }
 };
@@ -266,7 +267,36 @@ export const getSoilProfile = async (req: Request, res: Response) => {
  */
 export const ingestSoilData = async (req: Request, res: Response) => {
   try {
+    const user = (req as any).user;
+    if (!user?.id) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication required to ingest soil observations.',
+      });
+    }
+
     const payload = req.body;
+    const adminCaller = isRealAdmin(user);
+    let ownedFieldId: string | undefined;
+
+    if (!adminCaller) {
+      const rawFieldId = payload?.fieldId;
+      if (user.role !== 'farmer' || typeof rawFieldId !== 'string' || !rawFieldId.trim()) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: farmers may only submit soil records for a field they own.',
+        });
+      }
+      ownedFieldId = rawFieldId.trim();
+      const canAccess = await canUserAccessField(user, ownedFieldId);
+      if (!canAccess) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: you do not own the specified field.',
+        });
+      }
+    }
+
     const lat = Number(payload?.latitude);
     const lon = Number(payload?.longitude);
     const ph = Number(payload?.ph);
@@ -299,20 +329,65 @@ export const ingestSoilData = async (req: Request, res: Response) => {
       });
     }
 
-    const observation = await SoilDataService.ingestSoilRecord({
-      ...payload,
-      latitude: lat,
-      longitude: lon,
-      ph,
-      sampleDate: sampleDate.toISOString(),
-    });
+    // Never accept provenance/status overrides from non-admins; save farmer entries as unverified & non-overwriting.
+    const {
+      status: _ignoredStatus,
+      source: _ignoredSource,
+      dataType: _ignoredDataType,
+      ownerId: _ignoredOwnerId,
+      fieldId: _ignoredFieldId,
+      testMethod: _ignoredTestMethod,
+      allowOverwrite: _ignoredOverwrite,
+      ...safeFarmerPayload
+    } = payload;
+    void _ignoredStatus;
+    void _ignoredSource;
+    void _ignoredDataType;
+    void _ignoredOwnerId;
+    void _ignoredFieldId;
+    void _ignoredTestMethod;
+    void _ignoredOverwrite;
+
+    const observation = await SoilDataService.ingestSoilRecord(
+      adminCaller
+        ? {
+            ...payload,
+            latitude: lat,
+            longitude: lon,
+            ph,
+            sampleDate: sampleDate.toISOString(),
+            allowOverwrite: true,
+          }
+        : {
+            ...safeFarmerPayload,
+            ownerId: String(user.id),
+            fieldId: ownedFieldId,
+            latitude: lat,
+            longitude: lon,
+            ph,
+            sampleDate: sampleDate.toISOString(),
+            testMethod: 'farmer_submitted',
+            source: 'farmer_submitted',
+            dataType: 'farmer_submitted_soil_record',
+            status: 'unverified',
+            allowOverwrite: false,
+          }
+    );
 
     return res.status(201).json({
       success: true,
-      message: 'Soil Health Card observation ingested successfully.',
+      message: adminCaller
+        ? 'Soil Health Card observation ingested successfully.'
+        : 'Soil record saved as unverified.',
       data: observation,
     });
   } catch (error: any) {
+    if (error?.statusCode === 409 || error?.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'A soil record already exists for this location, sample date, and depth.',
+      });
+    }
     return res.status(400).json({
       success: false,
       message: 'Failed to ingest soil record.',
@@ -802,7 +877,10 @@ export const processFieldSatelliteNdvi = async (req: Request, res: Response) => 
     const code = error.statusCode || (error.response?.status === 401 ? 401 : 502);
     return res.status(code).json({
       success: false,
-      message: error.message || 'CDSE Statistical API processing failed.',
+      message:
+        code >= 500
+          ? safeErr(error, 'CDSE Statistical API processing failed.', 'environmental-data')
+          : error.message || 'CDSE Statistical API processing failed.',
     });
   }
 };

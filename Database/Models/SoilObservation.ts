@@ -1,6 +1,8 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
 export interface ISoilObservation extends Document {
+  ownerId?: string;
+  fieldId?: string;
   regionName: string;
   coordinates: {
     latitude: number;
@@ -17,7 +19,8 @@ export interface ISoilObservation extends Document {
     | 'laboratory_wet_chemistry'
     | 'soilgrids_gridded_estimate'
     | 'in_situ_sensor_estimate'
-    | 'regional_survey_benchmark';
+    | 'regional_survey_benchmark'
+    | 'farmer_submitted';
   source: string;
   laboratoryName?: string;
   ph: number;
@@ -38,14 +41,23 @@ export interface ISoilObservation extends Document {
     | 'soil_health_card_observation'
     | 'laboratory_soil_test'
     | 'gridded_soil_estimate'
-    | 'illustrative_regional_benchmark';
-  status: 'verified' | 'provisional' | 'estimated' | 'benchmark';
+    | 'illustrative_regional_benchmark'
+    | 'farmer_submitted_soil_record';
+  status: 'verified' | 'provisional' | 'estimated' | 'benchmark' | 'unverified';
   notes?: string;
   importedAt: Date;
 }
 
 const SoilObservationSchema: Schema = new Schema<ISoilObservation>(
   {
+    ownerId: {
+      type: String,
+      index: true,
+    },
+    fieldId: {
+      type: String,
+      index: true,
+    },
     regionName: {
       type: String,
       required: true,
@@ -76,6 +88,8 @@ const SoilObservationSchema: Schema = new Schema<ISoilObservation>(
         'laboratory_wet_chemistry',
         'soilgrids_gridded_estimate',
         'in_situ_sensor_estimate',
+        'regional_survey_benchmark',
+        'farmer_submitted',
       ],
       default: 'soil_health_card',
     },
@@ -141,12 +155,13 @@ const SoilObservationSchema: Schema = new Schema<ISoilObservation>(
         'laboratory_soil_test',
         'gridded_soil_estimate',
         'illustrative_regional_benchmark',
+        'farmer_submitted_soil_record',
       ],
       default: 'soil_health_card_observation',
     },
     status: {
       type: String,
-      enum: ['verified', 'provisional', 'estimated', 'benchmark'],
+      enum: ['verified', 'provisional', 'estimated', 'benchmark', 'unverified'],
       default: 'verified',
     },
     notes: {
