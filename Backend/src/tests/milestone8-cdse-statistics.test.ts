@@ -260,7 +260,8 @@ export async function runMilestone8CdseStatisticsTests(): Promise<
     assert.strictEqual(out.intervals[0].median, 0.64);
     assert.strictEqual(out.intervals[0].p10, 0.48);
     assert.strictEqual(out.intervals[0].p90, 0.74);
-    assert.strictEqual(out.intervals[0].vegetationHealth, classifyVegetationHealth(0.623, 81.82));
+    assert.strictEqual(out.intervals[0].validPixelPercentage, 90);
+    assert.strictEqual(out.intervals[0].vegetationHealth, classifyVegetationHealth(0.623, 90));
     assert.strictEqual(normalizeStatisticsInterval({}), null);
     results.push({
       name: 'Statistical API: Projects to UTM EPSG:32644 with 10m res and normalizes percentiles',

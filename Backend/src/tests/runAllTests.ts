@@ -57,6 +57,7 @@ import { runSecurityHardeningSuite48Tests } from './security-hardening-suite48.t
 import { runSmokeSocketSoilTests } from './smoke-socket-soil.test';
 import { runPhase1KnownGapsTests } from './phase1-known-gaps.test';
 import { runPhase2DbSecurityTests } from './phase2-db-security.test';
+import { runPhase4SatelliteWeatherTests } from './phase4-satellite-weather.test';
 import { env } from '../config/env';
 
 async function main() {
@@ -271,6 +272,10 @@ async function main() {
     {
       name: 'Suite 51: Phase 2 DB & Security — Soil Index Migration, Google Password Script & 16-Point Security Audit',
       runner: runPhase2DbSecurityTests,
+    },
+    {
+      name: 'Suite 52: Phase 4 Satellite & Weather — Valid Pixel Math, Token 401 Retry, Idempotent Persistence & Error Mapping',
+      runner: runPhase4SatelliteWeatherTests,
     },
   ];
 
