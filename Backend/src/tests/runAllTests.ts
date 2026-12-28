@@ -56,6 +56,7 @@ import { runAuditSecuritySuite47Tests } from './audit-security-suite47.test';
 import { runSecurityHardeningSuite48Tests } from './security-hardening-suite48.test';
 import { runSmokeSocketSoilTests } from './smoke-socket-soil.test';
 import { runPhase1KnownGapsTests } from './phase1-known-gaps.test';
+import { runPhase2DbSecurityTests } from './phase2-db-security.test';
 import { env } from '../config/env';
 
 async function main() {
@@ -266,6 +267,10 @@ async function main() {
     {
       name: 'Suite 50: Phase 1 Known Gaps — Socket Retry, Minimal Public Health, Env OWNER_ADMIN_EMAIL & Report Hygiene',
       runner: runPhase1KnownGapsTests,
+    },
+    {
+      name: 'Suite 51: Phase 2 DB & Security — Soil Index Migration, Google Password Script & 16-Point Security Audit',
+      runner: runPhase2DbSecurityTests,
     },
   ];
 

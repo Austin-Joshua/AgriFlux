@@ -21,14 +21,17 @@ export interface FixLegacyGooglePasswordsResult {
   scannedCount: number;
   matchedCount: number;
   modifiedCount: number;
+  skippedCount: number;
+  failedCount: number;
   maskedAccounts: string[];
+  maskedFailed: string[];
 }
 
-const maskEmail = (email?: string): string => {
+export const maskEmail = (email?: string): string => {
   if (!email) return '(no email)';
   const [local, domain] = email.split('@');
   if (!domain) return '***';
-  return `${local.slice(0, 2)}***@${domain}`;
+  return local.length > 2 ? `${local.slice(0, 2)}***@${domain}` : `***@${domain}`;
 };
 
 export async function fixLegacyGooglePasswords(options: {
@@ -58,21 +61,38 @@ export async function fixLegacyGooglePasswords(options: {
       scannedCount: candidates.length,
       matchedCount: matched.length,
       modifiedCount: 0,
+      skippedCount: 0,
+      failedCount: 0,
       maskedAccounts,
+      maskedFailed: [],
     };
   }
 
   let modifiedCount = 0;
+  let skippedCount = 0;
+  let failedCount = 0;
+  const maskedFailed: string[] = [];
+
   for (const u of matched) {
-    const randomHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
-    const res = await User.updateOne(
-      { _id: u._id },
-      {
-        $set: { password: randomHash },
-        $inc: { tokenVersion: 1 },
+    try {
+      const randomHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12);
+      // Compare-and-swap on the scanned password hash so concurrent password changes are never clobbered.
+      const res = await User.updateOne(
+        { _id: u._id, password: u.password },
+        {
+          $set: { password: randomHash },
+          $inc: { tokenVersion: 1 },
+        }
+      );
+      if ((res.modifiedCount ?? 0) > 0) {
+        modifiedCount += res.modifiedCount ?? 0;
+      } else {
+        skippedCount += 1;
       }
-    );
-    modifiedCount += res.modifiedCount ?? 0;
+    } catch {
+      failedCount += 1;
+      maskedFailed.push(`${maskEmail(u.email)} (${String(u.role || 'farmer')})`);
+    }
   }
 
   return {
@@ -80,7 +100,10 @@ export async function fixLegacyGooglePasswords(options: {
     scannedCount: candidates.length,
     matchedCount: matched.length,
     modifiedCount,
+    skippedCount,
+    failedCount,
     maskedAccounts,
+    maskedFailed,
   };
 }
 
@@ -99,25 +122,34 @@ async function runCli() {
     console.log(
       result.dryRun
         ? `[DRY RUN] Scanned ${result.scannedCount} Google account(s); would rotate ${result.matchedCount} legacy password hash(es).`
-        : `[APPLIED] Scanned ${result.scannedCount} Google account(s); rotated ${result.modifiedCount} of ${result.matchedCount} legacy password hash(es).`
+        : `[APPLIED] Scanned ${result.scannedCount} Google account(s); rotated ${result.modifiedCount} of ${result.matchedCount} (skipped: ${result.skippedCount}, failed: ${result.failedCount}).`
     );
     for (const row of result.maskedAccounts) {
       console.log(`  - ${row}`);
+    }
+    if (result.maskedFailed.length > 0) {
+      console.error('Failed accounts (safe to re-run):');
+      for (const row of result.maskedFailed) {
+        console.error(`  - ${row}`);
+      }
+      process.exitCode = 1;
     }
     if (result.dryRun && result.matchedCount > 0) {
       console.log('Re-run with --apply to write changes.');
     }
   } finally {
-    await mongoose.disconnect();
-    if (modelMongoose.connection.readyState !== 0) {
+    if (modelMongoose !== mongoose && modelMongoose.connection.readyState !== 0) {
       await modelMongoose.disconnect();
+    }
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.disconnect();
     }
   }
 }
 
 if (require.main === module) {
   runCli().catch((err) => {
-    console.error('Migration failed:', err.message);
+    console.error('Migration failed:', err?.name || 'Error');
     process.exit(1);
   });
 }
