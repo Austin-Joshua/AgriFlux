@@ -115,7 +115,7 @@ graph TD
         ERA5["Open-Meteo ERA5-Land (2021-2026 Reanalysis)"] --> SRV_Weather[Weather Ingestion Service]
         S2["Copernicus Sentinel-2 L2A (10m Surface Reflectance)"] --> SRV_Sat[Satellite Processing Service]
         ICAR["ICAR-TNAU Soil Chemistry Benchmarks"] --> SRV_Soil[Soil Reference Service]
-        DES["DES APY Historical Crop Statistics (AY 1997-1998)"] --> SRV_Crop[Crop Statistics Service]
+        DES["DES APY Historical Crop Statistics (1997-98 to 2022-23, 38 TN Districts)"] --> SRV_Crop[Crop Statistics Service]
         
         SRV_Weather --> DB[(MongoDB Storage / Memory Fallback)]
         SRV_Sat --> DB
@@ -224,7 +224,8 @@ To prevent credential leakage in deployed environments, AgriFlux enforces a stri
 | :--- | :--- | :--- | :--- |
 | **Farmer** | `farmer@agriflux.com` | `farmer` | Access to field dashboard, IoT telemetry, irrigation controls, soil advisory, and consultation bookings. |
 | **Agronomist** | `agronomist@agriflux.com` | `agronomist` | Multi-farm triage, pathology trends, prescription reviews, and climate risk simulation. |
-| **Admin** | `admin@agriflux.com` | `admin` | Full system control, role elevation, emergency broadcasting, and audit chain verification. |
+
+> **Administrator access:** There is no seeded demo admin account (`admin@agriflux.com` is permanently blocked). Owner-admin access is restricted exclusively to the account matching the backend `OWNER_ADMIN_EMAIL` environment variable.
 
 ---
 
@@ -303,7 +304,7 @@ AgriFlux strictly separates verified real-world baselines from speculative claim
    - Published ICAR-TNAU regional soil survey classifications for the Cauvery Delta alluvial basin (pH 6.4, low N, medium P, high reserve K).
    - *Boundary*: An **illustrative regional benchmark** providing agro-ecological context; **not** an individual farm Soil Health Card or laboratory test.
 4. **Historical Crop Production Statistics (DES APY)**:
-   - Directorate of Economics & Statistics (DES), Ministry of Agriculture & Farmers Welfare, Government of India. Archived records from **Agricultural Year 1997–1998** for Thanjavur Rice.
+   - Directorate of Economics & Statistics (DES), Ministry of Agriculture & Farmers Welfare, Government of India. Archived Tamil Nadu Rice (`Whole Year`) records covering **38 districts across 26 agricultural years (1997–98 to 2022–23)**. The `1997–98` anchor slice (`28/28` districts) is cross-verified against a DES *Horizontal Crop and Vertical Year* export with embedded `Rice` and `Whole Year` headers.
    - *Boundary*: Macroeconomic historical district yield context; **not** a farm-level seasonal yield guarantee.
 5. **Deterministic Agronomic Formula vs Machine Learning**:
    - Irrigation logic implements the FAO-56 Penman-Monteith and Maximum Allowable Depletion (MAD) framework. Yield estimations are deterministic agronomic formulas calibrated against NPK stoichiometry and climate indices, transparently distinguished from black-box ML.
@@ -313,7 +314,7 @@ AgriFlux strictly separates verified real-world baselines from speculative claim
 
 ---
 
-## 🧪 Automated Verification Suite (42 Suites, 270 Tests — 270/270 Passing)
+## 🧪 Automated Verification Suite (53 Suites, 331 Tests — 331/331 Passing)
 
 AgriFlux includes a comprehensive automated backend test suite validating security, isolation, decision reliability, and safety interlocks (last verified on Node v24.22.1 via `npm test`):
 
