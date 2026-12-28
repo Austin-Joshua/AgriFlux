@@ -3,6 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import mongoose from 'mongoose';
 import { env } from '../config/env';
+import { isDBConnected } from '../config/db';
 import { WeatherIngestionService } from '../services/weather-ingestion.service';
 import { SatelliteProcessingService } from '../services/satellite-processing.service';
 import { CopernicusStacService } from '../services/copernicus-stac.service';
@@ -726,6 +727,7 @@ export async function processAndPersistFieldNdvi(opts: {
     return {
       status: 'no_valid_imagery' as const,
       persistedCount: 0,
+      duplicateSkippedCount: 0,
       processingVersion: statResult.processingVersion,
       fieldBoundaryHash: statResult.fieldBoundaryHash,
       resolutionMeters: statResult.resolutionMeters,
@@ -746,9 +748,10 @@ export async function processAndPersistFieldNdvi(opts: {
     locationParts.length > 0 ? locationParts.map((s) => s.trim()).join(', ') : field.name;
 
   let persistedCount = 0;
+  let duplicateSkippedCount = 0;
   for (const iv of statResult.intervals) {
     const productId = `cdse_stat_${statResult.fieldBoundaryHash}_${iv.fromDate.slice(0, 10)}`;
-    await SatelliteObservation.updateOne(
+    const writeRes: any = await SatelliteObservation.updateOne(
       { fieldId: field._id, productIdentifier: productId },
       {
         $setOnInsert: {
@@ -788,12 +791,17 @@ export async function processAndPersistFieldNdvi(opts: {
       },
       { upsert: true }
     );
-    persistedCount++;
+    if ((writeRes?.upsertedCount ?? 0) > 0 || writeRes?.upsertedId) {
+      persistedCount++;
+    } else {
+      duplicateSkippedCount++;
+    }
   }
 
   return {
     status: 'processed_and_persisted' as const,
     persistedCount,
+    duplicateSkippedCount,
     processingVersion: statResult.processingVersion,
     fieldBoundaryHash: statResult.fieldBoundaryHash,
     resolutionMeters: statResult.resolutionMeters,
@@ -831,10 +839,32 @@ export const processFieldSatelliteNdvi = async (req: Request, res: Response) => 
     const user = (req as any).user;
     const { fieldId, fromDate, toDate, maxCloudCoverage } = req.body || {};
 
-    if (!fieldId || !fromDate || !toDate) {
+    if (
+      typeof fieldId !== 'string' ||
+      !fieldId.trim() ||
+      typeof fromDate !== 'string' ||
+      !fromDate.trim() ||
+      typeof toDate !== 'string' ||
+      !toDate.trim()
+    ) {
       return res.status(400).json({
         success: false,
         message: 'fieldId, fromDate, and toDate (YYYY-MM-DD) are required.',
+      });
+    }
+
+    if (!isDBConnected && mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database unavailable. Satellite NDVI processing requires persistent storage.',
+      });
+    }
+
+    const cleanFieldId = fieldId.trim();
+    if (!mongoose.isValidObjectId(cleanFieldId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid fieldId format.',
       });
     }
 
@@ -845,7 +875,7 @@ export const processFieldSatelliteNdvi = async (req: Request, res: Response) => 
         role: user.role,
         isDemo: Boolean(user.isDemo),
       },
-      String(fieldId)
+      cleanFieldId
     );
     if (!allowed) {
       return res.status(403).json({
@@ -854,7 +884,7 @@ export const processFieldSatelliteNdvi = async (req: Request, res: Response) => 
       });
     }
 
-    const field: any = await Field.findById(String(fieldId)).lean();
+    const field: any = await Field.findById(cleanFieldId).lean();
     if (!field?.boundary || field.boundary.type !== 'Polygon') {
       return res.status(400).json({
         success: false,
@@ -878,8 +908,8 @@ export const processFieldSatelliteNdvi = async (req: Request, res: Response) => 
 
     const result = await processAndPersistFieldNdvi({
       field,
-      fromDate: String(fromDate),
-      toDate: String(toDate),
+      fromDate: fromDate.trim(),
+      toDate: toDate.trim(),
       maxCloudCoverage: maxCloudCoverage !== undefined ? Number(maxCloudCoverage) : 40,
       tileId: requestedTileId,
       cloudCoveragePercentage: requestedCloudPct,
@@ -890,13 +920,30 @@ export const processFieldSatelliteNdvi = async (req: Request, res: Response) => 
       ...result,
     });
   } catch (error: any) {
-    const code = error.statusCode || (error.response?.status === 401 ? 401 : 502);
+    const upstreamStatus = error?.response?.status;
+    const isTimeout = error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT';
+    const code =
+      error?.statusCode ||
+      (isTimeout
+        ? 504
+        : upstreamStatus === 429
+          ? 429
+          : upstreamStatus === 401
+            ? 401
+            : upstreamStatus === 403
+              ? 403
+              : 502);
+    const message =
+      code === 429
+        ? 'Satellite data provider rate limit reached. Please wait a moment and try again.'
+        : code === 504
+          ? 'Satellite data provider timed out. Please retry shortly.'
+          : code >= 500
+            ? safeErr(error, 'CDSE Statistical API processing failed.', 'environmental-data')
+            : error.message || 'CDSE Statistical API processing failed.';
     return res.status(code).json({
       success: false,
-      message:
-        code >= 500
-          ? safeErr(error, 'CDSE Statistical API processing failed.', 'environmental-data')
-          : error.message || 'CDSE Statistical API processing failed.',
+      message,
     });
   }
 };

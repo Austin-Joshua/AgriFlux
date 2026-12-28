@@ -382,7 +382,9 @@ export function normalizeStatisticsInterval(entry: any): ProcessedNdviInterval |
 
   const sampleCount = Number(stats.sampleCount ?? 0);
   const noDataCount = Number(stats.noDataCount ?? 0);
-  const totalPixels = sampleCount + noDataCount;
+  // Per Sentinel Hub Statistical API spec (verified live: geometryPixelCount === sampleCount),
+  // sampleCount already includes noDataCount; valid pixels are sampleCount - noDataCount.
+  const totalPixels = sampleCount;
   const validPixels = Math.max(0, sampleCount - noDataCount);
   const mean = Number(stats.mean);
 
@@ -476,13 +478,31 @@ export async function fetchFieldNdviStatistics(params: {
     },
   };
 
-  const resp = await axios.post(CDSE_STATISTICS_URL, body, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    timeout: REQUEST_TIMEOUT_MS,
-  });
+  let resp: any;
+  try {
+    resp = await axios.post(CDSE_STATISTICS_URL, body, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      timeout: REQUEST_TIMEOUT_MS,
+    });
+  } catch (err: any) {
+    // If a cached token was rejected early by CDSE (401), refresh once and retry.
+    if (err?.response?.status === 401) {
+      resetCdseTokenCache();
+      const freshToken = await getCdseAccessToken();
+      resp = await axios.post(CDSE_STATISTICS_URL, body, {
+        headers: {
+          Authorization: `Bearer ${freshToken}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: REQUEST_TIMEOUT_MS,
+      });
+    } else {
+      throw err;
+    }
+  }
 
   const rawIntervals = Array.isArray(resp.data?.data) ? resp.data.data : [];
   const intervals = rawIntervals
