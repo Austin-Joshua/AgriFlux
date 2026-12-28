@@ -82,7 +82,17 @@ const RoutePrefetcher: React.FC = () => {
   const { isAuthenticated } = useAuth();
   useEffect(() => {
     if (!isAuthenticated) return;
-    prefetchCoreRoutes();
+    // Wait until initial route finishes painting before prefetching sibling chunks (keeps LCP fast)
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(() => prefetchCoreRoutes(), { timeout: 2500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(() => prefetchCoreRoutes(), 1500);
+    return () => window.clearTimeout(timer);
   }, [isAuthenticated]);
   return null;
 };

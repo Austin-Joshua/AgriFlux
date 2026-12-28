@@ -268,7 +268,7 @@ const DiseaseDiagnosis: React.FC = () => {
         </div>
         <div className="flex items-center gap-2">
           <span
-            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+            className={`px-2.5 py-1 min-w-[116px] text-center rounded-full text-[11px] font-semibold whitespace-nowrap ${
               serviceStatus === 'online'
                 ? 'bg-[var(--af-emerald-soft)] text-[var(--af-text)]'
                 : serviceStatus === 'checking'
@@ -299,13 +299,12 @@ const DiseaseDiagnosis: React.FC = () => {
       {serviceStatus === 'offline' && (
         <div
           role="status"
-          className="px-4 py-3 rounded-xl border text-xs text-[var(--af-text)] flex items-start gap-2.5"
-          style={{
-            backgroundColor: 'var(--af-gold-soft)',
-            borderColor: 'var(--af-gold)',
-          }}
+          className="px-4 py-3 rounded-xl border text-xs bg-amber-50 dark:bg-amber-950/40 border-amber-300/80 dark:border-amber-700/60 text-amber-950 dark:text-amber-100 flex items-start gap-2.5"
         >
-          <AlertTriangle size={16} className="shrink-0 mt-0.5" style={{ color: 'var(--af-gold)' }} />
+          <AlertTriangle
+            size={16}
+            className="shrink-0 mt-0.5 text-amber-700 dark:text-amber-300"
+          />
           <div>
             <p className="font-semibold">
               {t(
@@ -313,7 +312,7 @@ const DiseaseDiagnosis: React.FC = () => {
                 'Diagnosis service is currently unavailable. Please try again when the inference service is online.'
               )}
             </p>
-            <p className="text-[11px] text-[var(--af-text-secondary)] mt-0.5">
+            <p className="text-[11px] text-amber-900 dark:text-amber-200 mt-0.5">
               {t(
                 'diseasePage.offlineBannerDesc',
                 'You can still select, validate, and preview a leaf photograph below, and review your historical assessments.'
@@ -582,9 +581,9 @@ const DiseaseDiagnosis: React.FC = () => {
         const dist = Array.from(counts.entries()).map(([name, value]) => ({ name, value }));
         return (
           <section className="af-panel-secondary p-4 flex flex-col sm:flex-row sm:items-center gap-4">
-            <div className="w-24 h-24 shrink-0" role="img" aria-label="Disease classification distribution chart">
+            <div className="w-24 h-24 shrink-0" aria-hidden="true">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
+                <PieChart accessibilityLayer={false}>
                   <Pie data={dist} dataKey="value" nameKey="name" innerRadius={24} outerRadius={42} paddingAngle={2}>
                     {dist.map((d, i) => <Cell key={d.name} fill={CHART_COLORS[i % CHART_COLORS.length]} />)}
                   </Pie>

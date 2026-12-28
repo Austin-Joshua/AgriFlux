@@ -409,7 +409,7 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
 });
 
 // Comprehensive Health & Telemetry Diagnostic Check
-app.get('/health', (_req: Request, res: Response) => {
+app.get(['/health', '/api/health'], (_req: Request, res: Response) => {
   const mem = process.memoryUsage();
   const bHealth = blockchain.getHealthStatus();
 

@@ -25,7 +25,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles 
       <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
         <div className="flex flex-col items-center gap-4">
           <div className="w-12 h-12 border-4 border-primary-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm font-bold text-primary-600 animate-pulse uppercase tracking-widest">
+          <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-widest">
             {t('auth.verifyingSession', 'Verifying Session...')}
           </p>
         </div>

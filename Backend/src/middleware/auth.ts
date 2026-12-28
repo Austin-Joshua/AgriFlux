@@ -139,12 +139,16 @@ export const auth = async (req: Request, res: Response, next: NextFunction) => {
     }
 
     (req as any).user = decoded;
-    // Demo accounts are strictly read-only except commanding owned simulated devices (checked in controller).
+    // Demo accounts are strictly read-only except commanding owned simulated devices (checked in controller)
+    // and running the pure in-memory climate sensitivity calculation.
     const reqPath = (req.originalUrl || '').split('?')[0];
+    const isDemoAllowedPost =
+      req.method === 'POST' &&
+      (reqPath === '/api/iot-data/control' || reqPath === '/api/ai/simulate-climate');
     if (
       decoded?.isDemo === true &&
       ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&
-      !(req.method === 'POST' && reqPath === '/api/iot-data/control')
+      !isDemoAllowedPost
     ) {
       return res.status(403).json({
         success: false,

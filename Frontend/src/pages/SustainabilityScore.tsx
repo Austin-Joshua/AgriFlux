@@ -54,7 +54,7 @@ const SustainabilityScore: React.FC = () => {
             {t('sustainability.subtitle', 'Resource efficiency, soil vitality, and carbon balance')}
           </p>
         </div>
-        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300">
+        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100/90 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border border-amber-300/70 dark:border-amber-700/60">
           {t('sustainability.notConnectedBadge', 'No Live Score Yet')}
         </span>
       </div>

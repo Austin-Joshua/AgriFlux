@@ -584,9 +584,9 @@ const AgronomistDashboard: React.FC = () => {
             {/* Left: Weekly Consultation Activity */}
             <div className="lg:col-span-5 af-panel p-4 flex flex-col">
               <div className="flex items-center justify-between mb-2">
-                <h3 className="text-sm font-bold text-[var(--af-text)] af-display">
+                <h2 className="text-sm font-bold text-[var(--af-text)] af-display">
                   {t('agronomist.fieldVisitsTrend', 'Scheduled Consultations')}
-                </h3>
+                </h2>
                 <span className="text-[11px] font-mono text-[var(--af-text-muted)]">
                   {consultations.length}
                 </span>
@@ -661,11 +661,11 @@ const AgronomistDashboard: React.FC = () => {
             {/* Middle: Active Disease Alerts */}
             <div className="lg:col-span-4 af-panel p-4 flex flex-col">
               <div className="flex items-center justify-between mb-2.5">
-                <h3 className="text-sm font-bold text-[var(--af-text)] af-display flex items-center gap-1.5">
+                <h2 className="text-sm font-bold text-[var(--af-text)] af-display flex items-center gap-1.5">
                   <AlertTriangle size={14} className="text-rose-500 shrink-0" />
                   <span>{t('agronomist.activeAlerts', 'Active Disease Alerts')}</span>
-                </h3>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500">
+                </h2>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100/90 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200">
                   0
                 </span>
               </div>
@@ -682,9 +682,9 @@ const AgronomistDashboard: React.FC = () => {
 
             {/* Right: Case Status Donut */}
             <div className="lg:col-span-3 af-panel p-4 flex flex-col">
-              <h3 className="text-sm font-bold text-[var(--af-text)] af-display mb-1">
+              <h2 className="text-sm font-bold text-[var(--af-text)] af-display mb-1">
                 {t('agronomist.caseStatus', 'Case Status')}
-              </h3>
+              </h2>
               {!hasCaseData ? (
                 <div className="flex-1 flex items-center justify-center text-center py-6">
                   <p className="text-xs text-[var(--af-text-muted)]">
@@ -693,8 +693,8 @@ const AgronomistDashboard: React.FC = () => {
                 </div>
               ) : (
                 <>
-                  <div className="flex justify-center my-auto">
-                    <PieChart width={148} height={148}>
+                  <div className="flex justify-center my-auto" aria-hidden="true">
+                    <PieChart width={148} height={148} accessibilityLayer={false}>
                       <Pie
                         data={caseData.filter((c) => c.value > 0)}
                         cx={74}
@@ -793,10 +793,10 @@ const AgronomistDashboard: React.FC = () => {
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
                             v.status === 'confirmed'
-                              ? 'bg-emerald-500/15 text-emerald-500'
+                              ? 'bg-emerald-100/90 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200'
                               : v.status === 'cancelled'
-                                ? 'bg-rose-500/15 text-rose-500'
-                                : 'bg-amber-500/15 text-amber-500'
+                                ? 'bg-rose-100/90 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200'
+                                : 'bg-amber-100/90 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200'
                           }`}
                         >
                           {statusLabel}
@@ -861,14 +861,14 @@ const AgronomistDashboard: React.FC = () => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-100/90 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 flex items-center justify-center shrink-0">
                       <ClipboardCheck size={18} />
                     </div>
                     <h2 className="text-sm sm:text-base font-bold text-[var(--af-text)] af-display">
                       {t('agronomist.actionCardEndorseTitle', 'Endorse & Release Directive')}
                     </h2>
                   </div>
-                  <span className="text-[10px] font-bold af-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">
+                  <span className="text-[10px] font-bold af-mono px-2 py-0.5 rounded-full bg-emerald-100/90 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200">
                     {pendingReviewsCount}
                   </span>
                 </div>
@@ -909,7 +909,7 @@ const AgronomistDashboard: React.FC = () => {
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-amber-100/90 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 flex items-center justify-center shrink-0">
                       <Flag size={18} />
                     </div>
                     <h2 className="text-sm sm:text-base font-bold text-[var(--af-text)] af-display">
@@ -977,9 +977,9 @@ const AgronomistDashboard: React.FC = () => {
 
           {/* Pending / Completed Decision Queue */}
           <div className="af-panel p-4 space-y-3">
-            <h3 className="text-sm font-bold text-[var(--af-text)] af-display">
+            <h2 className="text-sm font-bold text-[var(--af-text)] af-display">
               {t('agronomist.decisionQueue', 'Pending Decision Queue')}
-            </h3>
+            </h2>
             {loadingReviews ? (
               <div className="text-center py-8">
                 <Loader size={22} className="animate-spin text-[var(--af-accent)] mx-auto mb-2" />
@@ -1034,14 +1034,14 @@ const AgronomistDashboard: React.FC = () => {
                           <span className="font-bold text-xs sm:text-sm text-[var(--af-text)]">
                             {rec.fieldName} · {rec.cropType} ({rec.cropStage})
                           </span>
-                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">
+                          <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-100/90 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200">
                             {rec.ruleVersion || 'v2.1-FAO56'}
                           </span>
                           <span
                             className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
                               rec.urgency === 'critical' || rec.urgency === 'high'
-                                ? 'bg-rose-500/15 text-rose-500'
-                                : 'bg-amber-500/15 text-amber-500'
+                                ? 'bg-rose-100/90 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200'
+                                : 'bg-amber-100/90 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200'
                             }`}
                           >
                             {rec.urgency}
@@ -1097,10 +1097,10 @@ const AgronomistDashboard: React.FC = () => {
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-start">
           {/* Soil Diagnostics Table (7 cols) */}
           <div className="xl:col-span-7 af-panel p-4">
-            <h3 className="text-sm font-bold text-[var(--af-text)] af-display mb-3 flex items-center gap-2">
+            <h2 className="text-sm font-bold text-[var(--af-text)] af-display mb-3 flex items-center gap-2">
               <FlaskConical size={15} className="text-[var(--af-accent)]" />
               <span>{t('agronomist.soilReportTitle', 'Soil Diagnostics Reports')}</span>
-            </h3>
+            </h2>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
@@ -1167,10 +1167,10 @@ const AgronomistDashboard: React.FC = () => {
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                               r.status === 'Healthy'
-                                ? 'bg-emerald-500/15 text-emerald-500'
+                                ? 'bg-emerald-100/90 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200'
                                 : r.status === 'Review'
-                                  ? 'bg-amber-500/15 text-amber-500'
-                                  : 'bg-rose-500/15 text-rose-500'
+                                  ? 'bg-amber-100/90 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200'
+                                  : 'bg-rose-100/90 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200'
                             }`}
                           >
                             {translateSoilStatus(r.status)}
@@ -1198,18 +1198,18 @@ const AgronomistDashboard: React.FC = () => {
           <div className="xl:col-span-5 space-y-3.5">
             <div className="af-panel p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[var(--af-text)] af-display flex items-center gap-2">
+                <h2 className="text-sm font-bold text-[var(--af-text)] af-display flex items-center gap-2">
                   <Send size={14} className="text-[var(--af-accent)]" />
                   <span>{t('agronomist.sendAdvisory', 'Send Regional Advisory')}</span>
-                </h3>
+                </h2>
               </div>
               <div>
-                <label className="label text-xs">
+                <label htmlFor="agronomist-advisory-audience" className="label text-xs">
                   {t('agronomist.targetAudience', 'Target Audience')}
                 </label>
                 <select
                   className="input-field text-xs py-2"
-                  value={advisoryAudience}
+                  id="agronomist-advisory-audience" value={advisoryAudience}
                   onChange={(e) => setAdvisoryAudience(e.target.value)}
                 >
                   <option value="all">{t('agronomist.allFarmers', 'All Farmers')}</option>
@@ -1225,7 +1225,7 @@ const AgronomistDashboard: React.FC = () => {
                 </select>
               </div>
               <div>
-                <label className="label text-xs">
+                <label htmlFor="agronomist-advisory-message" className="label text-xs">
                   {t('agronomist.advisoryMessage', 'Advisory Message')}
                 </label>
                 <textarea
@@ -1234,7 +1234,7 @@ const AgronomistDashboard: React.FC = () => {
                     'agronomist.advisoryPlaceholder',
                     'Write soil corrective guidance, irrigation notes, or pest alerts...'
                   )}
-                  value={advisoryText}
+                  id="agronomist-advisory-message" value={advisoryText}
                   onChange={(e) => setAdvisoryText(e.target.value)}
                 />
               </div>
@@ -1249,9 +1249,9 @@ const AgronomistDashboard: React.FC = () => {
             </div>
 
             <div className="af-panel p-4 space-y-2.5">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-[var(--af-text-muted)]">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--af-text-muted)]">
                 {t('agronomist.sentAdvisories', 'Sent Advisories')}
-              </h4>
+              </h3>
               {sentAdvisories.length === 0 ? (
                 <p className="text-xs text-[var(--af-text-muted)] text-center py-4">
                   {t('agronomist.noAdvisories', 'No advisories sent in this session yet.')}

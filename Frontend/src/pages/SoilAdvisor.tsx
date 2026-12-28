@@ -382,10 +382,10 @@ const SoilAdvisor: React.FC = () => {
                                 : t('soilAdvisor.optimal', 'Optimal'),
                       color:
                         reportStats.ph === null
-                          ? 'text-amber-500'
+                          ? 'text-amber-700 dark:text-amber-400'
                           : reportStats.ph < 5.0 || reportStats.ph > 8.0
-                            ? 'text-red-500'
-                            : 'text-green-500',
+                            ? 'text-red-700 dark:text-red-400'
+                            : 'text-emerald-700 dark:text-emerald-400',
                     },
                     {
                       label: t('soilAdvisor.nitrogenLabel', 'Nitrogen (N)'),
@@ -403,10 +403,10 @@ const SoilAdvisor: React.FC = () => {
                               : t('soilAdvisor.optimal', 'Optimal'),
                       color:
                         reportStats.nitrogen === null
-                          ? 'text-amber-500'
+                          ? 'text-amber-700 dark:text-amber-400'
                           : reportStats.nitrogen < 30
-                            ? 'text-red-500'
-                            : 'text-green-500',
+                            ? 'text-red-700 dark:text-red-400'
+                            : 'text-emerald-700 dark:text-emerald-400',
                     },
                     {
                       label: t('soilAdvisor.potassiumLabel', 'Potassium (K)'),
@@ -424,17 +424,17 @@ const SoilAdvisor: React.FC = () => {
                               : t('soilAdvisor.optimal', 'Optimal'),
                       color:
                         reportStats.potassium === null
-                          ? 'text-amber-500'
+                          ? 'text-amber-700 dark:text-amber-400'
                           : reportStats.potassium < 35
-                            ? 'text-red-500'
-                            : 'text-green-500',
+                            ? 'text-red-700 dark:text-red-400'
+                            : 'text-emerald-700 dark:text-emerald-400',
                     },
                   ].map((stat) => (
                     <div
                       key={stat.label}
                       className="p-3 rounded-2xl bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 hover:shadow-sm transition-all group/stat cursor-default"
                     >
-                      <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">
+                      <p className="text-[10px] font-black text-gray-600 dark:text-gray-300 uppercase tracking-widest mb-1">
                         {stat.label}
                       </p>
                       <p className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white group-hover/stat:text-primary-600 transition-colors leading-tight">
@@ -490,8 +490,9 @@ const SoilAdvisor: React.FC = () => {
                 </h3>
                 <form onSubmit={analyze} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="label">{t('soilAdvisor.salinity', 'Salinity (dS/m)')}</label>
+                    <label htmlFor="soil-salinity" className="label">{t('soilAdvisor.salinity', 'Salinity (dS/m)')}</label>
                     <input
+                      id="soil-salinity"
                       name="salinity"
                       type="number"
                       step="0.1"
@@ -502,8 +503,9 @@ const SoilAdvisor: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="label">{t('soilAdvisor.phLevel', 'pH Level')}</label>
+                    <label htmlFor="soil-ph" className="label">{t('soilAdvisor.phLevel', 'pH Level')}</label>
                     <input
+                      id="soil-ph"
                       name="ph"
                       type="number"
                       step="0.1"
@@ -514,8 +516,9 @@ const SoilAdvisor: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="label">{t('soilAdvisor.moisture', 'Moisture (%)')}</label>
+                    <label htmlFor="soil-moisture" className="label">{t('soilAdvisor.moisture', 'Moisture (%)')}</label>
                     <input
+                      id="soil-moisture"
                       name="moisture"
                       type="number"
                       className="input-field"
@@ -525,8 +528,9 @@ const SoilAdvisor: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="label">{t('soilAdvisor.waterTable', 'Water Table (m)')}</label>
+                    <label htmlFor="soil-waterLevel" className="label">{t('soilAdvisor.waterTable', 'Water Table (m)')}</label>
                     <input
+                      id="soil-waterLevel"
                       name="waterLevel"
                       type="number"
                       step="0.1"
@@ -537,8 +541,9 @@ const SoilAdvisor: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="label">{t('soilAdvisor.germinationRate', 'Germination Rate (%)')}</label>
+                    <label htmlFor="soil-germination" className="label">{t('soilAdvisor.germinationRate', 'Germination Rate (%)')}</label>
                     <input
+                      id="soil-germination"
                       name="germination"
                       type="number"
                       className="input-field"
@@ -548,8 +553,9 @@ const SoilAdvisor: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="label">{t('soilAdvisor.region', 'Region')}</label>
+                    <label htmlFor="soil-region" className="label">{t('soilAdvisor.region', 'Region')}</label>
                     <select
+                      id="soil-region"
                       name="region"
                       className="input-field"
                       value={input.region}
@@ -709,7 +715,7 @@ const SoilAdvisor: React.FC = () => {
                   task: 'Soil Testing Plot C-4',
                   time: 'Scheduled sample task',
                   priority: 'High',
-                  color: 'text-[#c58a62]',
+                  color: 'text-[var(--af-copper)]',
                 },
                 {
                   task: 'Foliar Nutrient Spray',

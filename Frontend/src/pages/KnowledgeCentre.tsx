@@ -446,6 +446,7 @@ const KnowledgeCentre: React.FC = () => {
                       <img
                         src={visual.image}
                         alt={visual.alt || featuredGuide.title}
+                        fetchPriority="high"
                         className="absolute inset-0 w-full h-full object-cover object-center"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/25" aria-hidden="true" />

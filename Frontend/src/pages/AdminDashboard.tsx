@@ -120,12 +120,11 @@ const AdminDashboard: React.FC = () => {
   const fetchAll = useCallback(async () => {
     setLoadingUsers(true);
     setLoadingHealth(true);
-    const rootUrl = API_URL.replace(/\/api\/?$/, '');
     try {
       const [uRes, bRes, hRes] = await Promise.allSettled([
         axios.get(`${API_URL}/auth/users`, { headers: authHeaders(), timeout: 10000 }),
         axios.get(`${API_URL}/blockchain/chain`, { headers: authHeaders(), timeout: 10000 }),
-        axios.get(`${rootUrl}/health`, { timeout: 10000 }),
+        axios.get(`${API_URL}/health`, { timeout: 10000 }),
       ]);
 
       if (uRes.status === 'fulfilled' && Array.isArray(uRes.value.data?.users)) {
@@ -136,7 +135,12 @@ const AdminDashboard: React.FC = () => {
         setBlockchainChain(Array.isArray(bRes.value.data.chain) ? bRes.value.data.chain : []);
         setBlockchainHealth(bRes.value.data.health || null);
       }
-      if (hRes.status === 'fulfilled' && hRes.value.data) {
+      if (
+        hRes.status === 'fulfilled' &&
+        hRes.value.data &&
+        typeof hRes.value.data === 'object' &&
+        'status' in hRes.value.data
+      ) {
         setServerHealth(hRes.value.data);
       }
     } finally {
@@ -472,9 +476,9 @@ const AdminDashboard: React.FC = () => {
                 </p>
               ) : (
                 <div className="flex flex-col sm:flex-row items-center gap-4 my-auto">
-                  <div className="w-[156px] h-[156px] shrink-0">
+                  <div className="w-[156px] h-[156px] shrink-0" aria-hidden="true">
                     <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
+                      <PieChart accessibilityLayer={false}>
                         <Pie
                           data={roleChartData}
                           dataKey="value"
@@ -537,7 +541,7 @@ const AdminDashboard: React.FC = () => {
                           {blk.timestamp ? new Date(blk.timestamp).toLocaleString() : '—'}
                         </p>
                       </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 shrink-0">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100/90 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 shrink-0">
                         Sealed
                       </span>
                     </div>
@@ -646,6 +650,7 @@ const AdminDashboard: React.FC = () => {
                           </span>
                         ) : (
                           <select
+                            aria-label={`Role for ${u.email || u.name}`}
                             value={u.role === 'admin' ? 'farmer' : u.role}
                             disabled={updatingUserId === u.id}
                             onChange={(e) =>
@@ -705,7 +710,7 @@ const AdminDashboard: React.FC = () => {
           {verificationMsg && (
             <div
               className={`af-panel p-3 text-xs flex items-center gap-2 ${
-                verificationMsg.ok ? 'text-emerald-500' : 'text-rose-500'
+                verificationMsg.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
               }`}
             >
               {verificationMsg.ok ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
@@ -746,7 +751,7 @@ const AdminDashboard: React.FC = () => {
             </h2>
             <span
               className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
-                emergencyCutoff ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-500'
+                emergencyCutoff ? 'bg-rose-100/90 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200' : 'bg-emerald-100/90 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200'
               }`}
             >
               {emergencyCutoff
@@ -830,7 +835,7 @@ const AdminDashboard: React.FC = () => {
                       {blk.timestamp ? new Date(blk.timestamp).toLocaleString() : '—'}
                     </p>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 shrink-0">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100/90 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 shrink-0">
                     Verified
                   </span>
                 </div>

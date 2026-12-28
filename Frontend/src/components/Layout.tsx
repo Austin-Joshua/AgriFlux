@@ -88,7 +88,7 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
         {/* Extra top padding if CitizenOne banner is visible; extra bottom padding on mobile for bottom nav */}
         <main
           id="main-content"
-          className={`flex-1 w-full max-w-full pb-28 lg:pb-8 p-3.5 sm:p-5 lg:p-6 overflow-x-clip ${
+          className={`flex-1 w-full max-w-full pb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:pb-8 p-3.5 sm:p-5 lg:p-6 overflow-x-clip ${
             isFromCitizenOne ? 'pt-16' : ''
           }`}
         >

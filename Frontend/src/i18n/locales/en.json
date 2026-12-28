@@ -2076,7 +2076,9 @@
     "priceTrend": "Price Trend",
     "trendNote": "Real dated observations only — no interpolation",
     "insightsTitle": "Market Insights",
-    "insightsNote": "Comparable records only. Never forecasts future mandi prices."
+    "insightsNote": "Comparable records only. Never forecasts future mandi prices.",
+    "searchPlaceholder": "Search fruits, vegetables, crops, variety, or mandi…",
+    "searchLabel": "Search market prices"
   },
   "knowledgePage": {
     "title": "Knowledge Centre",
@@ -2625,7 +2627,8 @@
       }
     },
     "lastChecked": "Last checked",
-    "showAll": "Show all {{count}} schemes"
+    "showAll": "Show all {{count}} schemes",
+    "filterCategory": "Filter schemes by category"
   },
   "fieldSelector": {
     "label": "Active Field",

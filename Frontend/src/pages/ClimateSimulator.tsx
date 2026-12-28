@@ -141,7 +141,7 @@ const ClimateSimulator: React.FC = () => {
             )}
           </p>
         </div>
-        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 self-start sm:self-auto shrink-0">
+        <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-100/90 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border border-amber-300/70 dark:border-amber-700/60 self-start sm:self-auto shrink-0">
           {t('simulator.badgeEstimate', 'Illustrative Estimate')}
         </span>
       </div>
@@ -156,8 +156,9 @@ const ClimateSimulator: React.FC = () => {
             </h2>
 
             <div>
-              <label className="label text-[11px] mb-1">{t('simulator.crop', 'Crop')}</label>
+              <label htmlFor="sim-crop" className="label text-[11px] mb-1">{t('simulator.crop', 'Crop')}</label>
               <select
+                id="sim-crop"
                 value={crop}
                 onChange={(e) => setCrop(e.target.value)}
                 className="input-field py-2 text-xs"
@@ -172,9 +173,9 @@ const ClimateSimulator: React.FC = () => {
 
             <div>
               <div className="flex justify-between text-xs mb-1">
-                <span className="text-[var(--af-text-muted)]">
+                <label htmlFor="sim-rainfall" className="text-[var(--af-text-muted)]">
                   {t('simulator.rainfallChange', 'Rainfall Change')}
-                </span>
+                </label>
                 <span className="af-mono font-bold text-[var(--af-text)]">
                   {rainfallChange > 0 ? `+${rainfallChange}%` : `${rainfallChange}%`}
                 </span>
@@ -184,6 +185,7 @@ const ClimateSimulator: React.FC = () => {
                 min={-50}
                 max={40}
                 step={5}
+                id="sim-rainfall"
                 value={rainfallChange}
                 onChange={(e) => setRainfallChange(Number(e.target.value))}
                 className="w-full accent-emerald-500"
@@ -192,9 +194,9 @@ const ClimateSimulator: React.FC = () => {
 
             <div>
               <div className="flex justify-between text-xs mb-1">
-                <span className="text-[var(--af-text-muted)]">
+                <label htmlFor="sim-temp" className="text-[var(--af-text-muted)]">
                   {t('simulator.tempChange', 'Temperature Shift')}
-                </span>
+                </label>
                 <span className="af-mono font-bold text-[var(--af-text)]">
                   {tempChange > 0 ? `+${tempChange}°C` : `${tempChange}°C`}
                 </span>
@@ -204,6 +206,7 @@ const ClimateSimulator: React.FC = () => {
                 min={-2}
                 max={6}
                 step={0.5}
+                id="sim-temp"
                 value={tempChange}
                 onChange={(e) => setTempChange(Number(e.target.value))}
                 className="w-full accent-amber-500"
@@ -212,9 +215,9 @@ const ClimateSimulator: React.FC = () => {
 
             <div>
               <div className="flex justify-between text-xs mb-1">
-                <span className="text-[var(--af-text-muted)]">
+                <label htmlFor="sim-drought" className="text-[var(--af-text-muted)]">
                   {t('simulator.droughtSeverity', 'Drought Severity')}
-                </span>
+                </label>
                 <span className="af-mono font-bold text-[var(--af-text)]">{drought}</span>
               </div>
               <input
@@ -222,6 +225,7 @@ const ClimateSimulator: React.FC = () => {
                 min={0}
                 max={3}
                 step={0.5}
+                id="sim-drought"
                 value={drought}
                 onChange={(e) => setDrought(Number(e.target.value))}
                 className="w-full accent-rose-500"
@@ -271,7 +275,7 @@ const ClimateSimulator: React.FC = () => {
                   {t('simulator.deltaVsBase', 'Delta vs Baseline')}
                 </span>
                 <span
-                  className={`af-mono font-bold ${deltaNum >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}
+                  className={`af-mono font-bold ${deltaNum >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}
                 >
                   {deltaNum > 0 ? '+' : ''}
                   {result.change}%
@@ -282,12 +286,12 @@ const ClimateSimulator: React.FC = () => {
 
           <div className="space-y-2">
             {backendImpact && (
-              <div className="af-tile p-2.5 text-xs text-emerald-500 leading-relaxed">
+              <div className="af-tile p-2.5 text-xs text-emerald-800 dark:text-emerald-300 leading-relaxed">
                 {backendImpact}
               </div>
             )}
             {apiError && (
-              <div className="af-tile p-2.5 text-[11px] text-amber-500 leading-relaxed">
+              <div className="af-tile p-2.5 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
                 {apiError}
               </div>
             )}

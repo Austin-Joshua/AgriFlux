@@ -297,36 +297,32 @@ const GovernmentSubsidies: React.FC = () => {
         </span>
       </div>
 
-      {/* Search & Category Filter */}
-      <section className="af-panel-secondary p-4 space-y-3">
-        <div className="relative">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--af-text-muted)]" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('subsidies.search', 'Search schemes, ministries, or benefits…')}
-            aria-label="Search government schemes"
-            className="af-input w-full h-10 pl-10 pr-4 text-sm"
-          />
-        </div>
-        <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter schemes by category">
-          {categories.map((c) => (
-            <button
-              key={c}
-              type="button"
-              role="tab"
-              aria-selected={category === c}
-              onClick={() => setCategory(c)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
-                category === c
-                  ? 'bg-[var(--af-btn-primary-bg)] text-[var(--af-btn-primary-text)] border-transparent font-semibold'
-                  : 'bg-[var(--af-card-botanical)] border-[var(--af-border)] text-[var(--af-text-secondary)] hover:bg-[var(--af-card-interactive)] hover:text-[var(--af-text)]'
-              }`}
-            >
-              {t(`subsidiesPage.categories.${c}`, c)}
-            </button>
-          ))}
+      {/* Search & Compact Category Dropdown */}
+      <section className="af-panel-secondary p-3 sm:p-4">
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="relative flex-1 min-w-0">
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--af-text-muted)]" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t('subsidies.search', 'Search schemes, ministries, or benefits…')}
+              aria-label={t('subsidies.search', 'Search government schemes')}
+              className="af-input w-full h-10 pl-10 pr-4 text-sm"
+            />
+          </div>
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            aria-label={t('subsidiesPage.filterCategory', 'Filter schemes by category')}
+            className="af-input h-10 px-3 text-sm sm:w-52 shrink-0 cursor-pointer"
+          >
+            {categories.map((c) => (
+              <option key={c} value={c}>
+                {t(`subsidiesPage.categories.${c}`, c)}
+              </option>
+            ))}
+          </select>
         </div>
       </section>
 
@@ -372,6 +368,8 @@ const GovernmentSubsidies: React.FC = () => {
                         <img
                           src={scheme.officialLogo.src}
                           alt={scheme.officialLogo.alt}
+                          width={scheme.officialLogo.wide ? 100 : 44}
+                          height={scheme.officialLogo.wide ? 29 : scheme.id === 'pmfby' ? 33 : 44}
                           loading="lazy"
                           className="max-h-full max-w-full object-contain"
                         />
@@ -482,6 +480,8 @@ const GovernmentSubsidies: React.FC = () => {
                     <img
                       src={selectedScheme.officialLogo.src}
                       alt={selectedScheme.officialLogo.alt}
+                      width={selectedScheme.officialLogo.wide ? 100 : 44}
+                      height={selectedScheme.officialLogo.wide ? 29 : selectedScheme.id === 'pmfby' ? 33 : 44}
                       className="max-h-full max-w-full object-contain"
                     />
                   </div>

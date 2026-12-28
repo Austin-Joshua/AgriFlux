@@ -1375,9 +1375,9 @@ const Dashboard: React.FC = () => {
 
                     {cropAreaData.length >= 2 ? (
                       <div className="h-28 w-full flex items-center gap-3 pt-1.5 border-t border-[var(--af-border)]">
-                        <div className="h-full w-28 shrink-0" role="img" aria-label="Crop area distribution chart">
+                        <div className="h-full w-28 shrink-0" aria-hidden="true">
                           <ResponsiveContainer width="100%" height="100%">
-                            <PieChart>
+                            <PieChart accessibilityLayer={false}>
                               <Pie
                                 data={cropAreaData}
                                 dataKey="hectares"

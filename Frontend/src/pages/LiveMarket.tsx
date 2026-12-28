@@ -12,11 +12,10 @@ import {
   GitCompare,
   Info,
   Loader2,
-  Package,
   RefreshCw,
   RotateCcw,
+  Search,
   ShoppingBag,
-  Store,
   TrendingUp,
   X,
 } from 'lucide-react';
@@ -132,6 +131,7 @@ const LiveMarket: React.FC = () => {
   const [stateFilter, setStateFilter] = useState('');
   const [districtFilter, setDistrictFilter] = useState('');
   const [mandiFilter, setMandiFilter] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
@@ -309,46 +309,38 @@ const LiveMarket: React.FC = () => {
   }, [rawRecords]);
 
   const filteredRecords = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return rawRecords
       .filter((r) => {
         if (varietyFilter && (r.variety || '') !== varietyFilter) return false;
         if (gradeFilter && (r.grade || '') !== gradeFilter) return false;
         if (fromDate && r.date < fromDate) return false;
         if (toDate && r.date > toDate) return false;
+        if (q) {
+          const hay = [
+            r.crop,
+            localizeCommodity(r.crop, i18n.language),
+            r.variety || '',
+            r.market,
+            localizePlace(r.market, i18n.language),
+            r.district,
+            localizePlace(r.district, i18n.language),
+            r.state,
+            localizePlace(r.state, i18n.language),
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
         return true;
       })
       .sort((a, b) => b.date.localeCompare(a.date) || b.modalPrice - a.modalPrice);
-  }, [rawRecords, varietyFilter, gradeFilter, fromDate, toDate]);
+  }, [rawRecords, varietyFilter, gradeFilter, fromDate, toDate, searchQuery, i18n.language]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
   const pagedRecords = useMemo(
     () => filteredRecords.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
     [filteredRecords, page]
-  );
-
-  const uniqueCommodities = useMemo(
-    () => new Set(filteredRecords.map((r) => r.crop)).size,
-    [filteredRecords]
-  );
-  const uniqueMarkets = useMemo(
-    () => new Set(filteredRecords.map((r) => `${r.market}|${r.district}`)).size,
-    [filteredRecords]
-  );
-  const latestModalLead = filteredRecords[0] || null;
-
-  const quantityRecords = useMemo(
-    () =>
-      filteredRecords.filter(
-        (r) => typeof r.arrivalQuantity === 'number' && Number.isFinite(r.arrivalQuantity)
-      ),
-    [filteredRecords]
-  );
-  const totalArrivalQty = useMemo(
-    () =>
-      quantityRecords.length > 0
-        ? quantityRecords.reduce((s, r) => s + Number(r.arrivalQuantity || 0), 0)
-        : null,
-    [quantityRecords]
   );
 
   const comparableCrops = useMemo(() => {
@@ -467,6 +459,7 @@ const LiveMarket: React.FC = () => {
 
   const usesCeda = filteredRecords.some((r) => r.sourceProvider === 'ceda_agmarknet');
   const activeFiltersCount = [
+    searchQuery.trim(),
     cropFilter,
     varietyFilter,
     gradeFilter,
@@ -478,6 +471,7 @@ const LiveMarket: React.FC = () => {
   ].filter(Boolean).length;
 
   const clearFilters = () => {
+    setSearchQuery('');
     setCropFilter('');
     setVarietyFilter('');
     setGradeFilter('');
@@ -522,7 +516,7 @@ const LiveMarket: React.FC = () => {
     market?.classification === 'latest_verified' && !market.isStale
       ? { label: 'Latest Verified', cls: 'bg-[var(--af-sage-soft)] text-[var(--af-text)]' }
       : market?.classification === 'historical' || (market?.isStale && filteredRecords.length > 0)
-        ? { label: 'Historical / Persisted', cls: 'bg-[var(--af-copper-soft)] text-[var(--af-copper)]' }
+        ? { label: 'Historical / Persisted', cls: 'bg-amber-100/90 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 border border-amber-300/70 dark:border-amber-700/60' }
         : { label: 'Source Unavailable', cls: 'bg-[var(--af-surface-warm)] text-[var(--af-text-muted)]' };
 
   return (
@@ -580,63 +574,42 @@ const LiveMarket: React.FC = () => {
         </div>
       </div>
 
-      {/* B. Compact KPI Row (2x2 on mobile) */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
-        <div className="af-jewel-blue p-3 sm:p-5 space-y-1 sm:space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[11px] sm:text-xs gap-1">
-            <span className="af-jewel-title truncate">{t('liveMarketPage.kpiCommodities', 'Commodities Tracked')}</span>
-            <Store size={15} className="text-[#e9c66e] shrink-0" />
-          </div>
-          <p className="af-jewel-value text-xl sm:text-3xl af-mono leading-none">
-            {filteredRecords.length > 0 ? uniqueCommodities : '—'}
-          </p>
-          <p className="af-jewel-desc text-[11px]">{t('liveMarketPage.kpiRecords', 'Across {{count}} verified record(s)', { count: filteredRecords.length })}</p>
+      {/* B. Dedicated Search & Compact Filter Toolbar */}
+      <section className="af-panel-secondary p-3.5 sm:p-4 space-y-3">
+        <div className="relative">
+          <Search
+            size={16}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--af-text-muted)] pointer-events-none"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder={t(
+              'liveMarketPage.searchPlaceholder',
+              'Search fruits, vegetables, crops, variety, or mandi…'
+            )}
+            aria-label={t('liveMarketPage.searchLabel', 'Search market prices')}
+            className="af-input w-full h-10 pl-10 pr-9 text-sm"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setPage(1);
+              }}
+              aria-label={t('liveMarketPage.clearFilters', 'Clear search')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-[var(--af-text-muted)] hover:text-[var(--af-text)]"
+            >
+              <X size={14} />
+            </button>
+          )}
         </div>
 
-        <div className="af-jewel-forest p-3 sm:p-5 space-y-1 sm:space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[11px] sm:text-xs gap-1">
-            <span className="af-jewel-title truncate">{t('liveMarketPage.kpiMarkets', 'Markets Covered')}</span>
-            <Database size={15} className="text-[#e9c66e] shrink-0" />
-          </div>
-          <p className="af-jewel-value text-xl sm:text-3xl af-mono leading-none">
-            {filteredRecords.length > 0 ? uniqueMarkets : '—'}
-          </p>
-          <p className="af-jewel-desc text-[11px]">{t('liveMarketPage.kpiStates', '{{count}} state(s) in current view', { count: options.states.length })}</p>
-        </div>
-
-        <div className="af-jewel-plum p-3 sm:p-5 space-y-1 sm:space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[11px] sm:text-xs gap-1">
-            <span className="af-jewel-title truncate">{t('liveMarketPage.kpiModal', 'Latest Modal Price')}</span>
-            <TrendingUp size={15} className="text-[#e9c66e] shrink-0" />
-          </div>
-          <p className="af-jewel-value text-xl sm:text-3xl af-mono leading-none truncate">
-            {latestModalLead ? formatInr(latestModalLead.modalPrice) : '—'}
-          </p>
-          <p className="af-jewel-desc text-[11px] truncate">
-            {latestModalLead
-              ? `${localizeCommodity(latestModalLead.crop, i18n.language)} · ${localizePlace(latestModalLead.market, i18n.language)}`
-              : t('liveMarketPage.noObs', 'No observation loaded')}
-          </p>
-        </div>
-
-        <div className="af-jewel-burgundy p-3 sm:p-5 space-y-1 sm:space-y-1.5 min-w-0">
-          <div className="flex items-center justify-between text-[11px] sm:text-xs gap-1">
-            <span className="af-jewel-title truncate">{t('liveMarketPage.kpiArrival', 'Arrival Quantity')}</span>
-            <Package size={15} className="text-[#e9c66e] shrink-0" />
-          </div>
-          <p className="af-jewel-value text-xl sm:text-3xl af-mono leading-none truncate">
-            {totalArrivalQty !== null ? totalArrivalQty.toLocaleString('en-IN') : 'N/A'}
-          </p>
-          <p className="text-[11px] text-[var(--af-text-muted)]">
-            {totalArrivalQty !== null
-              ? `${quantityRecords[0]?.quantityUnit || t('liveMarketPage.sourceUnits', 'source units')} (${quantityRecords.length})`
-              : t('liveMarketPage.notSupplied', 'Not supplied by active provider')}
-          </p>
-        </div>
-      </div>
-
-      {/* C. Clean Filter Toolbar */}
-      <section className="af-panel-secondary p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--af-text-secondary)] flex items-center gap-1.5">
             <Filter size={14} style={{ color: 'var(--af-gold)' }} />
@@ -782,6 +755,7 @@ const LiveMarket: React.FC = () => {
                           <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--af-border)]">
                             <button
                               type="button"
+                              tabIndex={flipped ? -1 : 0}
                               onClick={() => void handleBuyNow(r)}
                               className="af-btn-primary h-9 px-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
                             >
@@ -790,6 +764,7 @@ const LiveMarket: React.FC = () => {
                             </button>
                             <button
                               type="button"
+                              tabIndex={flipped ? -1 : 0}
                               onClick={() => setFlippedId(cardId)}
                               aria-expanded={flipped}
                               className="af-btn-ghost h-9 px-2.5 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
@@ -869,6 +844,7 @@ const LiveMarket: React.FC = () => {
                         <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--af-border)] shrink-0">
                           <button
                             type="button"
+                            tabIndex={flipped ? 0 : -1}
                             onClick={() => setFlippedId(null)}
                             className="af-btn-ghost h-9 px-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap"
                           >
@@ -877,6 +853,7 @@ const LiveMarket: React.FC = () => {
                           </button>
                           <button
                             type="button"
+                            tabIndex={flipped ? 0 : -1}
                             onClick={() => setCompareCrop(r.crop)}
                             aria-pressed={isCompared}
                             className={`h-9 px-2 rounded-xl text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors ${

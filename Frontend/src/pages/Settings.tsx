@@ -767,10 +767,11 @@ const Settings: React.FC = () => {
               {/* Compact 3-col grid on desktop so the form never feels tall/distended */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 text-xs">
                 <div>
-                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                  <label htmlFor="settings-name" className="block font-semibold mb-1 text-[var(--af-text)]">
                     {t('settings.fullName', 'Full Name')} *
                   </label>
                   <input
+                    id="settings-name"
                     required
                     value={profile.name}
                     onChange={(e) => {
@@ -787,10 +788,11 @@ const Settings: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                  <label htmlFor="settings-email" className="block font-semibold mb-1 text-[var(--af-text)]">
                     {t('settings.email', 'Email')}
                   </label>
                   <input
+                    id="settings-email"
                     type="email"
                     value={profile.email}
                     disabled
@@ -799,7 +801,7 @@ const Settings: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                  <label htmlFor="settings-phone" className="block font-semibold mb-1 text-[var(--af-text)]">
                     {t('settings.phone', 'Phone')}
                   </label>
                   <div className="flex items-stretch">
@@ -807,6 +809,7 @@ const Settings: React.FC = () => {
                       +91
                     </span>
                     <input
+                      id="settings-phone"
                       type="tel"
                       inputMode="numeric"
                       maxLength={10}
@@ -829,10 +832,11 @@ const Settings: React.FC = () => {
                 {!isAdmin && (
                   <>
                     <div>
-                      <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                      <label htmlFor="settings-farm-name" className="block font-semibold mb-1 text-[var(--af-text)]">
                         {t('settings.farmName', 'Farm Name')}
                       </label>
                       <input
+                        id="settings-farm-name"
                         value={profile.farmName}
                         onChange={(e) => {
                           setProfile((p) => ({ ...p, farmName: e.target.value }));
@@ -845,10 +849,11 @@ const Settings: React.FC = () => {
                 )}
 
                 <div>
-                  <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                  <label htmlFor="settings-location" className="block font-semibold mb-1 text-[var(--af-text)]">
                     {t('settings.location', 'Location')}
                   </label>
                   <input
+                    id="settings-location"
                     value={profile.location}
                     onChange={(e) => {
                       setProfile((p) => ({ ...p, location: e.target.value }));
@@ -861,10 +866,11 @@ const Settings: React.FC = () => {
                 {!isAdmin && (
                   <>
                     <div>
-                      <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                      <label htmlFor="settings-farm-size" className="block font-semibold mb-1 text-[var(--af-text)]">
                         {t('settings.farmSize', 'Farm Size (ha)')}
                       </label>
                       <input
+                        id="settings-farm-size"
                         type="number"
                         min="0"
                         step="any"
@@ -883,10 +889,11 @@ const Settings: React.FC = () => {
                     </div>
 
                     <div className="sm:col-span-2 lg:col-span-2">
-                      <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                      <label htmlFor="settings-crop-types" className="block font-semibold mb-1 text-[var(--af-text)]">
                         {t('settings.cropTypes', 'Primary Crops')}
                       </label>
                       <input
+                        id="settings-crop-types"
                         value={profile.cropTypes}
                         onChange={(e) => setProfile((p) => ({ ...p, cropTypes: e.target.value }))}
                         className="af-input w-full h-9 px-3"
@@ -894,10 +901,11 @@ const Settings: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block font-semibold mb-1 text-[var(--af-text)]">
+                      <label htmlFor="settings-soil-type" className="block font-semibold mb-1 text-[var(--af-text)]">
                         {t('settings.soilType', 'Primary Soil Type')}
                       </label>
                       <input
+                        id="settings-soil-type"
                         value={profile.soilType}
                     onChange={(e) => setProfile((p) => ({ ...p, soilType: e.target.value }))}
                     className="af-input w-full h-9 px-3"
@@ -1104,11 +1112,12 @@ const Settings: React.FC = () => {
               )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="relative">
-                  <label className="block font-semibold mb-1">
+                  <label htmlFor="settings-current-password" className="block font-semibold mb-1">
                     {t('settings.currentPassword', 'Current Password')}
                   </label>
                   <input
                     type={showPw ? 'text' : 'password'}
+                    id="settings-current-password"
                     value={pwForm.currentPassword}
                     onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
                     className="af-input w-full h-9 px-3 pr-9"
@@ -1123,22 +1132,24 @@ const Settings: React.FC = () => {
                   </button>
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">
+                  <label htmlFor="settings-new-password" className="block font-semibold mb-1">
                     {t('settings.newPassword', 'New Password')}
                   </label>
                   <input
                     type={showPw ? 'text' : 'password'}
+                    id="settings-new-password"
                     value={pwForm.newPassword}
                     onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
                     className="af-input w-full h-9 px-3"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">
+                  <label htmlFor="settings-confirm-password" className="block font-semibold mb-1">
                     {t('settings.confirmNewPassword', 'Confirm New Password')}
                   </label>
                   <input
                     type={showPw ? 'text' : 'password'}
+                    id="settings-confirm-password"
                     value={pwForm.confirmNewPassword}
                     onChange={(e) => setPwForm({ ...pwForm, confirmNewPassword: e.target.value })}
                     className="af-input w-full h-9 px-3"
@@ -1292,6 +1303,7 @@ const Settings: React.FC = () => {
                               </span>
                             ) : (
                               <select
+                                aria-label={`Role for ${au.email || au.name}`}
                                 value={au.role === 'admin' ? 'farmer' : au.role}
                                 disabled={updatingRoleId === au.id || isDemo}
                                 title={isDemo ? demoReadOnlyReason : undefined}

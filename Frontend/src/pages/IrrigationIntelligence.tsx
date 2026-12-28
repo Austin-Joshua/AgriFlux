@@ -213,7 +213,7 @@ const IrrigationIntelligence: React.FC = () => {
           {isLiveMode && (
             <div className="flex flex-wrap items-center gap-2 mt-2">
               <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-tight whitespace-nowrap ${socketConnected ? 'bg-[var(--af-sage-soft)] text-[var(--af-text)] border border-[var(--af-border)]' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 animate-pulse'}`}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold tracking-tight whitespace-nowrap ${socketConnected ? 'bg-[var(--af-sage-soft)] text-[var(--af-text)] border border-[var(--af-border)]' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700'}`}
               >
                 {socketConnected ? <Wifi size={12} style={{ color: 'var(--af-primary)' }} /> : <WifiOff size={12} className="text-amber-600 dark:text-amber-400" />}
                 {socketConnected ? t('irrigation.liveConnected', 'Live Connected') : t('irrigation.reconnecting', 'Reconnecting...')}
@@ -387,13 +387,13 @@ const IrrigationIntelligence: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Config Form (Minified for space) */}
         <div className="card">
-          <h3 className="section-header mb-4">{t('irrigation.farmConfig', 'Farm Config')}</h3>
+          <h2 className="section-header mb-4">{t('irrigation.farmConfig', 'Farm Config')}</h2>
           <div className="space-y-4">
             <div>
-              <label className="label">{t('irrigation.cropType', 'Crop Type')}</label>
+              <label htmlFor="irrigation-crop-type" className="label">{t('irrigation.cropType', 'Crop Type')}</label>
               <select
                 className="input-field"
-                value={cropType}
+                id="irrigation-crop-type" value={cropType}
                 onChange={(e) => setCropType(e.target.value)}
               >
                 {[
@@ -410,10 +410,10 @@ const IrrigationIntelligence: React.FC = () => {
               </select>
             </div>
             <div>
-              <label className="label">{t('irrigation.soilType', 'Soil Type')}</label>
+              <label htmlFor="irrigation-soil-type" className="label">{t('irrigation.soilType', 'Soil Type')}</label>
               <select
                 className="input-field"
-                value={soilType}
+                id="irrigation-soil-type" value={soilType}
                 onChange={(e) => setSoilType(e.target.value)}
               >
                 {[
@@ -435,14 +435,14 @@ const IrrigationIntelligence: React.FC = () => {
         <div className="card glass-gold border-gold-300 relative overflow-hidden flex flex-col justify-between h-full">
           <div className="relative z-10">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="section-header text-gold-700 dark:text-gold-300">{t('irrigation.relayControl', 'Relay Control')}</h3>
+              <h2 className="section-header text-amber-900 dark:text-amber-200">{t('irrigation.relayControl', 'Relay Control')}</h2>
               <div
                 className={`w-2.5 h-2.5 rounded-full ${pumpActive ? 'bg-green-500 shadow-glow-green animate-pulse' : 'bg-red-500'}`}
               />
             </div>
             <div className="space-y-4">
               <div className="p-4 bg-white/40 dark:bg-black/20 rounded-2xl border border-gold-200/50">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-gold-700/60 dark:text-gold-400/60 flex items-center gap-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
                   <Zap size={10} />{' '}
                   {pendingAck
                     ? t('irrigation.pendingAck', 'Pending Hardware ACK')
@@ -455,10 +455,10 @@ const IrrigationIntelligence: React.FC = () => {
                 <p
                   className={`text-4xl font-black font-display tracking-tight mt-1 ${
                     pumpStateUnknown
-                      ? 'text-amber-600 dark:text-amber-400'
+                      ? 'text-amber-700 dark:text-amber-300'
                       : pumpActive
-                        ? 'text-green-600'
-                        : 'text-red-500'
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-red-700 dark:text-red-400'
                   }`}
                 >
                   {pumpStateUnknown
@@ -469,7 +469,7 @@ const IrrigationIntelligence: React.FC = () => {
                         ? t('irrigation.relayOff', 'OFF')
                         : pumpStatus}
                 </p>
-                <p className="text-[10px] text-gold-600/80 dark:text-gold-300/70 mt-1 font-medium">
+                <p className="text-[10px] text-amber-900 dark:text-amber-200 mt-1 font-medium">
                   {t('irrigation.lastSync', 'Last sync')}:{' '}
                   {lastSync ? lastSync.toLocaleTimeString() : t('irrigation.never', 'No reading yet')}
                 </p>
@@ -601,17 +601,17 @@ const IrrigationIntelligence: React.FC = () => {
 
         {/* Resource Metrics */}
         <div className="card flex flex-col justify-between h-full">
-          <h3 className="section-header mb-4">{t('irrigation.resourceMetrics', 'Resource Metrics')}</h3>
+          <h2 className="section-header mb-4">{t('irrigation.resourceMetrics', 'Resource Metrics')}</h2>
           <div className="space-y-4">
             <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-xl text-center">
-              <p className="text-2xl font-bold text-blue-600 font-display">—</p>
-              <p className="text-xs text-blue-500 mt-0.5">
+              <p className="text-2xl font-bold text-blue-800 dark:text-blue-300 font-display">—</p>
+              <p className="text-xs text-blue-800 dark:text-blue-300 mt-0.5">
                 {t('irrigation.litersSavedNoMeter', 'Liters Saved (no flow meter linked)')}
               </p>
             </div>
             <div className="p-3 bg-primary-50 dark:bg-primary-900/20 rounded-xl text-center">
-              <p className="text-2xl font-bold text-primary-600 font-display">—</p>
-              <p className="text-xs text-primary-500 mt-0.5">
+              <p className="text-2xl font-bold text-emerald-800 dark:text-emerald-300 font-display">—</p>
+              <p className="text-xs text-emerald-800 dark:text-emerald-300 mt-0.5">
                 {t('irrigation.efficiencyNoData', 'Efficiency Score (awaiting logs)')}
               </p>
             </div>
@@ -621,7 +621,7 @@ const IrrigationIntelligence: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="card">
-          <h3 className="section-header mb-2">{t('irrigation.weeklySchedule', 'Weekly Schedule')}</h3>
+          <h2 className="section-header mb-2">{t('irrigation.weeklySchedule', 'Weekly Schedule')}</h2>
           <p className="text-xs text-[var(--af-text-muted)] py-10 text-center leading-relaxed">
             {t(
               'irrigation.scheduleEmpty',
@@ -631,9 +631,9 @@ const IrrigationIntelligence: React.FC = () => {
         </div>
 
         <div className="card">
-          <h3 className="section-header mb-2">
+          <h2 className="section-header mb-2">
             {t('irrigation.evapotranspirationToday', 'Evapotranspiration Today')}
-          </h3>
+          </h2>
           <p className="text-xs text-[var(--af-text-muted)] py-10 text-center leading-relaxed">
             {t(
               'irrigation.etEmpty',

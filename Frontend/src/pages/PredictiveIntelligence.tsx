@@ -310,19 +310,19 @@ const PredictiveIntelligence: React.FC = () => {
               'Transparent model readiness, risk evaluation coverage, and provenance-tagged assessments.'
             )}
           </p>
+          <p className="text-[11px] af-mono text-[var(--af-text-muted)] mt-0.5 min-h-[16px] leading-4">
+            {lastUpdated
+              ? `${t('intelPage.updated', 'Updated')} ${new Date(lastUpdated).toLocaleTimeString(i18n.language)}`
+              : '\u00A0'}
+          </p>
         </div>
 
         <div className="flex flex-wrap xl:flex-nowrap items-center xl:justify-end gap-2 shrink-0">
-          {lastUpdated && (
-            <span className="text-[11px] af-mono text-[var(--af-text-muted)] whitespace-nowrap">
-              {t('intelPage.updated', 'Updated')} {new Date(lastUpdated).toLocaleTimeString(i18n.language)}
-            </span>
-          )}
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-xs font-medium text-[var(--af-text-secondary)] whitespace-nowrap hidden sm:inline">
               {t('intelPage.activeField', 'Active Field')}
             </span>
-            <div className="min-w-[190px]">
+            <div className="min-w-[200px] sm:min-w-[280px] min-h-[40px] flex items-center">
               <FieldSelector onChange={setSelectedCtx} />
             </div>
           </div>
@@ -402,8 +402,18 @@ const PredictiveIntelligence: React.FC = () => {
 
       {activeTab !== 'crop-switching' &&
         (loading && !data ? (
-          <div className="af-panel py-12 text-center text-xs text-[var(--af-text-muted)]">
-            Evaluating model &amp; dataset readiness…
+          <div className="space-y-4" aria-busy="true" aria-live="polite">
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-3.5">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="af-panel p-4 h-[92px] animate-pulse bg-[var(--af-surface-warm)]"
+                />
+              ))}
+            </div>
+            <div className="af-panel p-5 min-h-[320px] flex items-center justify-center text-xs text-[var(--af-text-muted)]">
+              Evaluating model &amp; dataset readiness…
+            </div>
           </div>
         ) : (
           data && (
@@ -511,9 +521,9 @@ const PredictiveIntelligence: React.FC = () => {
                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
                   {/* Donut Chart Summary */}
                   <div className="xl:col-span-4 af-tile p-5 flex items-center gap-4">
-                    <div className="w-28 h-28 shrink-0" role="img" aria-label="Risk evaluation coverage donut chart">
+                    <div className="w-28 h-28 shrink-0" aria-hidden="true">
                       <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
+                        <PieChart accessibilityLayer={false}>
                           <Pie data={riskDist} dataKey="value" nameKey="name" innerRadius={28} outerRadius={48} paddingAngle={2}>
                             {riskDist.map((d) => <Cell key={d.raw} fill={d.fill} />)}
                           </Pie>

@@ -291,9 +291,9 @@ const YieldPrediction: React.FC = () => {
 
             <div className="grid grid-cols-2 gap-2.5">
               <div className="col-span-2">
-                <label className="label text-[11px] mb-1">{t('yield.cropType', 'Crop Type')}</label>
+                <label htmlFor="yield-cropType" className="label text-[11px] mb-1">{t('yield.cropType', 'Crop Type')}</label>
                 <select
-                  name="cropType"
+                  id="yield-cropType" name="cropType"
                   value={form.cropType}
                   onChange={handleChange}
                   className="input-field py-2 text-xs"
@@ -307,80 +307,80 @@ const YieldPrediction: React.FC = () => {
               </div>
 
               <div>
-                <label className="label text-[11px] mb-1">{t('agronomist.nitrogen', 'Nitrogen')} (kg/ha)</label>
+                <label htmlFor="yield-nitrogen" className="label text-[11px] mb-1">{t('agronomist.nitrogen', 'Nitrogen')} (kg/ha)</label>
                 <input
                   type="number"
-                  name="nitrogen"
+                  id="yield-nitrogen" name="nitrogen"
                   value={form.nitrogen}
                   onChange={handleChange}
                   className="input-field py-1.5 text-xs af-mono"
                 />
               </div>
               <div>
-                <label className="label text-[11px] mb-1">{t('agronomist.phosphorus', 'Phosphorus')} (kg/ha)</label>
+                <label htmlFor="yield-phosphorus" className="label text-[11px] mb-1">{t('agronomist.phosphorus', 'Phosphorus')} (kg/ha)</label>
                 <input
                   type="number"
-                  name="phosphorus"
+                  id="yield-phosphorus" name="phosphorus"
                   value={form.phosphorus}
                   onChange={handleChange}
                   className="input-field py-1.5 text-xs af-mono"
                 />
               </div>
               <div>
-                <label className="label text-[11px] mb-1">{t('agronomist.potassium', 'Potassium')} (kg/ha)</label>
+                <label htmlFor="yield-potassium" className="label text-[11px] mb-1">{t('agronomist.potassium', 'Potassium')} (kg/ha)</label>
                 <input
                   type="number"
-                  name="potassium"
+                  id="yield-potassium" name="potassium"
                   value={form.potassium}
                   onChange={handleChange}
                   className="input-field py-1.5 text-xs af-mono"
                 />
               </div>
               <div>
-                <label className="label text-[11px] mb-1">{t('yield.rainfall', 'Rainfall (mm)')}</label>
+                <label htmlFor="yield-rainfall" className="label text-[11px] mb-1">{t('yield.rainfall', 'Rainfall (mm)')}</label>
                 <input
                   type="number"
-                  name="rainfall"
+                  id="yield-rainfall" name="rainfall"
                   value={form.rainfall}
                   onChange={handleChange}
                   className="input-field py-1.5 text-xs af-mono"
                 />
               </div>
               <div>
-                <label className="label text-[11px] mb-1">{t('yield.temperature', 'Temp (°C)')}</label>
+                <label htmlFor="yield-temperature" className="label text-[11px] mb-1">{t('yield.temperature', 'Temp (°C)')}</label>
                 <input
                   type="number"
-                  name="temperature"
+                  id="yield-temperature" name="temperature"
                   value={form.temperature}
                   onChange={handleChange}
                   className="input-field py-1.5 text-xs af-mono"
                 />
               </div>
               <div>
-                <label className="label text-[11px] mb-1">{t('yield.humidity', 'Humidity (%)')}</label>
+                <label htmlFor="yield-humidity" className="label text-[11px] mb-1">{t('yield.humidity', 'Humidity (%)')}</label>
                 <input
                   type="number"
-                  name="humidity"
+                  id="yield-humidity" name="humidity"
                   value={form.humidity}
                   onChange={handleChange}
                   className="input-field py-1.5 text-xs af-mono"
                 />
               </div>
               <div>
-                <label className="label text-[11px] mb-1">{t('yield.fertilizer', 'Fertilizer (kg)')}</label>
+                <label htmlFor="yield-fertilizerUsed" className="label text-[11px] mb-1">{t('yield.fertilizer', 'Fertilizer (kg)')}</label>
                 <input
                   type="number"
-                  name="fertilizerUsed"
+                  id="yield-fertilizerUsed" name="fertilizerUsed"
                   value={form.fertilizerUsed}
                   onChange={handleChange}
                   className="input-field py-1.5 text-xs af-mono"
                 />
               </div>
               <div>
-                <label className="label text-[11px] mb-1">{t('yield.historicalBaseline', 'Historical (kg)')}</label>
+                <label htmlFor="yield-historicalYield" className="label text-[11px] mb-1">{t('yield.historicalBaseline', 'Historical (kg)')}</label>
                 <input
                   type="number"
-                  name="historicalYield"
+                  id="yield-historicalYield" name="historicalYield"
                   value={form.historicalYield}
                   onChange={handleChange}
                   className="input-field py-1.5 text-xs af-mono"
@@ -456,10 +456,10 @@ const YieldPrediction: React.FC = () => {
                   <span
                     className={`font-bold px-2 py-0.5 rounded-full text-[10px] ${
                       activeResult.risk === 'High'
-                        ? 'bg-rose-500/15 text-rose-500'
+                        ? 'bg-rose-100/90 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200'
                         : activeResult.risk === 'Medium'
-                          ? 'bg-amber-500/15 text-amber-500'
-                          : 'bg-emerald-500/15 text-emerald-500'
+                          ? 'bg-amber-100/90 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200'
+                          : 'bg-emerald-100/90 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200'
                     }`}
                   >
                     {riskLabel}

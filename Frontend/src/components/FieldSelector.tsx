@@ -160,8 +160,12 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
 
   if (loading) {
     return (
-      <div className={`text-xs text-gray-400 ${className}`}>
-        {t('fieldSelector.loading', 'Loading registered fields…')}
+      <div
+        className={`flex items-center justify-center sm:justify-start text-xs text-gray-400 bg-gray-50/70 dark:bg-gray-800/30 px-3.5 py-2.5 min-h-[40px] rounded-xl border border-gray-200/70 dark:border-gray-700/70 w-full ${className}`}
+      >
+        <span className="leading-snug truncate">
+          {t('fieldSelector.loading', 'Loading registered fields…')}
+        </span>
       </div>
     );
   }
@@ -177,7 +181,7 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
   if (allOptions.length === 0) {
     return (
       <div
-        className={`flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-1.5 sm:gap-3 text-center sm:text-left text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-800/50 px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 w-full ${className}`}
+        className={`flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-1.5 sm:gap-3 text-center sm:text-left text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-gray-800/50 px-3.5 py-2.5 min-h-[40px] rounded-xl border border-gray-200 dark:border-gray-700 w-full ${className}`}
       >
         <div className="flex items-center justify-center gap-1.5 min-w-0">
           <MapPin size={14} className="text-primary-500 shrink-0" />

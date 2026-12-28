@@ -351,6 +351,7 @@ const Finance: React.FC = () => {
                 className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs"
               >
                 <select
+                  aria-label={t('financePage.tabExpenses', 'Expenses')}
                   value={expForm.category}
                   onChange={(e) => setExpForm({ ...expForm, category: e.target.value })}
                   className="af-input px-3 py-2 capitalize"
@@ -514,6 +515,7 @@ const Finance: React.FC = () => {
                   className="af-input af-mono px-3 py-2"
                 />
                 <select
+                  aria-label={t('financePage.tabRevenue', 'Harvest Revenue')}
                   value={revForm.status}
                   onChange={(e) => setRevForm({ ...revForm, status: e.target.value })}
                   className="af-input px-3 py-2"
