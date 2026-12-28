@@ -14,6 +14,8 @@
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
 #include <DHT.h>
+#include <esp_task_wdt.h>
+#include <esp_arduino_version.h>
 
 // ---- Fill these in --------------------------------------------------------
 const char* WIFI_SSID     = "YOUR_WIFI_SSID";
@@ -40,6 +42,7 @@ const unsigned long COMMAND_POLL_MS    = 3000;
 const unsigned long TELEMETRY_MS       = 10000;
 const unsigned long MAX_PUMP_RUN_MS    = 15UL * 60UL * 1000UL;
 const unsigned long SERVER_LOST_OFF_MS = 30000;
+const uint32_t      WDT_TIMEOUT_SEC    = 30;
 
 DHT dht(DHT_PIN, DHT22);
 WiFiClientSecure tls;
@@ -52,6 +55,7 @@ unsigned long lastTelemetryAt = 0;
 unsigned long lastWifiRetryAt = 0;
 String lastCommandId = "";
 String unsentAckId = "";
+bool unsentAckTargetOn = false;
 
 void setPump(bool on) {
   digitalWrite(RELAY_PIN, (on == RELAY_ACTIVE_HIGH) ? HIGH : LOW);
@@ -77,6 +81,7 @@ int request(const char* method, const String& path, const String& body, String* 
     if (response) *response = http.getString();
   } else {
     Serial.printf("[HTTP] %s %s -> %d\n", method, path.c_str(), code);
+    tls.stop(); // clear any stale TLS session after network/server error
   }
   http.end();
   return code;
@@ -84,13 +89,18 @@ int request(const char* method, const String& path, const String& body, String* 
 
 void sendAck() {
   if (unsentAckId.length() == 0) return;
-  String body = "{\"commandId\":\"" + unsentAckId + "\",\"status\":\"acknowledged\"}";
+  JsonDocument ackDoc;
+  ackDoc["commandId"] = unsentAckId;
+  ackDoc["status"] = "acknowledged";
+  String body;
+  serializeJson(ackDoc, body);
   int code = request("POST", "/actuator-ack", body, nullptr);
 
   // 410: the server gave up on this command, so do not leave the pump running for it.
   if (code == 410) setPump(false);
   if ((code >= 200 && code < 300) || code == 404 || code == 409 || code == 410) {
     unsentAckId = "";
+    unsentAckTargetOn = false;
     lastTelemetryAt = 0; // report the new pump state straight away
   }
 }
@@ -104,13 +114,15 @@ void pollCommand() {
 
   String id = doc["command"]["commandId"].as<String>();
   if (!doc["command"]["targetPumpStatus"].is<bool>() || id.length() == 0) return;
+  bool targetOn = doc["command"]["targetPumpStatus"].as<bool>();
 
   // The server repeats a command until it is acknowledged; execute it only once.
   if (id != lastCommandId) {
     lastCommandId = id;
-    setPump(doc["command"]["targetPumpStatus"].as<bool>());
+    setPump(targetOn);
   }
   unsentAckId = id;
+  unsentAckTargetOn = targetOn;
   sendAck();
 }
 
@@ -119,9 +131,11 @@ void sendTelemetry() {
   float temperature = dht.readTemperature();
   float humidity = dht.readHumidity();
 
-  // A broken or unplugged sensor sends nothing, so the server refuses to start the pump.
-  if (raw < 200 || raw > 3900 || isnan(temperature) || isnan(humidity)) {
-    Serial.printf("[SENSOR] invalid reading (soil raw %d), not sent\n", raw);
+  // A broken, unplugged, or out-of-range sensor sends nothing, so the server refuses to start the pump.
+  if (raw < 200 || raw > 3900 || isnan(temperature) || isnan(humidity) ||
+      temperature < -20.0f || temperature > 70.0f || humidity < 0.0f || humidity > 100.0f) {
+    Serial.printf("[SENSOR] invalid reading (soil raw %d, temp %.1f, hum %.1f), not sent\n",
+                  raw, temperature, humidity);
     return;
   }
 
@@ -140,9 +154,13 @@ void enforceSafety() {
   if (now - pumpStartedAt >= MAX_PUMP_RUN_MS) {
     Serial.println("[SAFETY] maximum run time reached, pump OFF");
     setPump(false);
+    if (unsentAckTargetOn) { unsentAckId = ""; unsentAckTargetOn = false; }
+    lastTelemetryAt = 0; // report OFF immediately once server is reachable
   } else if (now - lastServerContactAt >= SERVER_LOST_OFF_MS) {
     Serial.println("[SAFETY] server unreachable, pump OFF");
     setPump(false);
+    if (unsentAckTargetOn) { unsentAckId = ""; unsentAckTargetOn = false; }
+    lastTelemetryAt = 0; // do not falsely acknowledge ON after safety shutoff
   }
 }
 
@@ -153,6 +171,18 @@ void setup() {
   setPump(false);
 
   Serial.begin(115200);
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+  esp_task_wdt_config_t wdtCfg = {
+    .timeout_ms = WDT_TIMEOUT_SEC * 1000,
+    .idle_core_mask = 0,
+    .trigger_panic = true,
+  };
+  esp_task_wdt_reconfigure(&wdtCfg);
+#else
+  esp_task_wdt_init(WDT_TIMEOUT_SEC, true);
+#endif
+  esp_task_wdt_add(NULL);
+
   dht.begin();
   if (strlen(ROOT_CA) < 100) Serial.println("[SETUP] ROOT_CA is empty; see IoT/README.md");
   tls.setCACert(ROOT_CA);
@@ -160,6 +190,7 @@ void setup() {
 }
 
 void loop() {
+  esp_task_wdt_reset();
   enforceSafety();
 
   unsigned long now = millis();
