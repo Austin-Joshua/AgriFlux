@@ -126,6 +126,13 @@ export const auth = async (req: Request, res: Response, next: NextFunction) => {
 
     const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as any;
 
+    if (decoded?.scope === 'socket') {
+      return res.status(401).json({
+        success: false,
+        message: 'Socket-only token cannot be used for REST API requests.',
+      });
+    }
+
     if (!(await isTokenVersionValid(decoded))) {
       return res.status(401).json({ message: 'Session has been revoked. Please sign in again.' });
     }
@@ -144,7 +151,9 @@ export const auth = async (req: Request, res: Response, next: NextFunction) => {
     const reqPath = (req.originalUrl || '').split('?')[0];
     const isDemoAllowedPost =
       req.method === 'POST' &&
-      (reqPath === '/api/iot-data/control' || reqPath === '/api/ai/simulate-climate');
+      (reqPath === '/api/iot-data/control' ||
+        reqPath === '/api/ai/simulate-climate' ||
+        reqPath === '/api/auth/socket-token');
     if (
       decoded?.isDemo === true &&
       ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) &&

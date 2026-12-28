@@ -3,6 +3,9 @@ import SoilObservation, { ISoilObservation } from '../../../Database/Models/Soil
 import { isDBConnected } from '../config/db';
 
 export interface SoilIngestPayload {
+  ownerId?: string;
+  fieldId?: string;
+  allowOverwrite?: boolean;
   regionName?: string;
   latitude: number;
   longitude: number;
@@ -14,7 +17,8 @@ export interface SoilIngestPayload {
     | 'soil_health_card'
     | 'laboratory_wet_chemistry'
     | 'soilgrids_gridded_estimate'
-    | 'regional_survey_benchmark';
+    | 'regional_survey_benchmark'
+    | 'farmer_submitted';
   source?: string;
   laboratoryName?: string;
   ph: number;
@@ -34,9 +38,112 @@ export interface SoilIngestPayload {
     | 'soil_health_card_observation'
     | 'laboratory_soil_test'
     | 'gridded_soil_estimate'
-    | 'illustrative_regional_benchmark';
-  status?: 'verified' | 'provisional' | 'estimated' | 'benchmark';
+    | 'illustrative_regional_benchmark'
+    | 'farmer_submitted_soil_record';
+  status?: 'verified' | 'provisional' | 'estimated' | 'benchmark' | 'unverified';
   notes?: string;
+}
+
+const EARTH_RADIUS_METERS = 6371000;
+const FIELD_POLYGON_TOLERANCE_METERS = 2000;
+const FARM_COORDINATE_TOLERANCE_METERS = 5000;
+
+export function haversineDistanceMeters(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * EARTH_RADIUS_METERS * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function isPointInPolygonRing(lat: number, lon: number, ring: number[][]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = Number(ring[i]?.[0]);
+    const yi = Number(ring[i]?.[1]);
+    const xj = Number(ring[j]?.[0]);
+    const yj = Number(ring[j]?.[1]);
+    if (
+      !Number.isFinite(xi) ||
+      !Number.isFinite(yi) ||
+      !Number.isFinite(xj) ||
+      !Number.isFinite(yj)
+    ) {
+      continue;
+    }
+    const intersects = yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi;
+    if (intersects) inside = !inside;
+  }
+  return inside;
+}
+
+export function validateCoordinatesNearField(
+  lat: number,
+  lon: number,
+  field: { boundary?: { type?: string; coordinates?: number[][][] } } | null,
+  farm: { coordinates?: { latitude?: number; longitude?: number } } | null
+): { ok: boolean; distanceMeters?: number; maxMeters?: number; message?: string } {
+  const ring = field?.boundary?.type === 'Polygon' ? field.boundary.coordinates?.[0] : undefined;
+  if (Array.isArray(ring) && ring.length >= 3) {
+    if (isPointInPolygonRing(lat, lon, ring)) {
+      return { ok: true, distanceMeters: 0, maxMeters: FIELD_POLYGON_TOLERANCE_METERS };
+    }
+    const pts = ring.filter(
+      (p) => Array.isArray(p) && Number.isFinite(Number(p[0])) && Number.isFinite(Number(p[1]))
+    );
+    if (pts.length >= 3) {
+      const uniquePts =
+        pts.length > 3 &&
+        pts[0][0] === pts[pts.length - 1][0] &&
+        pts[0][1] === pts[pts.length - 1][1]
+          ? pts.slice(0, -1)
+          : pts;
+      const centroidLon = uniquePts.reduce((sum, p) => sum + Number(p[0]), 0) / uniquePts.length;
+      const centroidLat = uniquePts.reduce((sum, p) => sum + Number(p[1]), 0) / uniquePts.length;
+      let minDist = haversineDistanceMeters(lat, lon, centroidLat, centroidLon);
+      for (const p of uniquePts) {
+        const d = haversineDistanceMeters(lat, lon, Number(p[1]), Number(p[0]));
+        if (d < minDist) minDist = d;
+      }
+      if (minDist <= FIELD_POLYGON_TOLERANCE_METERS) {
+        return { ok: true, distanceMeters: minDist, maxMeters: FIELD_POLYGON_TOLERANCE_METERS };
+      }
+      return {
+        ok: false,
+        distanceMeters: minDist,
+        maxMeters: FIELD_POLYGON_TOLERANCE_METERS,
+        message: `Submitted coordinates are ${(minDist / 1000).toFixed(1)} km from the selected field (maximum allowed is ${FIELD_POLYGON_TOLERANCE_METERS / 1000} km).`,
+      };
+    }
+  }
+
+  const farmLat = Number(farm?.coordinates?.latitude);
+  const farmLon = Number(farm?.coordinates?.longitude);
+  if (Number.isFinite(farmLat) && Number.isFinite(farmLon)) {
+    const dist = haversineDistanceMeters(lat, lon, farmLat, farmLon);
+    if (dist <= FARM_COORDINATE_TOLERANCE_METERS) {
+      return { ok: true, distanceMeters: dist, maxMeters: FARM_COORDINATE_TOLERANCE_METERS };
+    }
+    return {
+      ok: false,
+      distanceMeters: dist,
+      maxMeters: FARM_COORDINATE_TOLERANCE_METERS,
+      message: `Submitted coordinates are ${(dist / 1000).toFixed(1)} km from the parent farm location (maximum allowed is ${FARM_COORDINATE_TOLERANCE_METERS / 1000} km).`,
+    };
+  }
+
+  return {
+    ok: false,
+    message:
+      'Selected field has no saved boundary or farm coordinates. Save a field boundary or farm location before submitting a soil record.',
+  };
 }
 
 // In-memory store for development / demo mode
@@ -137,6 +244,8 @@ export class SoilDataService {
     const lat = Number(payload.latitude);
     const lon = Number(payload.longitude);
     const record = {
+      ...(payload.ownerId ? { ownerId: payload.ownerId } : {}),
+      ...(payload.fieldId ? { fieldId: payload.fieldId } : {}),
       regionName: payload.regionName || 'Thanjavur, Tamil Nadu',
       coordinates: {
         latitude: payload.latitude,
@@ -180,21 +289,67 @@ export class SoilDataService {
       importedAt: new Date(),
     };
 
-    const isConnected = isDBConnected || mongoose.connection.readyState === 1;
-    if (isConnected) {
-      await SoilObservation.findOneAndUpdate(
-        {
+    const isUnverified = record.status === 'unverified';
+    const allowOverwrite = payload.allowOverwrite !== false && !isUnverified;
+    const key = isUnverified
+      ? `unverified_${payload.fieldId || ''}_${payload.latitude}_${payload.longitude}_${sampleDate.toISOString()}_${Number(record.samplingDepthCm.bottom)}`
+      : `${payload.latitude}_${payload.longitude}_${sampleDate.toISOString()}_${Number(record.samplingDepthCm.bottom)}`;
+    const dupFilter: Record<string, any> = isUnverified
+      ? {
+          status: 'unverified',
+          fieldId: { $eq: String(payload.fieldId || '') },
           'coordinates.latitude': { $eq: lat },
           'coordinates.longitude': { $eq: lon },
           sampleDate: { $eq: sampleDate },
           'samplingDepthCm.bottom': { $eq: Number(record.samplingDepthCm.bottom) },
-        },
+        }
+      : {
+          status: { $in: ['verified', 'provisional', 'estimated', 'benchmark'] },
+          'coordinates.latitude': { $eq: lat },
+          'coordinates.longitude': { $eq: lon },
+          sampleDate: { $eq: sampleDate },
+          'samplingDepthCm.bottom': { $eq: Number(record.samplingDepthCm.bottom) },
+        };
+
+    const isConnected = isDBConnected || mongoose.connection.readyState === 1;
+    if (isConnected) {
+      if (!allowOverwrite) {
+        const existing = await SoilObservation.findOne(dupFilter).lean();
+        if (existing) {
+          const conflict = new Error(
+            'A soil record already exists for this field, location, sample date, and depth.'
+          );
+          (conflict as any).statusCode = 409;
+          throw conflict;
+        }
+        try {
+          const created = await SoilObservation.create(record);
+          memorySoilObservations.set(key, record);
+          return typeof created?.toObject === 'function' ? created.toObject() : record;
+        } catch (err: any) {
+          if (err?.code === 11000) {
+            const conflict = new Error(
+              'A soil record already exists for this field, location, sample date, and depth.'
+            );
+            (conflict as any).statusCode = 409;
+            throw conflict;
+          }
+          throw err;
+        }
+      }
+      await SoilObservation.findOneAndUpdate(
+        dupFilter,
         { $set: record },
         { upsert: true, returnDocument: 'after' }
       );
+    } else if (!allowOverwrite && memorySoilObservations.has(key)) {
+      const conflict = new Error(
+        'A soil record already exists for this field, location, sample date, and depth.'
+      );
+      (conflict as any).statusCode = 409;
+      throw conflict;
     }
 
-    const key = `${payload.latitude}_${payload.longitude}_${sampleDate.toISOString()}`;
     memorySoilObservations.set(key, record);
 
     return record;
@@ -206,7 +361,7 @@ export class SoilDataService {
   static async getLatestSoilProfile(coordinates?: { latitude: number; longitude: number }) {
     const isConnected = isDBConnected || mongoose.connection.readyState === 1;
     if (isConnected) {
-      const query: Record<string, any> = {};
+      const query: Record<string, any> = { status: { $ne: 'unverified' } };
       if (coordinates) {
         // Approximate coordinate match (within ~0.05 degrees)
         query['coordinates.latitude'] = {
@@ -229,11 +384,13 @@ export class SoilDataService {
       }
     }
 
-    // Check memory store
-    if (memorySoilObservations.size > 0) {
-      const list = Array.from(memorySoilObservations.values());
-      list.sort((a, b) => new Date(b.sampleDate).getTime() - new Date(a.sampleDate).getTime());
-      const selected = list[0];
+    // Check memory store (exclude unverified farmer-submitted records from public lookup)
+    const publicMem = Array.from(memorySoilObservations.values()).filter(
+      (r) => r.status !== 'unverified'
+    );
+    if (publicMem.length > 0) {
+      publicMem.sort((a, b) => new Date(b.sampleDate).getTime() - new Date(a.sampleDate).getTime());
+      const selected = publicMem[0];
       return {
         isAvailable: true,
         isBenchmark: selected.status === 'benchmark',

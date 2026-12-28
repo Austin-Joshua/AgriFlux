@@ -53,6 +53,7 @@ import { runFullAuditHardeningTests } from './full-audit-hardening.test';
 import { runFinalAuditHardeningTests } from './final-audit-hardening.test';
 import { runProxyMlHardeningTests } from './proxy-ml-hardening.test';
 import { runAuditSecuritySuite47Tests } from './audit-security-suite47.test';
+import { runSmokeSocketSoilTests } from './smoke-socket-soil.test';
 
 async function main() {
   console.log('================================================================');
@@ -245,6 +246,10 @@ async function main() {
     {
       name: 'Suite 47: Deep Security & Access Control — /blockchain/verify, farm isRealAdmin, trust proxy=2, deviceOnlyAuth & Safe 500s',
       runner: runAuditSecuritySuite47Tests,
+    },
+    {
+      name: 'Suite 48: Single-Field Pump Auto-Select, Reviewer DB Name, Socket-Only Token, Soil Proximity & Safe Errors',
+      runner: runSmokeSocketSoilTests,
     },
   ];
 

@@ -45,6 +45,8 @@ interface FieldSelectorProps {
   onChange: (ctx: SelectedFieldContext) => void;
   label?: string;
   className?: string;
+  /** When true, automatically selects the sole field when the farmer has exactly one field. */
+  autoSelectSingleField?: boolean;
 }
 
 interface FieldCacheEntry {
@@ -67,6 +69,7 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
   onChange,
   label,
   className = '',
+  autoSelectSingleField = false,
 }) => {
   const { t, i18n } = useTranslation();
   const displayLabel = label ?? t('fieldSelector.label', 'Active Field');
@@ -75,6 +78,7 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
   const [selectedFieldId, setSelectedFieldId] = useState<string>(value || '');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const autoSelectedFieldIdRef = React.useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -147,16 +151,32 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
     (fieldsByFarm[farm._id] || []).map((field) => ({ farm, field }))
   );
 
-  const handleSelect = (fieldId: string) => {
-    setSelectedFieldId(fieldId);
-    const match = allOptions.find((o) => o.field._id === fieldId);
-    if (!match) {
-      onChange({ farm: null, field: null, coordinates: null });
-      return;
-    }
-    const coords = computeBoundaryCentroid(match.field.boundary) || match.farm.coordinates || null;
-    onChange({ farm: match.farm, field: match.field, coordinates: coords });
-  };
+  const handleSelect = React.useCallback(
+    (fieldId: string) => {
+      setSelectedFieldId(fieldId);
+      const match = allOptions.find((o) => o.field._id === fieldId);
+      if (!match) {
+        onChange({ farm: null, field: null, coordinates: null });
+        return;
+      }
+      const coords =
+        computeBoundaryCentroid(match.field.boundary) || match.farm.coordinates || null;
+      onChange({ farm: match.farm, field: match.field, coordinates: coords });
+    },
+    [allOptions, onChange]
+  );
+
+  // Auto-select the sole field when explicitly opted in (e.g. pump control on /irrigation)
+  useEffect(() => {
+    if (!autoSelectSingleField || loading || error) return;
+    if (allOptions.length !== 1) return;
+    const currentId = value !== undefined ? value : selectedFieldId;
+    if (currentId) return;
+    const soleId = allOptions[0].field._id;
+    if (autoSelectedFieldIdRef.current === soleId) return;
+    autoSelectedFieldIdRef.current = soleId;
+    handleSelect(soleId);
+  }, [autoSelectSingleField, loading, error, allOptions, value, selectedFieldId, handleSelect]);
 
   if (loading) {
     return (
@@ -208,7 +228,9 @@ const FieldSelector: React.FC<FieldSelectorProps> = ({
         onChange={(e) => handleSelect(e.target.value)}
         className="af-field-select w-full sm:w-auto min-w-[230px] h-9 px-3 rounded-xl text-xs font-semibold focus:outline-none cursor-pointer"
       >
-        <option value="">{t('fieldSelector.allFields', 'All / Unspecified Field')}</option>
+        {!(autoSelectSingleField && allOptions.length === 1) && (
+          <option value="">{t('fieldSelector.allFields', 'All / Unspecified Field')}</option>
+        )}
         {allOptions.map(({ farm, field }) => (
           <option key={field._id} value={field._id}>
             {farm.name} — {field.name} ({field.areaHectares} {t('fieldSelector.ha', 'ha')}
